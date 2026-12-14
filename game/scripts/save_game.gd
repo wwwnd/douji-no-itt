@@ -17,18 +17,12 @@ static func exists() -> bool:
 	return FileAccess.file_exists(PATH)
 
 static func read() -> Dictionary:
-	if not exists(): return {}
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text()); f.close()
-	if d is Dictionary and int(d.get("version", 0)) == VERSION: return d
-	return {}
+	return SaveFile.read(PATH, VERSION)    # 古い版はまだ無い(移しかえが要るようになったら migrate を渡す)
 
 static func write(d: Dictionary) -> void:
 	if disabled: return
-	d["version"] = VERSION
 	d["saved_at"] = Time.get_datetime_string_from_system()
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(d, "  ")); f.close()
+	SaveFile.write(PATH, d, VERSION)
 
 static func erase() -> void:
 	if exists(): DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))

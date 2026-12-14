@@ -6,6 +6,7 @@ class_name Gfx
 ## 自動の試し(クラウド)は「低」で回す(no_save = true にして、作者の設定ファイルは読まない・書かない)。
 
 const PATH := "user://graphics.json"
+const VERSION := 1             # 設定のファイルの形の版(SaveFile。変えたら _migrate に 1 段足す)
 const TIER_ORDER := ["low", "mid", "high", "ultra"]
 const TIER_NAMES := {"low": "低", "mid": "中", "high": "高", "ultra": "最高"}
 const TIER_NOTES := {      # 短い 1 行だけ(説明しすぎない)
@@ -49,17 +50,17 @@ static func ensure_loaded() -> void:
 			if s == "--reduce-motion": settings.reduce_motion = true
 		apply_sound()
 		return
-	if not FileAccess.file_exists(PATH): return
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	if f == null: return
-	var d = JSON.parse_string(f.get_as_text()); f.close()
-	if d is Dictionary:
-		for k in d.keys():
-			if settings.has(k): settings[k] = d[k]
+	var d := SaveFile.read(PATH, VERSION, _migrate)
+	for k in d.keys():
+		if settings.has(k) and SaveFile.same_kind(d[k], DEFAULTS[k]): settings[k] = d[k]
 	if not TIERS.has(settings.tier): settings.tier = "high"
-	if bool(settings.sfx_mute):      # 前の「音を消す」(いまは設定の窓に無い)→ BGM と効果音を「なし」に移す
-		settings.sfx_mute = false; settings.sfx_volume = 0; settings.bgm_volume = 0
 	apply_sound()
+
+## 古い設定を今の形へ(SaveFile.read が呼ぶ)。版 0 = 版のない前の形
+static func _migrate(d: Dictionary, from: int) -> Dictionary:
+	if from < 1 and bool(d.get("sfx_mute", false)):      # 前の「音を消す」(いまは設定の窓に無い)→ BGM と効果音を「なし」に移す
+		d["sfx_mute"] = false; d["sfx_volume"] = 0; d["bgm_volume"] = 0
+	return d
 
 ## 音の設定を Sfx(scripts/sfx.gd)と Bgm(scripts/bgm.gd)に当てる
 static func apply_sound() -> void:
@@ -74,8 +75,7 @@ static func set_value(key: String, v, tree: SceneTree) -> void:
 	if key.begins_with("sfx_") or key.begins_with("bgm_"): apply_sound()
 	elif key != "turn_seconds": apply(tree)      # ターンの時間は部屋を作るときに読むだけ(画面に当てる物は無い)
 	if no_save: return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f: f.store_string(JSON.stringify(settings)); f.close()
+	SaveFile.write(PATH, settings, VERSION)
 
 static func full_renderer() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus"

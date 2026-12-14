@@ -57,7 +57,7 @@ const EN := {
 	"部屋が閉じた": "The room was closed", "サーバーとの通信が切れた": "Lost connection to the server",
 	"その あいことば の部屋はない": "No room has that code", "その部屋はもう 2 人いる": "That room is already full",
 	"サーバーがこんでいる。少し待ってもう一度": "The server is busy. Try again soon.",
-	"ゲームの版がちがう。新しくしてもう一度": "Game version mismatch. Please update.",
+	"ゲームの版がサーバーとちがう。ページを読みこみ直す(アプリは新しくする)と なおる": "Your game version differs from the server. Reload the page (or update the app) to fix it.",
 	"うまくいかなかった(%s)": "Something went wrong (%s)",
 	# ---- 戦いの画面(scripts/battle/battle_screen.gd) ----
 	"決定": "Go", "↶\n戻す": "↶\nUndo", "山札": "Deck", "もう一度": "Again",

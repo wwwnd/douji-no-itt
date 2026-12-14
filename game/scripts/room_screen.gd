@@ -352,7 +352,7 @@ func _why_text(why: String) -> String:
 		"no_room": return tr("その あいことば の部屋はない")
 		"room_full": return tr("その部屋はもう 2 人いる")
 		"server_full": return tr("サーバーがこんでいる。少し待ってもう一度")
-		"version": return tr("ゲームの版がちがう。新しくしてもう一度")
+		"version": return tr("ゲームの版がサーバーとちがう。ページを読みこみ直す(アプリは新しくする)と なおる")
 	return tr("うまくいかなかった(%s)") % why
 
 func _auto_join() -> void:

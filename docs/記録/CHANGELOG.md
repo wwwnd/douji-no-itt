@@ -4,3 +4,4 @@
 - 2026-12-14 リポジトリはこの環境から作れなかった(403)。作者に GitHub で作ってもらう。
 - 2026-12-14 リポジトリ wwwnd/douji-no-itt(作者が作成)に、指示・設計図・記録を入れた。
 - 2026-12-14 戦い 1 回分のルールの芯(game/rules/)とテスト(game/tests/、OK 48・NG 0)を入れた。Godot 4.7 は tools/setup_cloud.sh で入れる。
+- 2026-12-14 ルールの芯(programmer/battle-core・テスト OK 48・NG 0)をディレクターが点検し main に入れた。

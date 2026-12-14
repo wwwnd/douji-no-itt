@@ -1,6 +1,8 @@
 extends SubViewport
 class_name BoardView
-## 戦いの盤(5 × 5)を 3D で描く。HAKO の GLB(盤のマス・人形・敵・祭壇)をドット絵の大きさ(縦 360)に描く。
+## 戦いの盤(5 × 5)を 3D で描く。光(夕日の逆光・前からの月の光・ランタン)・ふちの光と 1 ドットの縁・足もとの影・ちり・
+## 演出(入り・攻撃の手ごたえ・色がもどる・負けの夜)もここ。技の光の中身は SKILLVFXFORGE の書き出し(board_fx.gd)。
+## HAKO の GLB(盤のマス・人形・敵・祭壇)をドット絵の大きさ(縦 360)に描く。
 ## 画面への出し方(空・ディザ)は shaders/battle_pixel.gdshader。置き方の数字は scripts/battle/board_config.gd。
 ## 画面の座標(BattleScreen の座標)⇔ マス の変換、マスの印、できごとの短い動き もここ。
 
@@ -8,16 +10,29 @@ const C := preload("res://scripts/battle/board_config.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
 const MARK_SHADER := preload("res://shaders/tile_mark.gdshader")
+const SOFT_SHADER := preload("res://shaders/board_soft.gdshader")
+const EDGE_SHADER := preload("res://shaders/board_edge.gdshader")
 
 var cam: Camera3D
-var dolls: Array[Node3D] = []
+var dolls: Array[Node3D] = []     # 置き場所(position)。のびちぢみ・倒れるは中の body(_body())
 var enemies: Array[Node3D] = []
+var post: ShaderMaterial          # 画面への仕上げ(shaders/battle_pixel.gdshader)。BattleScreen が渡す。演出(色がもどる・ゆれ)はここへ
+var _tiles: Array[Node3D] = []
+var _altar_mat: ShaderMaterial
+var _lamp: OmniLight3D
+var _halo: MeshInstance3D
+var _lamp_k := 1.0                # ランタンの明るさ(負けると小さく)
+var _wave := 0.0; var _wave_len := 1.0; var _wave_from := 1.0; var _wave_to := 1.0
+var _kick := 0.0
+var _last_down := Vector2i(2, 2)   # 最後にたおした敵のマス(色がもどる所)
 var _marks := {}                  # Vector2i → MeshInstance3D
 var _center := C.BOARD_CENTER_DEFAULT
 var _zoom := 1.0                  # 1 より大きいと盤が小さく見える(frustum を広げる)
 var _mat_plain: ShaderMaterial
 var _mat_glow: ShaderMaterial
 var _mat_ground: ShaderMaterial
+var _mat_tile_paper: ShaderMaterial
+var _mat_tile_blue: ShaderMaterial
 var _t := 0.0
 
 func _init() -> void:
@@ -30,9 +45,12 @@ func _init() -> void:
 	_mat_plain = _obj_mat(0.0)
 	_mat_glow = _obj_mat(C.GLOW_GAIN)
 	_mat_ground = _obj_mat(0.0); _mat_ground.set_shader_parameter("tint", C.GROUND_TINT)
+	_mat_tile_paper = _tile_mat(C.TILE_TINT_PAPER)
+	_mat_tile_blue = _tile_mat(C.TILE_TINT_BLUE)
 	_build_env()
 	_build_ground()
 	_build_board()
+	_build_motes()
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(cam)
@@ -49,8 +67,23 @@ func set_board_center(uv: Vector2) -> void:
 	_center = uv
 	_apply_frustum()
 
-## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める
-func frame(area: Rect2, screen: Vector2) -> void:
+## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。
+## 見下ろしは CAM_PITCH_MIN(顔が見える)から始め、いちばん奥のマスの高さが min_tile(画面の座標)に届かなければ 2 度ずつ上げる
+func frame(area: Rect2, screen: Vector2, min_tile: float = -1.0) -> void:
+	if min_tile < 0.0: min_tile = BattleTheme.px(BattleTheme.TAP_MIN_PT) * screen.y / BattleTheme.BASE_H
+	var pitch := C.CAM_PITCH_MIN
+	while true:
+		_place_cam(pitch)
+		_fit_area(area, screen)
+		if tile_min_size(Vector2i(0, 0), screen).y >= min_tile or pitch >= C.CAM_PITCH_MAX: break
+		pitch = minf(pitch + 2.0, C.CAM_PITCH_MAX)
+
+func _place_cam(pitch_deg: float) -> void:
+	var dist := C.CAM_POS.distance_to(C.CAM_LOOK)
+	var a := deg_to_rad(pitch_deg)
+	cam.look_at_from_position(C.CAM_LOOK + Vector3(0, sin(a), cos(a)) * dist, C.CAM_LOOK, Vector3.UP)
+
+func _fit_area(area: Rect2, screen: Vector2) -> void:
 	_zoom = 1.0
 	_center = area.get_center() / screen
 	_apply_frustum()
@@ -115,31 +148,40 @@ func board_rect(screen: Vector2) -> Rect2:
 # ---- 置く ----
 func set_state(s: Dictionary) -> void:
 	if dolls.is_empty():
+		var i := 0
 		for p in s["players"]:
-			var d := _model(C.DOLL_KEYS[p["doll"]], p["doll"] == "tomoshi")
-			if p["doll"] == "tomoshi":
-				var lamp := OmniLight3D.new()
-				lamp.light_color = C.LANTERN_COLOR; lamp.light_energy = C.LANTERN_ENERGY
-				lamp.omni_range = C.LANTERN_RANGE; lamp.position = C.LANTERN_OFFSET
-				d.add_child(lamp)
-			dolls.append(d)
+			var d := _actor(C.DOLL_KEYS[p["doll"]], C.RIM_DOLL, C.EDGE_DOLL, p["doll"] == "tomoshi", i)
+			if p["doll"] == "tomoshi": _add_lantern(d)
+			dolls.append(d); i += 1
 		for e in s["enemies"]:
-			enemies.append(_model(C.ENEMY_KEYS[e["kind"]], true))
+			enemies.append(_actor(C.ENEMY_KEYS[e["kind"]], C.RIM_ENEMY, C.EDGE_ENEMY, true, i)); i += 1
 	for i in s["players"].size():
 		var p: Dictionary = s["players"][i]
 		var d := dolls[i]
 		d.position = tile_world(p["pos"])
 		d.rotation = Vector3(0, deg_to_rad(C.DOLL_ROT), 0)
-		if p["hp"] <= 0: d.rotation.z = deg_to_rad(80)
-		d.scale = Vector3.ONE
+		_set_down(d, p["hp"] <= 0)
 	for k in s["enemies"].size():
 		var e: Dictionary = s["enemies"][k]
 		enemies[k].position = tile_world(e["pos"])
 		enemies[k].rotation = Vector3(0, deg_to_rad(C.ENEMY_ROT), 0)
-		enemies[k].scale = Vector3.ONE
+		_body(enemies[k]).scale = Vector3.ONE * C.ACTOR_SCALE
+		_body(enemies[k]).rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, 0)
 		enemies[k].visible = e["hp"] > 0
 
-## マスの印。marks = { Vector2i: {"intent": [bool, bool], "pick": bool, "plan": bool, "partner": bool, "me": bool, "enemy": 敵の番号} }
+func _set_down(d: Node3D, down: bool) -> void:
+	var b := _body(d)
+	b.rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, deg_to_rad(C.DOWN_TILT) if down else 0.0)
+	b.scale = Vector3(1.0, C.DOWN_SQUASH if down else 1.0, 1.0) * C.ACTOR_SCALE
+	d.set_meta("down", down)
+
+static func _body(n: Node3D) -> Node3D:
+	return n.get_child(0)
+
+## 「動きを減らす」の設定(設定の画面が作る。無ければ ふだんの動き)
+static func calm() -> bool:
+	return bool(Gfx.settings.get("reduce_motion", false))
+
 func set_marks(marks: Dictionary) -> void:
 	for t in _marks:
 		_marks[t].visible = marks.has(t)
@@ -153,8 +195,9 @@ func set_marks(marks: Dictionary) -> void:
 		if it[0]: fill = BattleTheme.C_INTENT[0]; sa = BattleTheme.C_INTENT[0].lightened(0.25)
 		if it[1]: fill = BattleTheme.C_INTENT[1] if not it[0] else fill.lerp(BattleTheme.C_INTENT[1], 0.5); sb = BattleTheme.C_INTENT[1].lightened(0.25)
 		fill.a = BattleTheme.INTENT_FILL_A if (it[0] or it[1]) else 0.0
-		sa.a = BattleTheme.INTENT_STRIPE_A if it[0] else 0.0
-		sb.a = BattleTheme.INTENT_STRIPE_A if it[1] else 0.0
+		var sta := C.STRIPE_A_STRONG if bool(Gfx.settings.get("strong_marks", false)) else BattleTheme.INTENT_STRIPE_A   # 設定「予告の模様を濃く」
+		sa.a = sta if it[0] else 0.0
+		sb.a = sta if it[1] else 0.0
 		var border := Color(0, 0, 0, 0)
 		var dots := Color(0, 0, 0, 0)
 		var bw := 0.07
@@ -175,15 +218,87 @@ func set_marks(marks: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	var p := 0.5 + 0.5 * sin(_t * TAU / 1.4)     # 選べるマスだけ、ゆっくり明るさが波打つ(1 秒に 1 回より遅い)
+	var quiet := calm()
+	# 選べるマスだけ、ゆっくり明るさが波打つ(2 秒で 1 回・幅 15 %。動きを減らす設定では止める:見直し #25)
+	var p := 0.0 if quiet else 0.5 + 0.5 * sin(_t * TAU / 2.0)
 	for t in _marks:
 		var mi: MeshInstance3D = _marks[t]
 		if mi.visible: mi.material_override.set_shader_parameter("pulse", p if mi.get_meta("pick", false) else 0.0)
+	# 息をする(2 体はずらす)
+	for n in dolls + enemies:
+		if n.get_meta("down", false) or n.get_meta("busy", false) or not n.visible: continue
+		var k := 0.0 if quiet else sin(_t * TAU / C.IDLE_SEC + n.get_meta("phase", 0.0))
+		_body(n).scale = Vector3(1.0 - k * C.IDLE_BOB * 0.5, 1.0 + k * C.IDLE_BOB, 1.0 - k * C.IDLE_BOB * 0.5) * C.ACTOR_SCALE
+	# ランタン:長さのちがう波を重ねた、ゆるい ゆらぎ(点滅でなく)
+	if _lamp:
+		var f := 0.0
+		if not quiet:
+			f = sin(_t * TAU / C.LANTERN_FLICKER_SEC.x) * 0.6 + sin(_t * TAU / C.LANTERN_FLICKER_SEC.y + 1.3) * 0.4
+		var e := (1.0 + f * C.LANTERN_FLICKER) * _lamp_k
+		_lamp.light_energy = C.LANTERN_ENERGY * e
+		_halo.material_override.set_shader_parameter("strength", e)
+	# 画面のゆれ(ドット)
+	if post:
+		if _kick > 0.0 and not quiet:
+			_kick = maxf(0.0, _kick - dt)
+			var a := C.CAM_KICK_PX * _kick / 0.2
+			post.set_shader_parameter("shake_px", Vector2(randf_range(-a, a), randf_range(-a, a) * 0.5))
+		else:
+			_kick = 0.0
+			post.set_shader_parameter("shake_px", Vector2.ZERO)
+
+## 仕上げの数字を入れる(BattleScreen が post を渡したあとに呼ぶ)
+func set_post(m: ShaderMaterial) -> void:
+	post = m
+	post.set_shader_parameter("horizon_glow", C.HORIZON_GLOW)
+	post.set_shader_parameter("restore_sat", C.RESTORE_SAT)
+	post.set_shader_parameter("restore_warm", C.RESTORE_WARM)
+	post.set_shader_parameter("restore_steps", C.RESTORE_STEPS)
+	post.set_shader_parameter("restore_levels_add", C.RESTORE_LEVELS_ADD)
+	post.set_shader_parameter("restore_r", 0.0)
+	post.set_shader_parameter("fade_out", 0.0)
 
 # ---- 短い動き(どれも秒を返す。EV_MAX 以内) ----
+## 戦いの始まり:マスが まん中から順に 下から上がり、人形と敵が すとんと立つ。秒を返す
+func intro() -> float:
+	var last := 0.0
+	var quiet := calm()
+	for n in _tiles:
+		var base: Vector3 = n.get_meta("base")
+		var dist := Vector2(base.x, base.z).length()
+		var delay := 0.0 if quiet else dist * C.INTRO_STAGGER
+		var dur := 0.01 if quiet else C.INTRO_TILE_SEC
+		n.position = base - Vector3(0, C.INTRO_DROP, 0)
+		var tw := create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(n, "position", base, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var mk: Node3D = n.get_meta("mark")      # 印もマスといっしょに上がる
+		var mbase := mk.position
+		mk.position = mbase - Vector3(0, C.INTRO_DROP, 0)
+		var tm := create_tween()
+		tm.tween_interval(delay)
+		tm.tween_property(mk, "position", mbase, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		last = maxf(last, delay + dur)
+	for n in dolls + enemies:
+		var b := _body(n)
+		var to := b.position
+		b.position = to + Vector3(0, 1.4, 0)
+		var tw := create_tween()
+		tw.tween_interval(0.0 if quiet else last * 0.7)
+		tw.tween_property(b, "position", to, 0.01 if quiet else 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		if not quiet: tw.tween_callback(_squash.bind(n, 0.18))
+	return last + 0.25
+
 func anim_move(who: int, to: Vector2i, dur: float) -> float:
+	var n := dolls[who]
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(dolls[who], "position", tile_world(to), dur)
+	tw.tween_property(n, "position", tile_world(to), dur)
+	if not calm():      # 小さく跳ねて歩く(人形らしく)
+		var b := _body(n)
+		var hop := create_tween()
+		hop.tween_property(b, "position:y", 0.12, dur * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		hop.tween_property(b, "position:y", 0.0, dur * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+		hop.tween_callback(_squash.bind(n, 0.12))
 	return dur
 
 func anim_bump(who: int, dur: float) -> float:
@@ -194,43 +309,136 @@ func anim_bump(who: int, dur: float) -> float:
 	tw.tween_property(dolls[who], "position", base, dur * 0.25)
 	return dur
 
-func anim_attack(who: int, enemy: int, dur: float) -> float:
-	var a := dolls[who]; var base := a.position
-	var toward := base.lerp(enemies[enemy].position, 0.25) + Vector3(0, C.HOP_H, 0)
-	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	tw.tween_property(a, "position", toward, dur * 0.4).set_ease(Tween.EASE_OUT)
-	tw.tween_callback(anim_shake.bind(enemies[enemy], dur * 0.5))
-	tw.tween_property(a, "position", base, dur * 0.6).set_ease(Tween.EASE_IN)
-	return dur
+## 攻撃:予兆(しゃがむ)→ ヒット(前へ 0.4 マス)+ 止め → 余韻(もどる)(見直し #14)
+func anim_attack(who: int, enemy: int, _dur: float = 0.0) -> float:
+	var a := dolls[who]; var base := a.position; var b := _body(a)
+	var target := enemies[enemy]
+	var toward := base + (target.position - base).normalized() * C.ATK_REACH
+	a.set_meta("busy", true)
+	var tw := create_tween()
+	tw.tween_property(b, "scale", Vector3(1.06, C.ATK_SQUAT, 1.06) * C.ACTOR_SCALE, C.ATK_WIND).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(a, "position", toward + Vector3(0, C.HOP_H * 0.5, 0), C.ATK_HIT).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(b, "scale", Vector3(0.94, 1.08, 0.94) * C.ACTOR_SCALE, C.ATK_HIT)
+	tw.tween_callback(func(): flash_hit(target); anim_shake(target, C.ATK_BACK); kick(0.12))
+	tw.tween_interval(C.ATK_STOP)
+	tw.tween_property(a, "position", base, C.ATK_BACK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, C.ATK_BACK)
+	tw.tween_callback(func(): a.set_meta("busy", false))
+	return C.ATK_WIND + C.ATK_HIT + C.ATK_STOP + C.ATK_BACK
 
 func anim_shake(n: Node3D, dur: float) -> void:
 	var base := n.position
+	var amp := 0.03 if calm() else 0.08
 	var tw := create_tween()
 	for k in 3:
-		tw.tween_property(n, "position", base + Vector3(0.08 * (1 if k % 2 == 0 else -1), 0, 0), dur / 4.0)
+		tw.tween_property(n, "position", base + Vector3(amp * (1 if k % 2 == 0 else -1), 0, 0), dur / 4.0)
 	tw.tween_property(n, "position", base, dur / 4.0)
 
-func anim_enemy_down(enemy: int, dur: float) -> float:
-	var n := enemies[enemy]
+## 当たった物を一瞬 紙の色に明るく
+func flash_hit(n: Node3D) -> void:
+	var m: ShaderMaterial = n.get_meta("mat")
 	var tw := create_tween()
-	tw.tween_property(n, "scale", Vector3(1.2, 0.05, 1.2), dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	tw.tween_callback(func(): n.visible = false)
+	tw.tween_method(func(v): m.set_shader_parameter("hit", v), C.HIT_FLASH * (0.5 if calm() else 1.0), 0.0, C.HIT_FLASH_SEC)
+
+## 着地の つぶれ(のびちぢみ)
+func _squash(n: Node3D, dur: float) -> void:
+	var b := _body(n)
+	n.set_meta("busy", true)
+	var tw := create_tween()
+	tw.tween_property(b, "scale", Vector3(1.12, 0.86, 1.12) * C.ACTOR_SCALE, dur * 0.35)
+	tw.tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, dur * 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): n.set_meta("busy", false))
+
+## 画面を少しゆらす(秒)。動きを減らす設定では ゆらさない
+func kick(sec: float) -> void:
+	_kick = maxf(_kick, sec)
+
+func anim_enemy_down(enemy: int, dur: float) -> float:
+	var n := enemies[enemy]; var b := _body(n)
+	_last_down = Vector2i(roundi(n.position.x + (Data.BOARD_W - 1) * 0.5), roundi(n.position.z + (Data.BOARD_H - 1) * 0.5))
+	n.set_meta("busy", true)
+	flash_hit(n)
+	var tw := create_tween()
+	tw.tween_property(b, "scale", Vector3(1.25, 0.05, 1.25) * C.ACTOR_SCALE, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): n.visible = false; n.set_meta("busy", false))
 	return dur
 
 func anim_enemy_strike(enemy: int, dur: float) -> float:
-	var n := enemies[enemy]; var base := n.position
+	var n := enemies[enemy]; var base := n.position; var b := _body(n)
+	n.set_meta("busy", true)
 	var tw := create_tween()
-	tw.tween_property(n, "position", base + Vector3(0, C.HOP_H, 0.25), dur * 0.4).set_ease(Tween.EASE_OUT)
-	tw.tween_property(n, "position", base, dur * 0.6).set_ease(Tween.EASE_IN)
+	tw.tween_property(b, "scale", Vector3(1.08, 0.88, 1.08) * C.ACTOR_SCALE, dur * 0.25)
+	tw.tween_property(n, "position", base + Vector3(0, C.HOP_H, 0.3), dur * 0.3).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, dur * 0.3)
+	tw.tween_callback(kick.bind(0.2))
+	tw.tween_property(n, "position", base, dur * 0.45).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): n.set_meta("busy", false))
 	return dur
 
 func anim_player_hit(who: int, down: bool, dur: float) -> float:
-	anim_shake(dolls[who], dur * 0.6)
-	if down:
-		create_tween().tween_property(dolls[who], "rotation:z", deg_to_rad(80), dur)
+	var d := dolls[who]
+	flash_hit(d)
+	anim_shake(d, dur * 0.6)
+	if down:     # 布がしぼむ(高さ 1 → 0.6)と、横に倒れる(見直し #24)
+		var b := _body(d)
+		d.set_meta("down", true)
+		var tw := create_tween().set_parallel()
+		tw.tween_property(b, "scale", Vector3(1.1, C.DOWN_SQUASH, 1.1) * C.ACTOR_SCALE, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "rotation:z", deg_to_rad(C.DOWN_TILT), dur).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	return dur
 
+# ---- 勝ち負けの演出 ----
+## 色がもどる:最後にたおした敵のマス(無ければ まん中)から、1 マス 0.12 秒で外へ。景色まで RESTORE_SEC。祭壇は灰 → 金。秒を返す
+func restore_colors(from: Vector2i = Vector2i(-1, -1)) -> float:
+	if post == null: return 0.0
+	if from.x < 0: from = _last_down
+	var scr := Vector2(size)
+	var c := cam.unproject_position(tile_world(from)) / scr
+	post.set_shader_parameter("restore_center", c)
+	var aspect := scr.x / scr.y
+	# 盤のいちばん遠いすみまでの きょり(画面の高さ = 1)→ 景色まで(画面のいちばん遠いすみ)
+	var far_board := 0.0
+	for t in [Vector2i(0, 0), Vector2i(4, 0), Vector2i(0, 4), Vector2i(4, 4)]:
+		var q := cam.unproject_position(tile_world(t)) / scr
+		far_board = maxf(far_board, ((q - c) * Vector2(aspect, 1.0)).length())
+	var far_all := 0.0
+	for q in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+		far_all = maxf(far_all, ((q - c) * Vector2(aspect, 1.0)).length())
+	var tiles := 0
+	for t in [Vector2i(0, 0), Vector2i(4, 0), Vector2i(0, 4), Vector2i(4, 4)]:
+		tiles = maxi(tiles, maxi(absi(t.x - from.x), absi(t.y - from.y)))
+	var t_board := maxf(0.1, tiles * C.RESTORE_TILE_SEC)
+	var quiet := calm()
+	var tw := create_tween()
+	if quiet:      # 動きを減らす:1 回で もどる
+		tw.tween_method(func(v): post.set_shader_parameter("restore_r", v), far_all * 1.05, far_all * 1.05, 0.01)
+	else:
+		tw.tween_method(func(v): post.set_shader_parameter("restore_r", v), 0.01, far_board, t_board)
+		tw.tween_method(func(v): post.set_shader_parameter("restore_r", v), far_board, far_all * 1.05, maxf(0.1, C.RESTORE_SEC - t_board))
+	if _altar_mat:
+		create_tween().tween_method(func(v): _altar_mat.set_shader_parameter("tint", v), Color.WHITE, C.ALTAR_GOLD, 0.01 if quiet else C.RESTORE_SEC)
+	_lamp_k = 1.25
+	return 0.02 if quiet else C.RESTORE_SEC
+
+## 負け:夜になる(色がぬけて暗く)。ランタンの火だけ小さく残る。秒を返す
+func night_falls() -> float:
+	var sec := 0.01 if calm() else 1.0
+	if post:
+		create_tween().tween_method(func(v): post.set_shader_parameter("fade_out", v), 0.0, 0.62, sec)
+	create_tween().tween_method(func(v): _lamp_k = v, 1.0, 0.45, sec)
+	return sec
+
+## 技の光(SKILLVFXFORGE の書き出し)を出す。無ければ何もしない。秒を返す
+func vfx(name: String, at: Vector3) -> float:
+	return BoardFx.play(self, name, at)
+
 # ---- 作る ----
+func _tile_mat(tint: Color) -> ShaderMaterial:
+	var m := _obj_mat(0.0)
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("sat", C.TILE_SAT)
+	return m
+
 func _obj_mat(glow: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = OBJ_SHADER
 	m.set_shader_parameter("glow_gain", glow)
@@ -256,14 +464,22 @@ func _build_env() -> void:
 	sun.light_color = C.SUN_COLOR; sun.light_energy = C.SUN_ENERGY
 	sun.rotation_degrees = C.SUN_ROT; sun.shadow_enabled = false
 	add_child(sun)
+	var fill := DirectionalLight3D.new()      # 前からのうすい月の光(顔が読めるように)
+	fill.light_color = C.FILL_COLOR; fill.light_energy = C.FILL_ENERGY
+	fill.rotation_degrees = C.FILL_ROT; fill.shadow_enabled = false
+	add_child(fill)
 
 func _build_board() -> void:
 	var quad := PlaneMesh.new(); quad.size = Vector2(C.MARK_SIZE, C.MARK_SIZE)
 	for y in Data.BOARD_H:
 		for x in Data.BOARD_W:
 			var t := Vector2i(x, y)
-			var tile := _model("board_paper" if (x + y) % 2 == 0 else "board_blue", false)
+			var paper := (x + y) % 2 == 0
+			var tile := _model("board_paper" if paper else "board_blue", false)
+			_set_mat(tile, _mat_tile_paper if paper else _mat_tile_blue)
 			tile.position = tile_world(t) - Vector3(0, C.TILE_TOP, 0)
+			tile.set_meta("base", tile.position)
+			_tiles.append(tile)
 			var mi := MeshInstance3D.new(); mi.mesh = quad
 			var mat := ShaderMaterial.new(); mat.shader = MARK_SHADER
 			mi.material_override = mat
@@ -272,6 +488,7 @@ func _build_board() -> void:
 			mi.visible = false
 			add_child(mi)
 			_marks[t] = mi
+			tile.set_meta("mark", mi)
 
 func _build_ground() -> void:
 	var g: Dictionary = C.GROUND
@@ -288,6 +505,80 @@ func _build_ground() -> void:
 	for p in C.PROPS:
 		var n := _model(p["key"], false)
 		n.position = p["pos"]; n.rotation_degrees.y = p["rot"]; n.scale = Vector3.ONE * p["s"]
+		if p["key"] == "altar":     # 祭壇だけ自分の色(色がもどると金)
+			_altar_mat = _mat_plain.duplicate(); _set_mat(n, _altar_mat)
+
+## 人形・敵:置き場所(この Node3D)→ 中の body(GLB・のびちぢみ・倒れる)と 足もとの影。色は 1 体ずつ(当たると明るく)
+func _actor(key: String, rim: Color, edge: Color, glow: bool, idx: int) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var n := _model(key, glow)
+	remove_child(n); root.add_child(n)
+	n.scale = Vector3.ONE * C.ACTOR_SCALE
+	n.rotation.x = deg_to_rad(C.ACTOR_LEAN)
+	var m: ShaderMaterial = (_mat_glow if glow else _mat_plain).duplicate()
+	m.set_shader_parameter("rim_color", rim * C.RIM_GAIN)
+	m.set_shader_parameter("rim_power", C.RIM_POWER)
+	m.set_shader_parameter("lift", C.ACTOR_LIFT)
+	var e := ShaderMaterial.new(); e.shader = EDGE_SHADER
+	e.set_shader_parameter("color", edge); e.set_shader_parameter("width", C.EDGE_W)
+	m.next_pass = e
+	_set_mat(n, m)
+	root.set_meta("mat", m)
+	root.set_meta("phase", idx * 1.7)
+	var sh := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = C.CONTACT_SHADOW * C.ACTOR_SCALE
+	sh.mesh = pm
+	var sm := ShaderMaterial.new(); sm.shader = SOFT_SHADER
+	sm.set_shader_parameter("color", Color(C.CONTACT_SHADOW_COLOR, C.CONTACT_SHADOW_A))
+	sh.material_override = sm
+	sh.position = Vector3(0, 0.02, 0)
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sh)
+	return root
+
+func _add_lantern(d: Node3D) -> void:
+	var b := _body(d)
+	_lamp = OmniLight3D.new()
+	_lamp.light_color = C.LANTERN_COLOR; _lamp.light_energy = C.LANTERN_ENERGY
+	_lamp.omni_range = C.LANTERN_RANGE; _lamp.position = C.LANTERN_OFFSET
+	b.add_child(_lamp)
+	_halo = MeshInstance3D.new()
+	var q := QuadMesh.new(); q.size = Vector2.ONE * C.HALO_SIZE
+	_halo.mesh = q
+	var hm := ShaderMaterial.new(); hm.shader = SOFT_SHADER
+	hm.set_shader_parameter("mode", 1)
+	hm.set_shader_parameter("color", Color(C.LANTERN_COLOR, C.HALO_A))
+	_halo.material_override = hm
+	_halo.position = C.LANTERN_OFFSET
+	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	b.add_child(_halo)
+
+## 空気の中の ちり(古い紙の粉)。ゆっくり上へ
+func _build_motes() -> void:
+	var p := CPUParticles3D.new()
+	p.amount = C.MOTE_COUNT
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = C.MOTE_BOX * 0.5
+	p.direction = Vector3(0.3, 1, 0); p.spread = 30.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.05; p.initial_velocity_max = 0.18
+	p.position = Vector3(0, C.MOTE_BOX.y * 0.5, -0.5)
+	var q := QuadMesh.new(); q.size = Vector2.ONE * C.MOTE_SIZE
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.vertex_color_use_as_albedo = true
+	q.material = m
+	p.mesh = q
+	var g := Gradient.new()
+	g.set_color(0, Color(C.MOTE_COLOR, 0.0)); g.set_color(1, Color(C.MOTE_COLOR, 0.0))
+	g.add_point(0.2, C.MOTE_COLOR); g.add_point(0.8, C.MOTE_COLOR)
+	p.color_ramp = g
+	add_child(p)
 
 func _model(key: String, glow: bool) -> Node3D:
 	var path: String = C.MODEL_DIR + key + ".glb"

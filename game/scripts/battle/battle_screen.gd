@@ -72,6 +72,7 @@ func _ready() -> void:
 	mat.set_shader_parameter("dither", BC.DITHER); mat.set_shader_parameter("saturation", BC.SATURATION)
 	mat.set_shader_parameter("vignette", BC.VIGNETTE)
 	view.material = mat
+	board.set_post(mat)      # 演出(色がもどる・ゆれ)は盤が仕上げに入れる
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
 	view.gui_input.connect(_on_view_input)
 	add_child(view)
@@ -88,6 +89,7 @@ func start(n, my_seat: int, msg: Dictionary) -> void:
 	net = n; seat = my_seat
 	_queue = msg.get("_queue", [])
 	_apply_state_msg(msg)
+	board.intro()            # マスが下から上がる・人形が立つ
 	_log("戦いが始まった。あなたは %s" % _doll_name(seat))
 	_show_banner(tr("ターン %d") % turn)
 
@@ -685,7 +687,12 @@ func _play_event(ev: Dictionary) -> float:
 
 # ---- 勝ち負け・切れた ----
 func _show_result(r: String) -> void:
+	var first := result_action == ""
 	result_action = r
+	var show_after := 0.0
+	if first: show_after = board.restore_colors() if r == "win" else (board.night_falls() if r == "lose" else 0.0)
+	if show_after > 0.0: await get_tree().create_timer(show_after).timeout   # 色がもどる所を窓で隠さない
+	if not is_inside_tree(): return
 	result_layer.visible = true
 	match r:
 		"win":

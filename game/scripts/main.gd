@@ -11,7 +11,8 @@ extends Control
 ##   --auto-again(勝ち負けのあと「もう一度」を押し、2 戦目が始まったら --shot-again=ファイル を撮って終わる)/--lose(自動の手がわざと負ける。--local なら相棒も)
 
 var settings: SettingsPanel
-var _fade: ColorRect
+var _wipe: ScreenWipe     # 画面の切り替わりの幕(scripts/fx/screen_wipe.gd)
+var _covered := true
 var room: RoomScreen
 var battle: BattleScreen
 var _args := {}
@@ -33,12 +34,10 @@ func _ready() -> void:
 	settings.title_requested.connect(_to_title)
 	settings.quit_requested.connect(_quit)
 	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 でも保存してから終わる
-	_fade = ColorRect.new(); _fade.color = UiTheme.C_FADE     # 暗い所から明ける
-	_fade.set_anchors_preset(Control.PRESET_FULL_RECT); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_fade)
-	create_tween().tween_property(_fade, "color:a", 0.0, 0.8)
+	_wipe = ScreenWipe.new(); add_child(_wipe)      # はじめは うまった幕から明ける
+	_wipe.set_progress(1.0)
 	if _args.has("local"): _start_local()
-	else: _open_room()
+	else: _open_room(); _reveal()
 	for arg in OS.get_cmdline_user_args():     # 試し用:--game-menu=秒 でメニューを開く/--game-title=秒 でタイトルに戻る
 		if arg.begins_with("--game-menu="):
 			get_tree().create_timer(float(arg.substr(12))).timeout.connect(settings.toggle)
@@ -54,7 +53,19 @@ func _open_room(note := "") -> void:
 	room.back_requested.connect(_to_title)
 	add_child(room); move_child(room, 0)
 
+## 幕でうめる(もう うまっていれば そのまま)/あける
+func _cover() -> void:
+	if _covered: return
+	_covered = true
+	await _wipe.cover()
+
+func _reveal() -> void:
+	if not _covered: return
+	_covered = false
+	await _wipe.reveal()
+
 func _start_battle(net, seat: int, msg: Dictionary) -> void:
+	await _cover()
 	if room: room.queue_free(); room = null
 	if battle: battle.queue_free(); battle = null
 	_round += 1
@@ -66,6 +77,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	battle.menu_requested.connect(settings.toggle)
 	add_child(battle); move_child(battle, 0)
 	battle.start(net, seat, msg)
+	_reveal()
 	if _round >= 2 and _args.has("auto-again"): _watch_rematch()
 	elif _args.has("auto-quit") or _args.has("shot"): _watch_result()
 	if _args.has("shot-battle"):      # 試し:戦いが始まって少しあとの画面
@@ -99,15 +111,17 @@ func _watch_rematch() -> void:
 
 func _battle_done(action: String) -> void:
 	var note := battle.leave_note if battle else ""
+	await _cover()
 	if battle: battle.queue_free(); battle = null
 	if action == "title": _to_title()
-	else: _open_room(note)
+	else: _open_room(note); _reveal()
 
 func _save() -> void:
 	SaveGame.write({"version": 1})     # いまは 1 戦だけ(持ちこす物はまだ無い)
 
 func _to_title() -> void:
 	_save()
+	await _cover()
 	get_tree().auto_accept_quit = true
 	get_tree().change_scene_to_file("res://title.tscn")
 

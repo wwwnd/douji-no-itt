@@ -14,34 +14,115 @@ const GLOW_GAIN := 2.4
 
 const TILE_TOP := 0.15           # マスの上の面の高さ
 const MARK_SIZE := 0.92          # マスの印の大きさ(1 マスに対して)
+const STRIPE_A_STRONG := 0.85    # 設定「予告の模様を濃く」のときの模様の濃さ(ふだんは BattleTheme.INTENT_STRIPE_A)
 
 # ---- カメラ:盤をななめ上から。画面の左に寄せるのは frustum のずらし(ゆがませない) ----
-const CAM_POS := Vector3(0.0, 17.0, 10.5)   # 遠くから(奥のマスが小さくなりすぎない)・見下ろし約 58 度
+const CAM_POS := Vector3(0.0, 10.5, 11.7)   # 見下ろし約 42 度(人形の顔と体が見える。見直し #2・MOTHER 2 の斜め見下ろし)
+## 盤が小さく置かれたときは、奥のマスが押せる高さ(44 pt)になるまで 見下ろしの角度を上げる(この範囲で。度)
+const CAM_PITCH_MIN := 42.0
+const CAM_PITCH_MAX := 60.0
 const CAM_LOOK := Vector3(0.0, 0.0, 0.3)
-const CAM_FOV := 34.0
+const CAM_FOV := 30.0
 const CAM_NEAR := 0.5
 ## 盤のまん中を出す場所(画面の幅・高さに対して 0〜1)。BattleScreen が盤の場所から決めて渡す
 const BOARD_CENTER_DEFAULT := Vector2(0.24, 0.45)
 
 # ---- 光(タイトルの世界と同じ夕方) ----
 const AMBIENT := Color(0.34, 0.37, 0.55)
-const AMBIENT_ENERGY := 1.25
+const AMBIENT_ENERGY := 1.12        # 青寄りのまま −10 %(ランタンの暖かさとの差を出す。見直し #22)
 const SUN_COLOR := Color(0.90, 0.62, 0.50)
 const SUN_ENERGY := 1.25
 const SUN_ROT := Vector3(-50.0, -200.0, 0.0)
 const FOG_COLOR := Color(0.10, 0.08, 0.12)
 const FOG_DENSITY := 0.035
 const LANTERN_COLOR := Color(1.0, 0.62, 0.28)
-const LANTERN_ENERGY := 1.6
-const LANTERN_RANGE := 2.6
+const LANTERN_ENERGY := 2.0
+const LANTERN_RANGE := 3.2
 const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)
+## 前からのうすい光(夕日は奥からの逆光なので、そのままだと人形の顔が黒い影になる)。青みの月の光で、顔と服の色を読めるようにする
+const FILL_COLOR := Color(0.62, 0.66, 0.95)
+const FILL_ENERGY := 0.55
+const FILL_ROT := Vector3(-38.0, 8.0, 0.0)      # カメラの側から、奥へ
+## ふちの光(逆光の夕日が 輪郭に当たる)。人形 = 夕日の色、敵 = 暗いむらさき(敵は暗く・でも形は読める)
+const RIM_DOLL := Color(1.0, 0.66, 0.42)
+const RIM_ENEMY := Color(0.42, 0.30, 0.50)
+const RIM_GAIN := 0.85
+const RIM_POWER := 2.6
+## 1 ドットの縁(物を大きくした裏返しの殻)。敵 = くすんだ紙の色(明るさ 55 %)で暗いマスから形を浮かせる(見直し #1)、人形 = 墨
+const EDGE_ENEMY := Color(0.62, 0.55, 0.47)
+const EDGE_DOLL := Color(0.07, 0.05, 0.10)
+const EDGE_W := 0.028            # 縁の太さ(m。縦 360 ドットで約 1 ドット)
+## 地平の夕日のにじみ(盤のうしろの空)
+const HORIZON_GLOW := Color(0.20, 0.09, 0.06)
+## ランタンのゆらぎ(火の明るさが ゆっくり ゆれる。「おさえる」の設定では止める)
+const LANTERN_FLICKER := 0.10                   # ±10 %
+const LANTERN_FLICKER_SEC := Vector2(0.8, 1.3)  # 波の長さ(点滅でなく、ゆるい波)
+const HALO_SIZE := 0.9                           # ランタンのまわりの光の輪(世界の大きさ)
+const HALO_A := 0.55
+## 足もとの影(物が マスに立っている感じ)
+const CONTACT_SHADOW := Vector2(0.78, 0.62)     # だ円の横 × 奥(マスに対して)
+const CONTACT_SHADOW_A := 0.55
+const CONTACT_SHADOW_COLOR := Color(0.04, 0.03, 0.10)   # 影は灰でなく青寄り(見た目.md)
+## 待っている間の小さな動き(息をする)
+const IDLE_BOB := 0.02                           # 縦にのびちぢみ(1.0↔1.02)
+const IDLE_SEC := 2.4                            # 1 回の息(2 体はずらす)
+## 空気の中の ちり(古い紙の粉)。光る物ではなく、紙の色で うすく
+const MOTE_COUNT := 28
+const MOTE_COLOR := Color(0.93, 0.82, 0.62, 0.35)
+const MOTE_BOX := Vector3(9.0, 3.0, 7.0)
+const MOTE_SIZE := 0.045
+## 当たったときに 一瞬 明るく(物の色が紙の色へ)
+const HIT_FLASH := 0.75
+const HIT_FLASH_SEC := 0.18
+## 敵の攻撃で画面が少しゆれる(ドット。「おさえる」では 0)
+const CAM_KICK_PX := 3.0
+## 色がもどる(勝ったとき):勝った所から外へ、色が段々に広がる。盤の仕上げ shaders/battle_pixel.gdshader が描く
+const RESTORE_TILE_SEC := 0.12                  # 1 マス分 広がる秒
+const RESTORE_SEC := 1.2                        # 景色(街灯・祭壇)まで
+const RESTORE_SAT := 1.15                        # もどった色の あざやかさ(ふだんは SATURATION)
+const RESTORE_WARM := Color(1.10, 1.02, 0.88)     # もどった所を少し暖かく
+const RESTORE_STEPS := 6.0                       # 1 段ずつ(なめらかでなく 段で広がる・ドットらしく)
+const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段を +2
 
 # ---- 人形と敵 ----
 const DOLL_KEYS := {"tomoshi": "tomoshi_mori", "hariko": "hariko"}
 const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier"}
-const DOLL_ROT := 15.0           # 人形の向き(度。0 = 手前(カメラ)を向く。顔が見えるよう手前向き)
+const DOLL_ROT := 20.0           # 人形の向き(度。0 = 手前(カメラ)を向く。顔が見えるよう手前向き)
 const ENEMY_ROT := 0.0           # 敵の向き(手前を向く)
 const HOP_H := 0.35              # 攻撃のときの跳ねる高さ
+const ACTOR_SCALE := 1.2         # 人形・敵だけ大きく(盤の上だけ。見直し #2)
+const ACTOR_LEAN := -16.0        # 人形・敵を 足もとを軸に少しカメラへ傾ける(度。上から見ても顔が見える。ジオラマの見せ方)
+const ACTOR_LIFT := Color(0.10, 0.10, 0.17)   # いちばん暗い色(髪・黒い布)を 青い暗さへ持ち上げる(黒くつぶさない。影は青寄り)
+## 攻撃の手ごたえ:予兆(しゃがむ)→ ヒット(前へ)+止め → 余韻(もどる)。合計は EV_MAX 以内(見直し #14)
+const ATK_WIND := 0.10           # 予兆の秒
+const ATK_SQUAT := 0.9           # 予兆で しゃがむ高さ
+const ATK_HIT := 0.15            # ヒットの秒
+const ATK_REACH := 0.4           # 前へ出るマス
+const ATK_STOP := 0.05           # 当たった所で止める秒(ヒットストップ)
+const ATK_BACK := 0.20           # 余韻の秒
+## 倒れる:布がしぼむ(高さ 1 → 0.6)(見直し #24)
+const DOWN_SQUASH := 0.6
+const DOWN_TILT := 70.0
+## 盤のマス:2 種の明るさの差を 1.2:1 以内に、色は うすく(彩度 0.6)。予告の印が盤より目立つように(見直し #3)
+const TILE_TINT_PAPER := Color(0.80, 0.78, 0.82)
+const TILE_TINT_BLUE := Color(1.18, 1.16, 1.12)
+const TILE_SAT := 0.6
+## 祭壇:ふだんは石の灰、色がもどると金
+const ALTAR_GOLD := Color(1.35, 1.1, 0.6)
+## 入りの演出:マスが まん中から順に下から上がる(戦いの始まり)
+const INTRO_TILE_SEC := 0.28
+const INTRO_STAGGER := 0.045     # まん中からの 1 マスごとの おくれ
+const INTRO_DROP := 1.6          # どれだけ下から
+
+# ---- 技の光(SKILLVFXFORGE の Godot 書き出し)を出す場所(見直し #15)。書き出しは res://assets/vfx/<名前>.tscn ----
+const VFX_DIR := "res://assets/vfx/"
+const VFX_SPOTS := {
+	"sew": {"at": "enemy", "y": 0.5},        # 縫う:敵の胸の高さに糸の線
+	"light": {"at": "doll", "y": 0.02},      # 灯す:人形の足もとの輪(半径 0.6 マス)
+	"shine": {"at": "tile", "y": 0.16},      # 照らす:予告のマスの面
+	"enemy_hit": {"at": "tile", "y": 0.16},  # 敵の一撃:予告のマスの上の面だけ
+	"combo": {"at": "enemy", "y": 1.0},      # 連携:2 本の糸が敵の上 1.0 m で交わる
+}
 
 # ---- 盤のまわりの景色(HAKO の物だけ) ----
 const GROUND := {"x0": -9, "x1": 9, "z0": -9, "z1": 5, "y": -0.45}   # 盤の外にしく、低いマス(盤より下)

@@ -1,0 +1,92 @@
+extends RefCounted
+## ★ Loading からタイトルまでの「小さな 3D の夕暮れの世界」の置き方(物の位置・カメラ・色)。数字はここ 1 か所だけ ★
+## 使うのは opening_config.gd の BG_MODE = "world" のとき。作るのは boot/title_world.gd、ドット絵の仕上げは boot/title_world.gdshader。
+## 物は HAKO の GLB(res://assets/3d/<キー>.glb)だけ。地面も物(盤のマス・本の丘)で作り、空はグラデーションの色だけ、霧は環境の設定。
+## 単位は HAKO と同じ(人 = 1 m・原点 = 足もと)。x = 右、y = 上、z = 手前(カメラの方)。rot = y 軸まわりの角度(度)。
+## このファイルは入口(boot/)なので、本体(scripts/)の class を使わない。
+
+const MODEL_DIR := "res://assets/3d/"
+
+# ---- ドット絵の描き方 ----
+const PIX_H := 360               # 縦のドット数(横は画面の形に合わせて広げる。16:9 なら 640)
+const COLOR_LEVELS := 6.0        # 1 色あたりの段(6 × 6 × 6 = 216 色に寄せる)
+const DITHER := 0.85             # 4×4 の決まった模様のディザの強さ(0 = なし)
+const SATURATION := 0.82         # 色あせ(1 = そのまま)
+const SHADE_BANDS := 4.0         # 陰の段(HAKO の 4 段の陰)
+
+# ---- 空(色だけ)・霧・光 ----
+const SKY_TOP := Color(0.035, 0.045, 0.085)     # 空の上(夜に近い青)
+const SKY_MID := Color(0.13, 0.11, 0.19)        # 空のまん中(灰紫)
+const SKY_LOW := Color(0.40, 0.27, 0.22)        # 地平の近く(あせた夕焼け)
+const SKY_HORIZON_Y := 0.40                     # 地平のだいたいの高さ(画面の上 0 〜 下 1)
+const FOG_COLOR := Color(0.10, 0.08, 0.12)      # 霧(遠い物が地平の色にとける)
+const FOG_DENSITY := 0.03
+const AMBIENT := Color(0.30, 0.34, 0.52)        # 空からの光(影は青寄り)
+const AMBIENT_ENERGY := 0.55
+const SUN_COLOR := Color(0.85, 0.55, 0.45)      # 沈みかけの日(奥の左から・弱い)
+const SUN_ENERGY := 0.55
+const SUN_ROT := Vector3(-14.0, -150.0, 0.0)    # 日の向き(度)
+const LANTERN_COLOR := Color(1.0, 0.62, 0.28)   # ともし守りのランタンの光(画面でただ 1 つの暖かい光)
+const LANTERN_ENERGY := 2.2
+const LANTERN_RANGE := 3.2
+const LANTERN_PULSE := 0.10                      # 環境音の拍ごとに、ランタンが少しだけ明るくなる(0 = なし)
+const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)  # ともし守りの足もとから見たランタンの火の場所(向きは置いた向きで回る)
+const HALO_COLOR := Color(1.0, 0.60, 0.25)      # ランタンのまわりのにじみ(画面の上で足す)
+const HALO_SIZE := 0.05                          # にじみの大きさ(画面の高さに対して)
+const HALO_STRENGTH := 0.55
+const GLOW_GAIN := 2.6                           # 光る所(ランタンの火・ねずみの目)の明るさ
+const VIGNETTE := 0.55                           # 四すみの暗さ
+const CENTER_DARK := 0.45                        # 題名とメニューの所(まん中の上から下)を暗く空ける強さ
+
+# ---- カメラ(ゆっくり横にパン) ----
+const CAM_POS := Vector3(0.0, 2.5, 8.4)
+const CAM_LOOK := Vector3(0.0, 0.8, -1.0)
+const CAM_FOV := 38.0
+const CAM_PAN_X := 0.55          # 左右に動く幅(m)
+const CAM_PAN_SEC := 48.0        # 1 往復の秒数
+const CAM_LOOK_PAN := 0.35       # 見る先も少しだけ同じ向きに(1 = カメラと同じだけ)
+
+# ---- 地面(盤のマスを並べる) ----
+# 手前:紙と青の盤のマスを交互に(board_paper / board_blue)
+const GROUND_NEAR := {"x0": -6, "x1": 6, "z0": -3, "z1": 4, "scale": 1.0}
+# 奥:同じマスを大きくして、霧の中までしく
+const GROUND_FAR := {"x0": -11, "x1": 11, "z0": -9, "z1": -2, "scale": 2.4}
+
+# ---- 物 ----
+# key = GLB の名前・pos = 足もとの場所・rot = 向き(度)・s = 大きさ・glow = 光る所を光らせる(ランタンの火・ねずみの目)・lamp = 暖かい光を置く(ともし守りだけ)
+const PROPS := [
+	# 手前:人形 2 体(メニューのある画面のまん中を空けて、左右に)
+	{"key": "tomoshi_mori", "pos": Vector3(-1.9, 0.15, 2.4), "rot": 18.0, "s": 1.0, "glow": true, "lamp": true},
+	{"key": "hariko", "pos": Vector3(1.95, 0.15, 2.2), "rot": -22.0, "s": 1.0},
+	{"key": "spool", "pos": Vector3(2.6, 0.15, 2.9), "rot": 30.0, "s": 0.8},
+	{"key": "button_stone", "pos": Vector3(-2.8, 0.15, 3.1), "rot": 10.0, "s": 1.0},
+	{"key": "button_stone", "pos": Vector3(0.9, 0.15, 4.4), "rot": 70.0, "s": 0.7},
+	# 中ほど:祭壇・本の丘・紙の家・街灯(火の消えた)・針の柵
+	{"key": "altar", "pos": Vector3(-3.1, 0.15, 0.6), "rot": 25.0, "s": 1.3},
+	{"key": "street_lantern", "pos": Vector3(-1.9, 0.15, -0.6), "rot": 0.0, "s": 1.15},
+	{"key": "street_lantern", "pos": Vector3(3.3, 0.15, 0.2), "rot": 0.0, "s": 1.15},
+	{"key": "book_hill", "pos": Vector3(4.3, 0.15, -0.8), "rot": -20.0, "s": 2.0},
+	{"key": "book_hill", "pos": Vector3(-4.8, 0.15, -1.6), "rot": 35.0, "s": 2.4},
+	{"key": "paper_house", "pos": Vector3(-4.0, 0.15, -3.4), "rot": 30.0, "s": 1.6},
+	{"key": "paper_house", "pos": Vector3(2.6, 0.15, -3.2), "rot": -25.0, "s": 1.4},
+	{"key": "paper_house", "pos": Vector3(5.4, 0.15, -4.8), "rot": -40.0, "s": 1.8},
+	{"key": "needle_fence", "pos": Vector3(-1.2, 0.15, -2.2), "rot": 0.0, "s": 1.0},
+	{"key": "needle_fence", "pos": Vector3(0.0, 0.15, -2.3), "rot": 4.0, "s": 1.0},
+	{"key": "needle_fence", "pos": Vector3(1.2, 0.15, -2.2), "rot": -3.0, "s": 1.0},
+	{"key": "spool", "pos": Vector3(-2.6, 0.15, -1.9), "rot": 0.0, "s": 1.0},
+	{"key": "button_stone", "pos": Vector3(1.9, 0.15, -0.9), "rot": 40.0, "s": 1.2},
+	# 奥の暗がり:影ねずみ・錆びた兵隊(小さく)
+	{"key": "shadow_rat", "pos": Vector3(-2.2, 0.0, -6.5), "rot": 150.0, "s": 0.9, "glow": true},
+	{"key": "shadow_rat", "pos": Vector3(3.6, 0.0, -7.5), "rot": -160.0, "s": 0.8, "glow": true},
+	{"key": "rust_soldier", "pos": Vector3(-5.6, 0.0, -7.2), "rot": 20.0, "s": 1.0},
+	{"key": "rust_soldier", "pos": Vector3(6.4, 0.0, -9.0), "rot": -15.0, "s": 1.0},
+	# 奥:遠くの塔と枯れ木、地平の本の丘
+	{"key": "far_tower", "pos": Vector3(7.5, 0.0, -17.0), "rot": 0.0, "s": 2.6},
+	{"key": "dead_tree", "pos": Vector3(-6.0, 0.0, -9.5), "rot": 40.0, "s": 2.0},
+	{"key": "dead_tree", "pos": Vector3(-10.5, 0.0, -14.0), "rot": -30.0, "s": 2.6},
+	{"key": "dead_tree", "pos": Vector3(9.5, 0.0, -11.0), "rot": 100.0, "s": 1.8},
+	{"key": "book_hill", "pos": Vector3(-12.0, -0.4, -20.0), "rot": 10.0, "s": 7.0},
+	{"key": "book_hill", "pos": Vector3(-3.0, -0.8, -24.0), "rot": 60.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(12.0, -0.6, -22.0), "rot": -30.0, "s": 7.5},
+	{"key": "book_hill", "pos": Vector3(4.0, -0.9, -26.0), "rot": 80.0, "s": 5.5},
+]

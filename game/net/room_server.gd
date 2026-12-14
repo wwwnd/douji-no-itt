@@ -1,0 +1,289 @@
+# 部屋のサーバー(WebSocket)。サーバーが正:ルールは rules/ の resolve_turn をここで呼ぶ。
+# 使い方:var s = RoomServer.new(); s.listen(port); 毎フレーム s.poll(今の秒)。
+# 時間はすべて poll に渡された秒で数える(テストで時間を進められる)。
+extends RefCounted
+
+const NetData = preload("res://net/net_data.gd")
+const Protocol = preload("res://net/protocol.gd")
+const Data = preload("res://rules/data/battle_data.gd")
+const Setup = preload("res://rules/battle_setup.gd")
+const Rules = preload("res://rules/battle_rules.gd")
+
+var tcp := TCPServer.new()
+var peers := {}   # id → {ws, room, seat, tokens, last, opened, born, closing}
+var rooms := {}   # あいことば → 部屋
+var now := 0.0
+var _next_id := 1
+var _rng := RandomNumberGenerator.new()
+var log_lines := true
+
+func listen(port: int, bind := "*") -> Error:
+	_rng.randomize()
+	return tcp.listen(port, bind)
+
+func port() -> int:
+	return tcp.get_local_port()
+
+func stop() -> void:
+	for id in peers:
+		peers[id]["ws"].close()
+	peers.clear()
+	rooms.clear()
+	tcp.stop()
+
+func poll(now_sec: float) -> void:
+	now = now_sec
+	while tcp.is_connection_available():
+		var stream := tcp.take_connection()
+		if peers.size() >= NetData.MAX_PEERS:
+			stream.disconnect_from_host()
+			continue
+		var ws := WebSocketPeer.new()
+		ws.accept_stream(stream)
+		peers[_next_id] = {"ws": ws, "room": "", "seat": -1, "tokens": NetData.RATE_BURST,
+			"last": now, "opened": false, "born": now, "closing": false}
+		_next_id += 1
+	for id in peers.keys():
+		_poll_peer(id)
+	for code in rooms.keys():
+		_tick_room(code)
+
+# ---- つながり ----
+
+func _poll_peer(id: int) -> void:
+	var p: Dictionary = peers[id]
+	var ws: WebSocketPeer = p["ws"]
+	ws.poll()
+	var st := ws.get_ready_state()
+	if st == WebSocketPeer.STATE_CLOSED:
+		_gone(id)
+		return
+	if st == WebSocketPeer.STATE_CONNECTING:
+		if now - p["born"] > NetData.HANDSHAKE_SECONDS:
+			ws.close()
+			_gone(id)
+		return
+	p["opened"] = true
+	if p["closing"]:
+		if now - p["kick_at"] >= NetData.KICK_DELAY and st == WebSocketPeer.STATE_OPEN:
+			ws.close(1008, "kicked")
+		while ws.get_available_packet_count() > 0:
+			ws.get_packet()  # 切る人のメッセージは読まずに捨てる
+		return
+	while ws.get_available_packet_count() > 0 and not p["closing"]:
+		var pkt := ws.get_packet()
+		if not _spend(p):
+			_kick(id, "too_many")
+		elif pkt.size() > NetData.MAX_MSG_BYTES:
+			_kick(id, "too_big")
+		elif not ws.was_string_packet():
+			_kick(id, "bad_message")
+		else:
+			var msg := Protocol.decode(pkt.get_string_from_utf8())
+			if msg.is_empty():
+				_kick(id, "bad_message")
+			elif msg["t"] == "_version":
+				_kick(id, "version")
+			else:
+				_handle(id, msg)
+
+# 送りすぎの点検(ならし RATE_PER_SEC、まとめて RATE_BURST まで)
+func _spend(p: Dictionary) -> bool:
+	p["tokens"] = min(NetData.RATE_BURST, p["tokens"] + (now - p["last"]) * NetData.RATE_PER_SEC)
+	p["last"] = now
+	p["tokens"] -= 1.0
+	return p["tokens"] >= 0.0
+
+func _send(id: int, t: String, body: Dictionary = {}) -> void:
+	if peers.has(id) and not peers[id]["closing"]:
+		peers[id]["ws"].send_text(Protocol.encode(t, body))
+
+func _kick(id: int, why: String) -> void:
+	_log("切る %d:%s" % [id, why])
+	_send(id, "error", {"why": why, "fatal": true})
+	peers[id]["closing"] = true  # 知らせが届くよう、少し待ってから閉じる(_poll_peer)
+	peers[id]["kick_at"] = now
+
+# つながりが切れた:部屋の席は REJOIN_SECONDS のあいだ空けておく
+func _gone(id: int) -> void:
+	var p: Dictionary = peers[id]
+	peers.erase(id)
+	if p["room"] == "" or not rooms.has(p["room"]):
+		return
+	var room: Dictionary = rooms[p["room"]]
+	var seat: Dictionary = room["seats"][p["seat"]]
+	if seat["peer"] != id:
+		return
+	seat["peer"] = -1
+	seat["gone_at"] = now
+	_log("部屋 %s:席 %d が切れた" % [room["code"], p["seat"]])
+	_to_room(room, "partner", {"seat": p["seat"], "status": "left"})
+
+# ---- メッセージ ----
+
+func _handle(id: int, msg: Dictionary) -> void:
+	match msg["t"]:
+		"create":
+			_create(id)
+		"join":
+			_join(id, msg.get("code"))
+		"rejoin":
+			_rejoin(id, msg.get("code"), msg.get("token"))
+		"select":
+			_select(id, msg)
+		"preview":
+			_preview(id, msg)
+		"ping":
+			_send(id, "pong")
+		_:
+			_kick(id, "bad_message")
+
+func _create(id: int) -> void:
+	if peers[id]["room"] != "":
+		_send(id, "error", {"why": "already_in_room"})
+		return
+	if rooms.size() >= 10 ** NetData.CODE_DIGITS / 2:
+		_send(id, "error", {"why": "server_full"})
+		return
+	var code := ""
+	while code == "" or rooms.has(code):
+		code = str(_rng.randi_range(0, 10 ** NetData.CODE_DIGITS - 1)).pad_zeros(NetData.CODE_DIGITS)
+	var room := {"code": code, "state": {}, "picks": [null, null], "deadline": 0.0,
+		"seats": [_new_seat(id), {"peer": -1, "token": "", "gone_at": -1.0}]}
+	rooms[code] = room
+	_seat_peer(id, room, 0)
+	_log("部屋 %s を作った" % code)
+
+func _join(id: int, code) -> void:
+	if peers[id]["room"] != "":
+		_send(id, "error", {"why": "already_in_room"})
+		return
+	if not (code is String) or not rooms.has(code):
+		_send(id, "error", {"why": "no_room"})
+		return
+	var room: Dictionary = rooms[code]
+	if room["seats"][1]["token"] != "":
+		_send(id, "error", {"why": "room_full"})
+		return
+	room["seats"][1] = _new_seat(id)
+	_seat_peer(id, room, 1)
+	_start(room)
+
+func _rejoin(id: int, code, token) -> void:
+	if peers[id]["room"] != "" or not (code is String) or not rooms.has(code) or not (token is String):
+		_send(id, "error", {"why": "no_room"})
+		return
+	var room: Dictionary = rooms[code]
+	for i in 2:
+		var seat: Dictionary = room["seats"][i]
+		if seat["token"] != "" and seat["token"] == token:
+			if seat["peer"] != -1:
+				_send(id, "error", {"why": "seat_taken"})
+				return
+			seat["peer"] = id
+			seat["gone_at"] = -1.0
+			peers[id]["room"] = code
+			peers[id]["seat"] = i
+			_send(id, "room", {"code": code, "seat": i, "token": token})
+			if not room["state"].is_empty():
+				_send(id, "state", _state_body(room))
+			_to_room(room, "partner", {"seat": i, "status": "back"}, id)
+			return
+	_send(id, "error", {"why": "bad_token"})
+
+func _select(id: int, msg: Dictionary) -> void:
+	var plays = Protocol.check_plays(msg.get("plays"))
+	if plays == null:
+		_kick(id, "bad_message")
+		return
+	var room = _room_of(id)
+	if room == null or room["state"].is_empty():
+		_send(id, "error", {"why": "not_started"})
+		return
+	var seat: int = peers[id]["seat"]
+	if msg.get("turn") != room["state"]["turn"]:
+		_send(id, "error", {"why": "wrong_turn"})
+		return
+	if room["picks"][seat] != null:
+		_send(id, "error", {"why": "already_decided"})
+		return
+	room["picks"][seat] = plays
+	_to_room(room, "decided", {"seat": seat, "turn": room["state"]["turn"]})
+	if room["picks"][0] != null and room["picks"][1] != null:
+		_resolve(room)
+
+# 相棒が選んでいるカードを、うすく見せるために渡すだけ(ルールには使わない)
+func _preview(id: int, msg: Dictionary) -> void:
+	var room = _room_of(id)
+	var plays = Protocol.check_plays(msg.get("plays"))
+	if plays == null:
+		_kick(id, "bad_message")
+		return
+	if room != null:
+		_to_room(room, "preview", {"seat": peers[id]["seat"], "plays": plays}, id)
+
+# ---- 部屋 ----
+
+func _new_seat(id: int) -> Dictionary:
+	return {"peer": id, "token": Crypto.new().generate_random_bytes(12).hex_encode(), "gone_at": -1.0}
+
+func _seat_peer(id: int, room: Dictionary, i: int) -> void:
+	peers[id]["room"] = room["code"]
+	peers[id]["seat"] = i
+	_send(id, "room", {"code": room["code"], "seat": i, "token": room["seats"][i]["token"]})
+
+func _room_of(id: int):
+	var code: String = peers[id]["room"]
+	return rooms.get(code)
+
+func _start(room: Dictionary) -> void:
+	room["state"] = Setup.new_battle(_rng.randi())
+	room["deadline"] = now + Data.TURN_SECONDS
+	_log("部屋 %s:戦いが始まった" % room["code"])
+	_to_room(room, "start", _state_body(room))
+
+func _state_body(room: Dictionary) -> Dictionary:
+	return {"state": Protocol.public_view(room["state"]), "turn": room["state"]["turn"],
+		"seconds_left": max(0.0, room["deadline"] - now), "decided": room["picks"].map(func(x): return x != null)}
+
+func _resolve(room: Dictionary) -> void:
+	var turn: int = room["state"]["turn"]
+	var r := Rules.resolve_turn(room["state"], room["picks"])
+	room["state"] = r["state"]
+	room["picks"] = [null, null]
+	room["deadline"] = now + Data.TURN_SECONDS
+	var body := _state_body(room)
+	body["resolved"] = turn
+	body["events"] = r["events"]
+	_to_room(room, "turn", body)
+	if room["state"]["result"] != "":
+		_log("部屋 %s:%s" % [room["code"], room["state"]["result"]])
+		_close_room(room, "")
+
+func _tick_room(code: String) -> void:
+	var room: Dictionary = rooms[code]
+	for i in 2:
+		var seat: Dictionary = room["seats"][i]
+		if seat["peer"] == -1 and seat["gone_at"] >= 0.0 and now - seat["gone_at"] > NetData.REJOIN_SECONDS:
+			_close_room(room, "partner_timeout")
+			return
+	if not room["state"].is_empty() and now >= room["deadline"]:
+		_resolve(room)  # 時間切れ:出していない人は「出さない」
+
+func _close_room(room: Dictionary, why: String) -> void:
+	if why != "":
+		_to_room(room, "closed", {"why": why})
+	for s in room["seats"]:
+		if s["peer"] != -1 and peers.has(s["peer"]):
+			peers[s["peer"]]["room"] = ""
+			peers[s["peer"]]["seat"] = -1
+	rooms.erase(room["code"])
+
+func _to_room(room: Dictionary, t: String, body: Dictionary, except := -1) -> void:
+	for s in room["seats"]:
+		if s["peer"] != -1 and s["peer"] != except:
+			_send(s["peer"], t, body)
+
+func _log(s: String) -> void:
+	if log_lines:
+		print("[server] ", s)

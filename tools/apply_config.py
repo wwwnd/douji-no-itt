@@ -5,7 +5,7 @@
 写す所:
   game/project.godot      … アプリの名前・説明・アイコン・起動の画面の色(ロゴの動画の最初の色と同じにする)
   game/export_presets.cfg … 書き出しの名前(exe)と、入口に入れるファイルの一覧(「… Entrance」の export_files)
-入口に入れる物 = logo.tscn・loading.tscn・boot/ の全部の .gd と .gdshader・背景の絵・環境音・ロゴの動画と音・アイコン・
+入口に入れる物 = logo.tscn・loading.tscn・boot/ の全部の .gd と .gdshader・背景の絵(BG_MODE = "world" なら 3D の世界の GLB も)・環境音・ロゴの動画と音・アイコン・
   入口が使うフォント(大きな英字・英語・日本語)。boot/ にファイルを足したら、この道具を動かせば一覧に入る。
 """
 import os, re, sys
@@ -17,11 +17,21 @@ PROJECT = os.path.join(GAME, "project.godot")
 PRESETS = os.path.join(GAME, "export_presets.cfg")
 
 
+def world_models():
+    """BG_MODE = "world" のとき:3D の世界(boot/title_world*.gd)が名前で使う HAKO の GLB(assets/3d/<キー>.glb)"""
+    src = "".join(open(os.path.join(GAME, "boot", n), encoding="utf-8").read()
+                  for n in ("title_world_config.gd", "title_world.gd") if os.path.exists(os.path.join(GAME, "boot", n)))
+    d = os.path.join(GAME, "assets", "3d")
+    keys = sorted(n[:-4] for n in os.listdir(d) if n.endswith(".glb")) if os.path.isdir(d) else []
+    return ["res://assets/3d/" + k + ".glb" for k in keys if f'"{k}"' in src]
+
+
 def entrance_files(c):
     f = ["res://logo.tscn", "res://loading.tscn"]
     f += ["res://boot/" + n for n in sorted(os.listdir(os.path.join(GAME, "boot"))) if n.endswith((".gd", ".gdshader"))]
     f += [c["AMBIENCE"]] + [c["BG_DIR"] + n for n in c["BG_FILES"]]
     f += [c["FONT_DISPLAY"], c["FONT_EN"], c["FONT_JA"], c["LOGO_VIDEO"], c["LOGO_SOUND"], c["ICON"]]
+    if c.get("BG_MODE") == "world": f += world_models()
     out = []
     for x in f:
         if x not in out: out.append(x)

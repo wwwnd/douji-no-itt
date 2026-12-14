@@ -6,6 +6,7 @@ extends CanvasLayer
 ##   本体が呼んでよいのは fade_in(秒)・fade_out(秒)・stop_now() の 3 つ(変えない)と、2026-12-03 に足した big_ripple(uv)。
 ##   big_ripple は古い入口には無いので、本体は has_method で確かめてから呼ぶ。
 ## 絵は boot/bg/、動きは boot/loading_bg.gdshader(docs/loading_bg.md)。
+## BG_MODE = "world" のときは、絵の代わりに HAKO の物を並べた小さな 3D の世界(boot/title_world.gd・置き方は boot/title_world_config.gd)。
 
 const Cfg := preload("res://boot/opening_config.gd")
 const NODE_NAME := "BootAmbience"
@@ -28,6 +29,8 @@ var _play_on_ready := false
 var _ft := false            # 試し用:--frametimes で、重いコマ(34 ms より長い)を書き出す
 var _ft_t := 0.0
 var _big_age := -1.0         # タイトルが浮かぶときの大きな波紋(0 から数える。-1 = なし)
+var _world: SubViewport      # BG_MODE = "world" のときの 3D の世界(ドット絵の大きさで描く)
+var _view: TextureRect       # その世界を拡大して出す所
 
 ## あれば返し、なければ作って /root に置く(Loading 画面が呼ぶ)
 static func ensure(tree: SceneTree) -> Node:
@@ -44,6 +47,37 @@ func _init() -> void:
 	_bg = ColorRect.new(); _bg.color = Color.BLACK
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT); _bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
+	if Cfg.BG_MODE == "world":
+		_init_world()
+	else:
+		_init_pictures()
+	if ResourceLoader.exists(AMB):
+		var st = load(AMB)
+		if st is AudioStreamOggVorbis: st.loop = true
+		_amb = AudioStreamPlayer.new(); _amb.stream = st; _amb.volume_db = -60.0
+		add_child(_amb)
+
+## 3D の世界(HAKO の物だけ・空は色だけ)。640 × 360 ドットで描いて、最近点で拡大して出す
+func _init_world() -> void:
+	const WC := preload("res://boot/title_world_config.gd")
+	_world = load("res://boot/title_world.gd").new()
+	add_child(_world)
+	_view = TextureRect.new()
+	_view.set_anchors_preset(Control.PRESET_FULL_RECT); _view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _view.stretch_mode = TextureRect.STRETCH_SCALE
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_view)
+	_mat = ShaderMaterial.new(); _mat.shader = load("res://boot/title_world.gdshader")
+	_mat.set_shader_parameter("fade", 0.0)
+	for c in [["sky_top", WC.SKY_TOP], ["sky_mid", WC.SKY_MID], ["sky_low", WC.SKY_LOW], ["halo_color", WC.HALO_COLOR]]:
+		_mat.set_shader_parameter(c[0], Vector3(c[1].r, c[1].g, c[1].b))
+	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["levels", WC.COLOR_LEVELS], ["dither", WC.DITHER], ["saturation", WC.SATURATION],
+			["vignette", WC.VIGNETTE], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH]]:
+		_mat.set_shader_parameter(c[0], c[1])
+	_view.material = _mat
+
+## 絵(BG_FILES)を計算でゆらす背景(テンプレートのもとの形)
+func _init_pictures() -> void:
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://boot/loading_bg.gdshader")
 	_mat.set_shader_parameter("fade", 0.0)
 	_mat.set_shader_parameter("strength", Cfg.BG_STRENGTH)
@@ -61,13 +95,9 @@ func _init() -> void:
 			if a.begins_with("--loading-bg="): _bg_i = clampi(int(a.substr(13)) - 1, 0, _tex.size() - 1)   # 撮る用:何枚目から始めるか
 		_mat.set_shader_parameter("has_tex", 1.0)
 		_set_pair()
-	if ResourceLoader.exists(AMB):
-		var st = load(AMB)
-		if st is AudioStreamOggVorbis: st.loop = true
-		_amb = AudioStreamPlayer.new(); _amb.stream = st; _amb.volume_db = -60.0
-		add_child(_amb)
 
 func _ready() -> void:
+	if _world: _view.texture = _world.get_texture()
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	if _play_on_ready and _amb and not _amb.playing: _amb.play()   # 場面に入る前に fade_in されたとき(Loading のはじめ)
@@ -80,6 +110,7 @@ func is_on() -> bool:
 ## 出す(Loading に入ったとき・タイトルにもどったとき)
 func fade_in(sec: float = 0.8) -> void:
 	visible = true
+	if _world: _world.set_running(true)
 	if _amb:
 		_amb.stream_paused = false
 		# Loading はこの部品を作った直後(まだ場面の外)に呼ぶので、そのときは入ってから鳴らす。
@@ -116,6 +147,7 @@ func _set_fade(v: float) -> void:
 
 func _sleep() -> void:
 	visible = false
+	if _world: _world.set_running(false)     # ゲームの間は 3D の世界を描かない
 	if _amb: _amb.stream_paused = true
 
 func _set_pair() -> void:
@@ -128,6 +160,7 @@ func _fit() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var va := s.x / maxf(1.0, s.y)
 	_mat.set_shader_parameter("aspect", va)
+	if _world: _world.fit(va)
 	if _tex.is_empty(): return
 	var ta := float(_tex[0].get_width()) / maxf(1.0, float(_tex[0].get_height()))
 	# 0.94:ゆがみと息づかいで端の外を読まないよう、少しだけ寄る
@@ -147,6 +180,10 @@ func _process(dt: float) -> void:
 	if _amb and _amb.playing and not _amb.stream_paused:
 		var pos := _amb.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
 		_mat.set_shader_parameter("beat_t", maxf(0.0, pos))
+		if _world:          # 世界のときは、拍ごとにランタンが少しだけ明るくなる
+			var p := exp(-fposmod(maxf(0.0, pos), Cfg.BEAT_LEN) * 3.0)
+			_world.pulse(p); _mat.set_shader_parameter("pulse", p)
+	if _world: _mat.set_shader_parameter("halo_uv", _world.lantern_uv())
 	if _tex.size() < 2: return
 	_bg_t += dt
 	_mat.set_shader_parameter("mix_ab", smoothstep(BG_HOLD, BG_HOLD + BG_MIX, _bg_t))

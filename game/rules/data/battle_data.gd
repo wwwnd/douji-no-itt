@@ -27,9 +27,10 @@ const DOLLS := {
 }
 
 # 敵 2 種。intent = 予告の形(row = 横 1 列 / cross = 十字)
+# aim_rate = 予告の中心を「生きている人のマス」にする割合(0.0〜1.0。ほかは盤のどこか)
 const ENEMIES := {
-	"kage_nezumi": {"name": "影ねずみ", "hp": 14, "damage": 6, "intent": "row"},
-	"sabi_heitai": {"name": "錆びた兵隊", "hp": 20, "damage": 8, "intent": "cross"},
+	"kage_nezumi": {"name": "影ねずみ", "hp": 20, "damage": 8, "intent": "row", "aim_rate": 0.5},
+	"sabi_heitai": {"name": "錆びた兵隊", "hp": 28, "damage": 11, "intent": "cross", "aim_rate": 0.5},
 }
 
 # はじめの戦い 1 つ分の敵の並び

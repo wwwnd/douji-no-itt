@@ -4,7 +4,7 @@
 
 ## 読む順
 1. 自分の役の指示:`docs/指示/`(ディレクター・プログラマー・デザイナー)。自分の役の 1 枚だけ読む。
-2. 要る設計図だけ:`docs/設計図/ルール.md`・`章と地図.md`・`カード.md`・`敵.md`(1 回の流れ・札・敵をさわるとき)・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき。パソコンは `画面とボタン_PC.md`)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
+2. 要る設計図だけ:`docs/設計図/ルール.md`・`章と地図.md`・`カード.md`・`敵.md`(1 回の流れ・札・敵をさわるとき)・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき。パソコンは `画面とボタン_PC.md`・タイトルと部屋と設定は `画面とボタン_タイトル.md`)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
 3. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
 
 ## 文書の決まり
@@ -17,7 +17,7 @@
 - ルールの仕組みは、先に合格の条件をテストに書いてから作る。
 - main に入れるのはディレクター。ほかの役は `<役>/<内容>` のブランチで出す。
 - push の前に `git pull --rebase`。
-- 起動〜タイトルはオープニングのテンプレート(wwwnd/GameDev-Notes)。差しかえは `game/boot/opening_config.gd` だけ(書いたら `python3 tools/apply_config.py`)。流れと動き・ロゴとアイコンは変えない。入口 `game/boot/` から `game/scripts/` の class を使わない。くわしくは `docs/別のゲームにする手順.md`・`docs/auto_update.md`。背景の 3D の世界の置き方は `game/boot/title_world_config.gd`(`docs/loading_bg.md`)。
+- 起動〜タイトルはオープニングのテンプレート(wwwnd/GameDev-Notes)。差しかえは `game/boot/opening_config.gd` だけ(書いたら `python3 tools/apply_config.py`)。流れと動き・ロゴとアイコンは変えない。ただしタイトルのメニューは作者の決定で大きなボタン 2 つ(あそぶ・設定・`game/scripts/title.gd`)、部屋の画面はタイトルの延長(背景の世界と曲を止めない・`main.gd`)。入口 `game/boot/` から `game/scripts/` の class を使わない。くわしくは `docs/別のゲームにする手順.md`・`docs/auto_update.md`。背景の 3D の世界の置き方は `game/boot/title_world_config.gd`(`docs/loading_bg.md`)。
 - ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方

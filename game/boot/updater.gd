@@ -458,13 +458,16 @@ func _clean_old_layout() -> void:
 
 ## 配る前の点検用(tools/release.py):いま動いているコードの指紋(res://scripts の .gdc の sha256)を書いて終わる。
 ## 土台+差分を本当に起動して、中身が今のコードになっているかを確かめる
+func _scan_gdc(dir: String, files: Dictionary) -> void:
+	var d := DirAccess.open("res://" + dir)
+	if d == null: return
+	for n in d.get_files():
+		if n.ends_with(".gdc"): files[dir + "/" + n] = FileAccess.get_sha256("res://%s/%s" % [dir, n])
+	for sub in d.get_directories(): _scan_gdc(dir + "/" + sub, files)
+
 func _report_build(out: String) -> void:
 	var files := {}
-	var d := DirAccess.open("res://scripts")
-	if d:
-		for n in d.get_files():
-			if n.ends_with(".gdc"):
-				files["scripts/" + n] = FileAccess.get_sha256("res://scripts/" + n)
+	_scan_gdc("scripts", files)     # 下のフォルダ(scripts/battle・ui・fx)も。前は scripts/ の直下だけで、点検が「今のコードと違う」で止まっていた
 	_write(out, JSON.stringify({"patch_loaded": FileAccess.file_exists(local_path(BODY_PATCH)) and read_installed().has(BODY_PATCH),
 		"files": files}, "  "))
 	get_tree().quit()

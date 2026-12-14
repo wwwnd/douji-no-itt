@@ -3,13 +3,18 @@
 // 相棒を「手もとの Godot」で入れると(tools/test_web.sh)、ブラウザ ⇄ サーバー ⇄ Godot で 1 戦を最後まで遊ぶ。
 //   node tools/test_web.mjs <ページの URL> <秒> <あいことばを書くファイル> [phone] [撮る絵の頭(/tmp/web_)]
 //   phone:スマホのつもり(844×390・2 倍・タッチあり)。戦いの途中(<頭>battle.png)を撮り、終わったら縦持ち(390×844)にして「横長にしてください」(<頭>narrow.png)も見る。
+//   pc:パソコンのつもり(1920×1080・タッチなし)。
+//   6 つ目に join:部屋に入る側(ページは --auto=join --auto-code=js)。<あいことばのファイル> ができたら、ページの window.autoCode に入れる。
+//   2 つ同時に動かすときは、環境変数 CDP_PORT をちがう数にする(Chrome の口と置き場所を分ける)。
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
-const [url, secs = "90", codeFile = "/tmp/web_code.txt", mode = "", prefix = "/tmp/web_"] = process.argv.slice(2);
+import { existsSync, readFileSync } from "node:fs";
+const [url, secs = "90", codeFile = "/tmp/web_code.txt", mode = "", prefix = "/tmp/web_", role = "create"] = process.argv.slice(2);
 const phone = mode === "phone";
-const port = 9333;
-const chrome = spawn("google-chrome", ["--headless=new", `--remote-debugging-port=${port}`, "--no-sandbox",
-  "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--window-size=1688,780",
+const pc = mode === "pc";
+const port = Number(process.env.CDP_PORT || 9333);
+const chrome = spawn("google-chrome", ["--headless=new", `--remote-debugging-port=${port}`, "--no-sandbox", `--user-data-dir=/tmp/chrome_${port}`,
+  "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", pc ? "--window-size=1920,1080" : "--window-size=1688,780",
   "--autoplay-policy=no-user-gesture-required", "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let target;
@@ -29,7 +34,7 @@ ws.addEventListener("message", (ev) => {
     const t = m.params.args.map((a) => a.value ?? a.description ?? "").join(" ");
     lines.push(`[${m.params.type}] ${t}`);
     if (m.params.type === "error" && !/AudioContext|audio/i.test(t)) errors++;
-    const c = t.match(/\[room\] code (\d{4})/); if (c && !code) { code = c[1]; writeFileSync(codeFile, code); }
+    const c = t.match(/\[room\] code (\d{4})/); if (c && !code) { code = c[1]; if (role !== "join") writeFileSync(codeFile, code); }
     const r = t.match(/RESULT (\w+)/); if (r) result = r[1];
     if (/決定した/.test(t)) decided = true;
     const dv = t.match(/\[device\] (\w+)/); if (dv) device = dv[1];
@@ -38,9 +43,18 @@ ws.addEventListener("message", (ev) => {
   if (m.method === "Runtime.exceptionThrown") { errors++; lines.push("[exception] " + JSON.stringify(m.params.exceptionDetails.text)); }
 });
 await send("Runtime.enable");
-await send("Emulation.setDeviceMetricsOverride", { width: 844, height: 390, deviceScaleFactor: 2, mobile: phone });
+await send("Emulation.setDeviceMetricsOverride", pc ? { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }
+  : { width: 844, height: 390, deviceScaleFactor: 2, mobile: phone });
 if (phone) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 await send("Page.enable");
+// 音が本当に鳴っているか:ブラウザ版(スレッドなし)は効果音を Web Audio の「サンプル」で鳴らす。鳴らした数と AudioContext の状態を数える
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `
+  window.__audioStarts = 0; window.__audioCtx = [];
+  const st = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...a) { window.__audioStarts++; return st.apply(this, a); };
+  const AC = window.AudioContext;
+  window.AudioContext = function (...a) { const c = new AC(...a); window.__audioCtx.push(c); return c; };
+  window.AudioContext.prototype = AC.prototype;` });
 await send("Page.navigate", { url });
 const shot = async (name) => {
   const r = await send("Page.captureScreenshot", { format: "png" });
@@ -50,6 +64,10 @@ const end = Date.now() + Number(secs) * 1000;
 let n = 0; let shotRoom = false; let shotBattle = false;
 while (Date.now() < end) {
   await sleep(1000); n++;
+  if (role === "join" && !code && existsSync(codeFile)) {   // 入る側:相手のあいことばをページに渡す(room_screen.gd の _auto_join が読む)
+    const k = readFileSync(codeFile, "utf8").trim();
+    if (/^\d{4}$/.test(k)) await send("Runtime.evaluate", { expression: `window.autoCode = "${k}"` });
+  }
   if (code && !shotRoom) { await sleep(500); await shot("room"); shotRoom = true; }
   if (decided && !shotBattle) { await shot("battle"); shotBattle = true; }
   if (n % 15 === 0) await shot(`t${n}`);
@@ -63,6 +81,9 @@ if (phone) {   // 縦持ちにすると「横長にしてください」
 }
 for (const l of lines.filter((l) => /error|exception|room|battle|RESULT|Godot Engine|WebGL/i.test(l)).slice(-40)) console.log(l);
 for (const l of lines.filter((l) => /AUTO INPUT|\[device\]|\[narrow\]/.test(l))) console.log(l);
+const au = await send("Runtime.evaluate", { expression: "JSON.stringify([window.__audioStarts, (window.__audioCtx || []).map((c) => c.state).join('/')])", returnByValue: true });
+const [audioStarts, audioState] = JSON.parse(au?.result?.value || "[0, \"-\"]");
+console.log(`audio=${audioStarts} audio_ctx=${audioState || "-"}`);
 console.log(`code=${code || "-"} result=${result || "-"} errors=${errors} device=${device || "-"} narrow=${narrow}`);
 ws.close(); chrome.kill();
 process.exit(0);

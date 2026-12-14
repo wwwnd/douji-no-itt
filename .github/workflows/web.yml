@@ -1,0 +1,69 @@
+# ブラウザ版を GitHub Pages に出す(docs/設計図/公開.md)。main に push されたとき・手で「Run workflow」したとき。
+# Pages は COOP/COEP のヘッダーを付けられないので、スレッドなしの書き出し(tools/apply_extra.py の variant/thread_support=false)。
+# つなぐ先の既定:repo の変数 SERVER_URL(Settings → Secrets and variables → Actions → Variables)。無ければ net_data.gd の WEB_SERVER_URL のまま。
+name: web
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+env:
+  GV: "4.7.2"   # ~/.tools/godot と同じ版(tools/setup_cloud.sh)
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot と書き出しのテンプレート(Web・スレッドなし)をとる
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GV }}-web-nothreads
+      - name: とってくる(キャッシュが無いとき)
+        run: |
+          if [ ! -x ~/godot/godot ]; then
+            mkdir -p ~/godot
+            curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GV}-stable/Godot_v${GV}-stable_linux.x86_64.zip"
+            unzip -q /tmp/godot.zip -d ~/godot && mv ~/godot/Godot_v${GV}-stable_linux.x86_64 ~/godot/godot
+          fi
+          python3 tools/fetch_templates.py --version "$GV"
+          ~/godot/godot --version
+      - name: つなぐ先の既定を書く
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          if [ -n "$SERVER_URL" ]; then
+            sed -i -E "s#^const WEB_SERVER_URL := \"[^\"]*\"#const WEB_SERVER_URL := \"$SERVER_URL\"#" game/net/net_data.gd
+          fi
+          grep '^const WEB_SERVER_URL' game/net/net_data.gd
+      - name: 設定を写す(オープニング・ブラウザ版のプリセット)
+        run: python3 tools/apply_config.py
+      - name: 読みこみ(import。はじめての読みこみはまれに落ちるので 3 回まで)
+        run: for i in 1 2 3; do timeout 600 ~/godot/godot --headless --path game --import && break; echo "やり直し $i"; done
+      - name: 書き出し
+        run: |
+          mkdir -p build/web
+          cd game && ~/godot/godot --headless --path . --export-release "Web" ../build/web/index.html
+          test -s ../build/web/index.wasm && test -s ../build/web/index.pck
+          touch ../build/web/.nojekyll
+          ls -la ../build/web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -51,6 +51,8 @@ const EN := {
 	"この あいことば を相棒に伝える": "Tell your partner this code",
 	"サーバー %s": "Server %s", "サーバーのアドレスがおかしい(%s)": "Bad server address (%s)",
 	"サーバーにつながらない。少し待ってもう一度": "Cannot reach the server. Wait a moment and try again.",
+	"サーバーを起こしています(1 分ほど)": "Waking up the server (about 1 minute)",
+	"しばらく だれも遊ばないと サーバーは ねむる。起きたら自動でつながる": "The server sleeps when nobody plays for a while. You will be connected when it wakes.",
 	"部屋が閉じた": "The room was closed", "サーバーとの通信が切れた": "Lost connection to the server",
 	"その あいことば の部屋はない": "No room has that code", "その部屋はもう 2 人いる": "That room is already full",
 	"サーバーがこんでいる。少し待ってもう一度": "The server is busy. Try again soon.",

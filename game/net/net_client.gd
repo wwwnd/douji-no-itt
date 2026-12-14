@@ -12,7 +12,10 @@ var url := ""     # つないだ先(切れたときに同じ所へ戻る)
 
 const NetData = preload("res://net/net_data.gd")
 
-# つなぐ先:起動の引数 --server=ws://… > ブラウザ版のページの ?server=… > net_data.gd の SERVER_URL
+var _last_send := 0.0
+
+# つなぐ先:起動の引数 --server=ws://… > ブラウザ版のページの ?server=… > ブラウザ版は net_data.gd の WEB_SERVER_URL・ほかは SERVER_URL
+# (https のページからは wss:// にしかつなげない。ws://127.0.0.1 は手もとの試しなので通る)
 static func server_url() -> String:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--server="):
@@ -21,11 +24,14 @@ static func server_url() -> String:
 		var q = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('server') || ''", true)
 		if q is String and q != "":
 			return q
+		if NetData.WEB_SERVER_URL != "":
+			return NetData.WEB_SERVER_URL
 	return NetData.SERVER_URL
 
 func open(to: String) -> Error:
 	url = to
 	ws = WebSocketPeer.new()
+	_last_send = Time.get_ticks_msec() / 1000.0
 	return ws.connect_to_url(to)
 
 func is_open() -> bool:
@@ -37,13 +43,15 @@ func is_closed() -> bool:
 func close() -> void:
 	ws.close()
 
-# 届いたメッセージの列(Dictionary。Vector2i は戻してある)
+# 届いたメッセージの列(Dictionary。Vector2i は戻してある)。しばらく何も送っていなければ ping を送る(pong は返さない)
 func poll() -> Array:
 	ws.poll()
+	if is_open() and Time.get_ticks_msec() / 1000.0 - _last_send > NetData.PING_SECONDS:
+		send("ping")
 	var out := []
 	while ws.get_available_packet_count() > 0:
 		var msg := Protocol.decode(ws.get_packet().get_string_from_utf8())
-		if msg.is_empty():
+		if msg.is_empty() or msg["t"] == "pong":
 			continue
 		if msg["t"] == "room":
 			code = msg["code"]
@@ -53,6 +61,7 @@ func poll() -> Array:
 	return out
 
 func send(t: String, body: Dictionary = {}) -> void:
+	_last_send = Time.get_ticks_msec() / 1000.0
 	ws.send_text(Protocol.encode(t, body))
 
 # turn_seconds = 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES のどれか)

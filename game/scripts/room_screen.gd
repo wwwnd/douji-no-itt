@@ -20,6 +20,9 @@ var url := ""
 var digits := ""
 var _want := ""            # つながったら送る:"create" / "join"
 var _open_deadline := 0.0
+var _wake_until := 0.0     # ここまでは、つながらなくても「サーバーを起こしています」でつなぎ直す(net_data.gd の WAKE_SECONDS)
+var _wake_from := -1.0     # 起こしはじめた秒(-1 = まだ)
+var _retry_at := 0.0
 var auto := ""             # 試し:"create" / "join"
 var auto_code_file := ""
 var auto_input := ""       # 試し:"keys" = あいことばをキーボードの数字で打つ(クロスプレイの試し)   # 試し:作った人があいことばを書く・入る人が読むファイル
@@ -226,7 +229,22 @@ func _connect(what: String) -> void:
 	if err != OK:
 		_fail(tr("サーバーのアドレスがおかしい(%s)") % url); return
 	_open_deadline = Time.get_ticks_msec() / 1000.0 + NetData.HANDSHAKE_SECONDS
+	_wake_until = Time.get_ticks_msec() / 1000.0 + NetData.WAKE_SECONDS
+	_wake_from = -1.0
 	_set_mode(Mode.CONNECTING)
+
+## つながらない:無料のサーバーはねむっていることがある(起きるまで 1 分ほど)。WAKE_SECONDS まではつなぎ直しを続ける
+func _keep_waking(now: float) -> void:
+	if _wake_from < 0.0:
+		_wake_from = now; _retry_at = now
+		print("[room] サーバーを起こしている ", url)
+	sub.text = tr("サーバーを起こしています(1 分ほど)") + "\n" + tr("しばらく だれも遊ばないと サーバーは ねむる。起きたら自動でつながる") \
+		+ "  " + tr("%d 秒") % int(now - _wake_from)
+	if now >= _retry_at and (net.is_closed() or now > _open_deadline):
+		net.close()
+		net.open(url)
+		_open_deadline = now + NetData.WAKE_TRY_SECONDS
+		_retry_at = now + NetData.WAKE_RETRY_SECONDS
 
 func _close() -> void:
 	if net != null: net.close()
@@ -247,7 +265,12 @@ func _process(_dt: float) -> void:
 		_last_want = _want
 		if _want == "create": net.create_room(int(Gfx.settings.get("turn_seconds", 0)))
 		else: net.join_room(digits)
+		if _wake_from >= 0.0: print("[room] サーバーが起きた(%d 秒)" % int(Time.get_ticks_msec() / 1000.0 - _wake_from))
+		_wake_from = -1.0
 		_want = ""
+	elif _want != "" and Time.get_ticks_msec() / 1000.0 < _wake_until \
+			and (_wake_from >= 0.0 or net.is_closed() or Time.get_ticks_msec() / 1000.0 > _open_deadline):
+		_keep_waking(Time.get_ticks_msec() / 1000.0)
 	elif _want != "" and (net.is_closed() or Time.get_ticks_msec() / 1000.0 > _open_deadline):
 		_last_want = _want
 		_fail(tr("サーバーにつながらない。少し待ってもう一度")); return
@@ -283,8 +306,11 @@ func _why_text(why: String) -> String:
 
 func _auto_join() -> void:
 	var code := ""
-	for k in 200:
-		if FileAccess.file_exists(auto_code_file):
+	for k in 1500:
+		if auto_code_file == "js" and OS.has_feature("web"):   # ブラウザ版の試し:試しの道具(tools/test_web.mjs)がページの window.autoCode に入れる
+			code = str(JavaScriptBridge.eval("window.autoCode || ''", true)).strip_edges()
+			if code.length() == NetData.CODE_DIGITS: break
+		elif FileAccess.file_exists(auto_code_file):
 			code = FileAccess.get_file_as_string(auto_code_file).strip_edges()
 			if code.length() == NetData.CODE_DIGITS: break
 		await get_tree().create_timer(0.1).timeout

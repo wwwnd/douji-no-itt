@@ -1,0 +1,21 @@
+# Render の Blueprint(docs/設計図/公開.md)。作者が Render の画面で「New → Blueprint」からこの repo を選ぶと、この形で作られる。
+# 部屋のサーバー:無料(512MB・0.1CPU・15 分だれも来ないと止まり、次につなぐと 1 分ほどで起きる)。
+# 名前を変えたら、ブラウザ版のつなぐ先(game/net/net_data.gd の WEB_SERVER_URL か repo の変数 SERVER_URL)も合わせる。
+services:
+  - type: web
+    name: lantern-thread
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - game/net/**
+        - game/rules/**
+        - game/server/**
+        - Dockerfile
+        - render.yaml
+    # healthCheckPath は置かない:サーバーは WebSocket だけで、ふつうの HTTP の問い合わせには 200 を返せない
+    # (置かないと Render はポートが開いているかだけを見る)

@@ -51,9 +51,18 @@ func _ready() -> void:
 		_ok(not room.sub.text.contains("キーボード"), "タッチの端末ではキーボードの案内を出さない")
 	scr = "部屋・数字"; _check_controls(room.tappables())
 	await _shot("room_keypad")
-	# つながらないとき:だれも待っていないポートにつなぐ → 知らせが出て、はじめの画面に戻る
+	# つながらないとき:だれも待っていないポートにつなぐ → まず「サーバーを起こしています」でつなぎ直す(眠っている無料のサーバー)
 	room.url = "ws://127.0.0.1:9"
 	room.press_back(); room.press_create()
+	for i in 400:
+		await get_tree().process_frame
+		if room.sub.text.contains("起こして"): break
+	scr = "部屋・起こしている"
+	_ok(room.sub.text.contains("起こして") and room.mode == RoomScreen.Mode.CONNECTING, "つながらないと「サーバーを起こしています」でつなぎ直す(「%s」)" % room.sub.text)
+	_check_controls(room.tappables()); _check_fonts(room)
+	await _shot("room_waking")
+	# 起こす時間(WAKE_SECONDS)が過ぎた → 知らせが出て、はじめの画面に戻る
+	room._wake_until = 0.0
 	for i in 400:
 		await get_tree().process_frame
 		if room.notice.text != "": break

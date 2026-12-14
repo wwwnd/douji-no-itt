@@ -1,0 +1,5 @@
+# サーバーの組み立てに要るのは game/net・game/rules・game/server だけ
+*
+!game/net
+!game/rules
+!game/server

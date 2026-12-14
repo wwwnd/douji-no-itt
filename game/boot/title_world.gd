@@ -13,6 +13,11 @@ var _lamp_base := Vector3.ZERO
 var _t := 0.0
 var _mat_plain: ShaderMaterial
 var _mat_glow: ShaderMaterial
+var _title: Node3D             # 題字(カメラの子。1 字ずつ _letters に)
+var _letters: Array = []       # [{"pivot": Node3D, "mat": ShaderMaterial, "amp": bool}](左から順)
+var _title_w := 0.0            # 題字の GLB の横はば(m)
+var _title_tw: Tween
+var _title_wave_t := -1.0      # 題字の色の波(色がもどりきってから。-1 = まだ)
 
 func _init() -> void:
 	transparent_bg = true                 # 空は仕上げのシェーダーが色のグラデーションで描く(画像なし)
@@ -30,6 +35,7 @@ func _init() -> void:
 	_cam = Camera3D.new(); _cam.fov = W.CAM_FOV; _cam.near = 0.1; _cam.far = 80.0
 	add_child(_cam)
 	_place_cam()
+	_build_title()
 
 ## 画面の形に合わせてドットの数を決める(縦は PIX_H で固定、横だけ広げる)
 func fit(aspect: float) -> void:
@@ -48,9 +54,104 @@ func lantern_uv() -> Vector2:
 func pulse(p: float) -> void:
 	if _lamp: _lamp.light_energy = W.LANTERN_ENERGY * (1.0 + W.LANTERN_PULSE * p)
 
+## 題字があるか(あれば本体は 2D の題名を出さない)
+func has_title() -> bool:
+	return not _letters.is_empty()
+
+## 題字を 2D の題名の場所(uv = 画面の 0〜1)に出して、立ち上がり → & に灯 → 色がもどる、を 1 回
+func reveal_title(uv: Vector2) -> void:
+	if _letters.is_empty(): return
+	var vis_h := 2.0 * W.TITLE_DIST * tan(deg_to_rad(W.CAM_FOV) * 0.5)
+	var vis_w := vis_h * float(size.x) / maxf(1.0, float(size.y))
+	var s := minf(W.TITLE_CAP_H * vis_h / 0.5, W.TITLE_MAX_W * vis_w / maxf(0.01, _title_w))
+	_title.scale = Vector3.ONE * s
+	_title.position = Vector3((uv.x - 0.5) * vis_w, (0.5 - uv.y) * vis_h - 0.25 * s, -W.TITLE_DIST)
+	_title.visible = true
+	if _title_tw: _title_tw.kill()
+	_title_wave_t = -1.0
+	_title_tw = create_tween().set_parallel(true)
+	var amp_i := 0
+	for i in _letters.size():
+		if _letters[i]["amp"]: amp_i = i
+	for i in _letters.size():
+		var L: Dictionary = _letters[i]
+		var pv: Node3D = L["pivot"]; var m: ShaderMaterial = L["mat"]
+		var y0: float = L["y"]
+		pv.scale = Vector3.ONE * 0.001; pv.position.y = y0 - W.TITLE_POP_DROP
+		m.set_shader_parameter("sat", 0.0); m.set_shader_parameter("emit", 0.0)
+		var t0: float = W.TITLE_POP_DELAY + W.TITLE_POP_GAP * i
+		_title_tw.tween_property(pv, "scale", Vector3.ONE, W.TITLE_POP_SEC).set_delay(t0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_title_tw.tween_property(pv, "position:y", y0, W.TITLE_POP_SEC).set_delay(t0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		var t1: float = W.TITLE_LIGHT_AT + W.TITLE_COLOR_GAP * absi(i - amp_i)
+		_title_tw.tween_method(func(v): m.set_shader_parameter("sat", v), 0.0, 1.0, W.TITLE_COLOR_SEC).set_delay(t1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if L["amp"]:
+			_title_tw.tween_method(func(v): m.set_shader_parameter("emit", v), 0.0, W.TITLE_AMP_GLOW, W.TITLE_LIGHT_SEC).set_delay(W.TITLE_LIGHT_AT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+	var done_at: float = W.TITLE_LIGHT_AT + W.TITLE_COLOR_GAP * maxi(amp_i, _letters.size() - 1 - amp_i) + W.TITLE_COLOR_SEC
+	_title_tw.tween_callback(func(): _title_wave_t = 0.0).set_delay(done_at)
+
+## 題字の色の波:左から右へ ゆっくり あざやかさが 下がって もどる(cos なので なめらか・点滅なし)。& は ずっと 色のまま
+func _title_wave(dt: float) -> void:
+	_title_wave_t += dt
+	var n := _letters.size()
+	for i in n:
+		var L: Dictionary = _letters[i]
+		if L["amp"]: continue
+		var ph := _title_wave_t / W.TITLE_WAVE_SEC - float(i) / float(n)
+		var k := 0.5 + 0.5 * cos(TAU * ph)             # 1 = 色・0 = 谷
+		(L["mat"] as ShaderMaterial).set_shader_parameter("sat", lerpf(W.TITLE_WAVE_LOW, 1.0, k))
+
+## 題字:GLB の 1 字 = 1 つの形。字ごとに 足もとのまん中を 軸にして、動きと色を別々にできるようにする
+func _build_title() -> void:
+	if W.TITLE_KEY == "": return
+	var path := W.MODEL_DIR + W.TITLE_KEY + ".glb"
+	if not ResourceLoader.exists(path): return
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var found := []
+	for mi in _meshes(root, Transform3D()):
+		var ab: AABB = mi[1] * (mi[0] as Mesh).get_aabb()
+		found.append([mi[0], mi[1], ab])
+	root.free()
+	if found.is_empty(): return
+	found.sort_custom(func(a, b): return a[2].position.x < b[2].position.x)
+	_title = Node3D.new()
+	_title.rotation_degrees.x = W.TITLE_TILT
+	_title.visible = false
+	_cam.add_child(_title)
+	var shadow_mat := StandardMaterial3D.new()
+	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow_mat.albedo_color = W.TITLE_SHADOW_COLOR
+	shadow_mat.disable_fog = true
+	var x0: float = found[0][2].position.x
+	var x1: float = found[-1][2].end.x
+	_title_w = x1 - x0
+	for f in found:
+		var ab: AABB = f[2]
+		var base := Vector3(ab.get_center().x, 0.0, 0.0)
+		var pv := Node3D.new(); pv.position = base
+		_title.add_child(pv)
+		var inst := MeshInstance3D.new(); inst.mesh = f[0]
+		inst.transform = Transform3D(Basis(), -base) * f[1]
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := _make_mat(0.0)
+		m.set_shader_parameter("grey_k", W.TITLE_GREY)
+		m.set_shader_parameter("self_light", W.TITLE_SELF_LIGHT)
+		inst.material_override = m
+		pv.add_child(inst)
+		var sh := MeshInstance3D.new(); sh.mesh = f[0]       # 影:同じ字を 右下の奥に 暗い色で(光を受けない)
+		sh.transform = Transform3D(Basis(), W.TITLE_SHADOW) * inst.transform
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sh.material_override = shadow_mat
+		pv.add_child(sh)
+		var amp := String((f[0] as Mesh).resource_name).contains("amp")
+		_letters.append({"pivot": pv, "mat": m, "amp": amp, "y": 0.0})
+	# 横のまん中を 0 に
+	for L in _letters: (L["pivot"] as Node3D).position.x -= (x0 + x1) * 0.5
+
 func _process(dt: float) -> void:
 	if render_target_update_mode == SubViewport.UPDATE_DISABLED: return
 	_t += dt
+	if _title_wave_t >= 0.0: _title_wave(dt)
 	_place_cam()
 
 func _place_cam() -> void:

@@ -22,3 +22,6 @@
 | shine | 広がる輪・のぼる光の線(紙の黄) | ずらした後の予告のマス |
 | enemy_hit | 暗いむらさきの輪 2 つと影の煙(tomoshi/enemy/drop) | 敵の一撃の予告のマス |
 | restore | 金の輪・はじける光・星 | 色がもどる始まり(最後にたおした敵のマス) |
+| rat_crush | 暗い輪 3 重と横へ広がる影の煙(tomoshi/enemy/drop・crush) | ねずみの王さまの 3 体重ねの予告のマス |
+| general_cross | さびた歯車の火花と輪(tomoshi/enemy/gear_burst) | ぜんまい将軍の十字の予告のマス |
+| winding | 真ちゅうの輪がゆっくり広がり、粒がのぼる(tomoshi/enemy/winding・2.4 秒・点滅なし) | ねじを巻く将軍の足もと(`fx_enemy("winding", i)`)。ねらいどきの合図 |

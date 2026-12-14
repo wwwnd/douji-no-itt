@@ -86,11 +86,13 @@ const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段�
 
 # ---- 人形と敵 ----
 const DOLL_KEYS := {"tomoshi": "tomoshi_mori", "hariko": "hariko"}
-const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier", "shimi_moth": "shimi_moth", "ink_hand": "ink_hand",
-	"big_shadow_rat": "big_shadow_rat", "rat_king": "rat_king", "wind_dog": "wind_dog", "music_dancer": "music_dancer",
-	"tin_cannon": "tin_cannon", "wind_general": "wind_general"}
-## GLB がまだ無い敵の代わり(HAKO で作る物が届いたら assets/3d/<名前>.glb を置くだけで、そちらが出る)。
-## key = 代わりに出す GLB・tint = 色をかける・scale = 大きさ(2×2 の敵は ENEMY_BIG_SCALE も)
+## 敵の種類(ルールの kind)→ GLB の名前(HAKO)。GLB が無い kind は ENEMY_STAND_IN で今の 2 体を色と大きさを変えて出す
+const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier",
+	"shimi_moth": "shimi_moth", "ink_hand": "ink_hand", "big_shadow_rat": "big_shadow_rat",
+	"rat_king": "rat_king", "rat_king_side": "rat_king_side", "rat_king_tail": "rat_king_tail",
+	"wind_dog": "wind_dog", "music_dancer": "music_dancer", "tin_cannon": "tin_cannon", "wind_general": "wind_general"}
+const ENEMY_FALLBACK := "shadow_rat"
+## GLB がまだ無い敵の代わり。key = 代わりに出す GLB・tint = 色をかける・scale = 大きさ(2×2 の敵は ENEMY_BIG_SCALE も)
 const ENEMY_STAND_IN := {
 	"shimi_moth": {"key": "shadow_rat", "tint": Color(0.80, 0.74, 1.10), "scale": 0.7},
 	"ink_hand": {"key": "rust_soldier", "tint": Color(0.45, 0.45, 0.70), "scale": 1.0},
@@ -101,17 +103,25 @@ const ENEMY_STAND_IN := {
 	"tin_cannon": {"key": "rust_soldier", "tint": Color(0.85, 0.95, 1.10), "scale": 1.3},
 	"wind_general": {"key": "rust_soldier", "tint": Color(1.25, 0.95, 0.70), "scale": 1.0},
 }
-const ENEMY_BIG_SCALE := 1.35    # 2×2 の敵(ぜんまい将軍)の大きさ
-const GEAR_TILE_KEY := "gear_tile"   # 歯車のマスの GLB(まだ無ければ 2D の印だけ)
+const ENEMY_BIG_SCALE := 1.35    # 代わりの形で出す 2×2 の敵の大きさ(HAKO の将軍は 2×2 の大きさで作ってあるので 1)
+const GEAR_TILE := "gear_tile"   # 2 章の歯車のマス(board_view.set_gear_tiles で 盤のマスと入れかえる)
+const GEAR_TILE_KEY := GEAR_TILE
+## ぜんまい将軍の ねじまき(GLB の中の形の名前と、回す軸の高さ m・HAKO の数字)
+const GENERAL_KEY_PART := "ねじまき"
+const GENERAL_KEY_Y := 0.861   # HAKO の KY 1.05 × 全体の倍率 0.82
+const GENERAL_KEY_SEC := 2.4    # 1 回まわる秒(ゆっくり。点滅なし)
 
 ## 敵の見た目:{key, tint, scale}。GLB があればそれ(色はそのまま)、無ければ ENEMY_STAND_IN
 static func enemy_look(kind: String, size: int = 1) -> Dictionary:
-	var key: String = ENEMY_KEYS.get(kind, "shadow_rat")
-	var big := ENEMY_BIG_SCALE if size >= 2 else 1.0
+	var key: String = ENEMY_KEYS.get(kind, kind)
 	if ResourceLoader.exists(MODEL_DIR + key + ".glb"):
-		return {"key": key, "tint": Color.WHITE, "scale": big}
-	var si: Dictionary = ENEMY_STAND_IN.get(kind, {"key": "shadow_rat", "tint": Color.WHITE, "scale": 1.0})
+		return {"key": key, "tint": Color.WHITE, "scale": 1.0}
+	var big := ENEMY_BIG_SCALE if size >= 2 else 1.0
+	var si: Dictionary = ENEMY_STAND_IN.get(kind, {"key": ENEMY_FALLBACK, "tint": Color.WHITE, "scale": 1.0})
 	return {"key": si["key"], "tint": si["tint"], "scale": si["scale"] * big}
+
+static func enemy_model(kind: String) -> String:
+	return enemy_look(kind)["key"]
 const DOLL_ROT := 20.0           # 人形の向き(度。0 = 手前(カメラ)を向く。顔が見えるよう手前向き)
 const ENEMY_ROT := 0.0           # 敵の向き(手前を向く)
 const HOP_H := 0.35              # 攻撃のときの跳ねる高さ
@@ -149,6 +159,9 @@ const VFX_SPOTS := {             # 出す場所(どれも足もと = マスの�
 	"shine": {"y": 0.0, "s": 0.8},    # 照らす:予告のマス
 	"enemy_hit": {"y": 0.0, "s": 0.75}, # 敵の一撃:予告のマスの上だけ
 	"restore": {"y": 0.0, "s": 1.3},  # 色がもどる:最後にたおした敵のマス
+	"rat_crush": {"y": 0.0, "s": 0.8},     # ねずみの王さまの 3 体重ね:予告のマス 1 つずつ(敵の一撃の重い版)
+	"general_cross": {"y": 0.0, "s": 0.75}, # ぜんまい将軍の十字:予告のマス 1 つずつ
+	"winding": {"y": 0.0, "s": 1.6},       # ねじ巻き中の印:将軍の足もと(2 × 2 マス)。fx_enemy("winding", i)
 }
 
 # ---- 盤のまわりの景色(HAKO の物だけ) ----

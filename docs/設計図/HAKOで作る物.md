@@ -30,5 +30,17 @@
 | spool・street_lantern・needle_fence | 糸巻き・ランタンの街灯・針の柵(タイトル) | prop | 900・1,080・910 |
 | paper_house・far_tower | 紙の家・遠くの塔(タイトル) | building | 824・996 |
 | dead_tree・button_stone | 枯れかけの木・ボタンの石(タイトル) | deco | 2,098・472 |
+| title_letters | タイトルの字「Lantern & Thread」(1 字 = 1 パーツ・& は金。ブランチ claude/hako-title-letters-20261214) | prop | 2,036 |
 
 - 7(盤のまわりの景色)はまだ。タイトルの物を並べて試してから決める。
+
+## 2 章のボスまでの敵(2026-12-14・HAKO ブランチ claude/lantern-thread-objects)
+置き方は `board_config.gd` の ENEMY_KEYS(ルールの kind = GLB の名前。無い GLB は影ねずみで代わり)。盤の上の大きさは ACTOR_SCALE 1.2 で今の 2 体とそろう。撮る:`res://tests/enemy_shot.tscn`。
+| キー | 物 | 三角形 | メモ |
+|---|---|---|---|
+| shimi_moth・ink_hand・big_shadow_rat | しみ蛾・インクの手・大きな影ねずみ(1 章) | 1,144・1,265・3,170 | 蛾は宙にうく |
+| rat_king・rat_king_side・rat_king_tail | ねずみの王さま(まん中・王冠)・家来・しっぽの結び目 | 2,118・1,688・1,096 | しっぽは マスの左右のはしで つながる。右の家来は "mirror": true |
+| wind_dog・music_dancer・tin_cannon | ぜんまい犬・オルゴールの踊り子・ブリキの大砲(2 章) | 1,642・1,492・2,464 | — |
+| wind_general | ぜんまい将軍(2 × 2 マス) | 4,135 | pos = 左上のマス(ENEMY_OFFSET)。せなかの鍵は `wind_key(i, true)` で回る |
+| gear_tile | 歯車のマス | 2,872 | `set_gear_tiles([マス…])` で盤のマスと入れかえる |
+

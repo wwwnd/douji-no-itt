@@ -170,7 +170,7 @@ func set_state(s: Dictionary) -> void:
 		var e: Dictionary = s["enemies"][k]
 		enemies[k].position = enemy_world(e)
 		enemies[k].rotation = Vector3(0, deg_to_rad(C.ENEMY_ROT), 0)
-		_body(enemies[k]).scale = Vector3.ONE * _scale_of(enemies[k])
+		_body(enemies[k]).scale = Vector3(-1.0 if e.get("mirror", false) else 1.0, 1.0, 1.0) * _scale_of(enemies[k])
 		_body(enemies[k]).rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, 0)
 		enemies[k].visible = e["hp"] > 0
 
@@ -460,6 +460,10 @@ func fx_doll(name: String, who: int) -> void:
 	if who < dolls.size(): vfx(name, dolls[who].position)
 
 ## 照らす・敵の一撃:マスの上に(予告のマス)
+## 敵の足もとに出す(ねじ巻き中の印など。大きな敵は enemy_world のまん中)
+func fx_enemy(name: String, idx: int) -> void:
+	if idx >= 0 and idx < enemies.size(): vfx(name, enemies[idx].position)
+
 func fx_tiles(name: String, tiles: Array) -> void:
 	for t in tiles: vfx(name, tile_world(t))
 
@@ -520,6 +524,42 @@ func _build_board() -> void:
 			add_child(mi)
 			_marks[t] = mi
 			tile.set_meta("mark", mi)
+
+## 歯車のマス(2 章):cells のマスを 歯車のマスの形に入れかえる(色は 青いマスと同じ)。何回呼んでもよい
+func set_gear_tiles(cells: Array) -> void:
+	for t in cells:
+		var i: int = t.y * Data.BOARD_W + t.x
+		if i < 0 or i >= _tiles.size() or _tiles[i].has_meta("gear"): continue
+		var old: Node3D = _tiles[i]
+		var g := _model(C.GEAR_TILE, false)
+		_set_mat(g, _mat_tile_blue)
+		g.position = old.position; g.set_meta("base", old.get_meta("base")); g.set_meta("mark", old.get_meta("mark")); g.set_meta("gear", true)
+		old.queue_free()
+		_tiles[i] = g
+
+## ぜんまい将軍の ねじを巻く:せなかの 鍵を ゆっくり回す(on = false で止める)。ねじ巻き中の印の光は fx_tiles("winding", …)
+func wind_key(enemy_idx: int, on: bool) -> void:
+	if enemy_idx < 0 or enemy_idx >= enemies.size(): return
+	var key := _find_part(_body(enemies[enemy_idx]), C.GENERAL_KEY_PART)
+	if key == null: return
+	var pv: Node3D = key.get_parent()
+	if not key.has_meta("pivot"):       # 鍵の軸(x = 0・y = GENERAL_KEY_Y の前後の線)を 回す軸にする
+		pv = Node3D.new(); pv.position = Vector3(0, C.GENERAL_KEY_Y, 0)
+		key.get_parent().add_child(pv)
+		key.reparent(pv, false); key.position -= Vector3(0, C.GENERAL_KEY_Y, 0)
+		key.set_meta("pivot", true)
+	if pv.has_meta("tw"): (pv.get_meta("tw") as Tween).kill()
+	if not on: return
+	var tw := create_tween().set_loops()
+	tw.tween_property(pv, "rotation:z", TAU, C.GENERAL_KEY_SEC).as_relative()
+	pv.set_meta("tw", tw)
+
+func _find_part(n: Node, name: String) -> Node3D:
+	if n is MeshInstance3D and n.name == name: return n
+	for c in n.get_children():
+		var r := _find_part(c, name)
+		if r: return r
+	return null
 
 func _build_ground() -> void:
 	var g: Dictionary = C.GROUND

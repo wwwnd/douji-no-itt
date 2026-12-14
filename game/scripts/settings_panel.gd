@@ -24,6 +24,7 @@ var _turn_btns := {}         # ターンの秒 → Button
 var _motion: CheckButton
 var _marks: CheckButton
 var _vol_btns := {}          # 効果音の大きさ(%) → Button
+var _bgm_btns := {}          # BGM の大きさ(%) → Button
 var _mute: CheckButton
 var _key_btns := {}          # 操作 → Button
 var _msg: Label
@@ -202,7 +203,7 @@ func _play_tab() -> Control:
 	_refresh_play()
 	return v
 
-## ---- 音のタブ:効果音の大きさ・音を消す(user://graphics.json に覚える。音が無くても全部が目で分かる) ----
+## ---- 音のタブ:効果音の大きさ・BGM の大きさ・音を消す(user://graphics.json に覚える。音が無くても全部が目で分かる) ----
 func _sound_tab() -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", UiTheme.GAP)
 	v.name = "sound"
@@ -210,6 +211,9 @@ func _sound_tab() -> Control:
 	for p in Gfx.SFX_VOLUMES: names[p] = "%d %%" % p
 	v.add_child(_choice_row("効果音の大きさ", Gfx.SFX_VOLUMES, names, "sfx_volume", _vol_btns))
 	for k in _vol_btns: _vol_btns[k].pressed.connect(func(): Sfx.play(self, "ui_tap"))     # 押すと その大きさで鳴る
+	var bgm_names := {}
+	for p in Gfx.BGM_VOLUMES: bgm_names[p] = "なし" if p == 0 else "%d %%" % p
+	v.add_child(_choice_row("BGM の大きさ", Gfx.BGM_VOLUMES, bgm_names, "bgm_volume", _bgm_btns))
 	_mute = UiTheme.check("音を消す")
 	_mute.toggled.connect(func(b): Gfx.set_value("sfx_mute", b, get_tree()); Sfx.play(self, "ui_tap"))
 	v.add_child(_mute)
@@ -239,6 +243,7 @@ func _refresh_play() -> void:
 	_motion.set_pressed_no_signal(bool(Gfx.settings.get("reduce_motion", false)))
 	_marks.set_pressed_no_signal(bool(Gfx.settings.get("strong_marks", false)))
 	for k in _vol_btns.keys(): _vol_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("sfx_volume", 100)))
+	for k in _bgm_btns.keys(): _bgm_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("bgm_volume", 100)))
 	if _mute: _mute.set_pressed_no_signal(bool(Gfx.settings.get("sfx_mute", false)))
 
 func _set_tier(t: String) -> void:

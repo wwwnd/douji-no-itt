@@ -57,6 +57,7 @@ func _open_room(note := "") -> void:
 	room.started.connect(_start_battle)
 	room.back_requested.connect(_to_title)
 	add_child(room); move_child(room, 0)
+	Bgm.play(self, "explore")      # 仮:地図を歩く場面がまだ無いので、探索の曲は部屋の画面で流す
 
 ## 幕でうめる(もう うまっていれば そのまま)/あける
 func _cover() -> void:
@@ -83,8 +84,10 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	battle.menu_requested.connect(settings.toggle)
 	add_child(battle); move_child(battle, 0)
 	battle.start(net, seat, msg)
-	_reveal()
 	var stage := int(msg.get("state", {}).get("stage", 1))
+	var last := int(msg.get("state", {}).get("stages", 0))
+	Bgm.play(self, "boss" if last > 0 and stage == last else "battle")   # 仮:ボスがまだいないので、ボスの曲は最後のステージで流す
+	_reveal()
 	print("AUTO STAGE %d round %d" % [stage, _round])
 	if _args.has("auto-again") and stage < int(_args.get("auto-stages", "0")): _watch_result()   # 試し:ステージ n まで進める
 	elif _round >= 2 and _args.has("auto-again"): _watch_rematch()
@@ -131,6 +134,7 @@ func _save() -> void:
 
 func _to_title() -> void:
 	_save()
+	Bgm.stop(self)
 	await _cover()
 	get_tree().auto_accept_quit = true
 	get_tree().change_scene_to_file("res://title.tscn")

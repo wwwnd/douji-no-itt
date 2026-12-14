@@ -1,4 +1,4 @@
-# CLAUDE.md(douji-no-itte・仮の名前)
+# CLAUDE.md(ともしといと・Lantern & Thread)
 
 最初にこれだけ読む。2 人協力・同時ターン・カードのダンジョン(スマホ・ブラウザ → いずれ App Store)。
 

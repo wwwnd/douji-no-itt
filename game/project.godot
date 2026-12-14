@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 
-config/name="DoujiNoItte"
+config/name="LanternAndThread"
 config/description="2 人で同時にカードを出して進むダンジョン(仮)"
 run/main_scene="res://logo.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")

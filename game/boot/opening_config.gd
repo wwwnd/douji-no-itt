@@ -13,9 +13,9 @@ extends RefCounted
 ## このファイルは「入口」(boot/)なので、変えた版は遊ぶ人の PC で 1 回だけ起動し直しの更新になる。
 
 # ---- 1. 名前 ----
-const APP_NAME := "DoujiNoItte"             # (仮) exe・pck・zip・フォルダの名前(英字と数字だけ。空白なし)
+const APP_NAME := "LanternAndThread"             exe・pck・zip・フォルダの名前(英字と数字だけ。空白なし)
 const APP_DESCRIPTION := "2 人で同時にカードを出して進むダンジョン(仮)"
-const GAME_TITLE := "LANTERN & THREAD"     # (仮。作者が選んでいる最中。変えるのはここだけ) タイトル画面に大きく出る題名(大きな英字のフォントで出る)
+const GAME_TITLE := "Lantern & Thread"           # 日本語の題名「ともしといと」(作者が決めた 2026-12-14) タイトル画面に大きく出る題名(大きな英字のフォントで出る)
 const TITLE_FONT_SIZE := 108               # 題名の字の大きさ(720 基準)
 const TITLE_BOX_W := 1120                  # 題名を描く箱(はみ出すときは広げる)
 const TITLE_BOX_H := 250

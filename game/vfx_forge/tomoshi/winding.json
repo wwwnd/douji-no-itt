@@ -1,0 +1,55 @@
+{
+  "type": "skill",
+  "scale": 1.0,
+  "particles": 1.0,
+  "ai_textures": 0.0,
+  "zoom": 0.6,
+  "bloom": 0.5,
+  "exposure": 1.0,
+  "pose": "forward",
+  "figure": true,
+  "stage_light": 1.0,
+  "smoke_color": [
+    0.04,
+    0.03,
+    0.06
+  ],
+  "path": {
+    "from": "hand",
+    "start": 0.0,
+    "end": 0.0,
+    "arc": 0.0,
+    "impact_height": 0.3
+  },
+  "hitstop": {
+    "at": 0.0,
+    "length": 0.03
+  },
+  "name": "ねじ巻き中の印(ねらいどき:真ちゅうの 輪が ゆっくり)",
+  "color_hot": [
+    1.0,
+    0.9,
+    0.62
+  ],
+  "color_mid": [
+    0.8,
+    0.64,
+    0.32
+  ],
+  "color_cool": [
+    0.3,
+    0.22,
+    0.12
+  ],
+  "parts": [
+    {
+      "part": "tomoshi/enemy/winding",
+      "at": "ground",
+      "start": 0.0,
+      "end": 2.4,
+      "size": 1.0,
+      "count": 1.0,
+      "life": 1.0
+    }
+  ]
+}

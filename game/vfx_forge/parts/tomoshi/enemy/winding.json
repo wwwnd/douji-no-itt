@@ -1,0 +1,13 @@
+{
+  "label": "ねじ巻き中の印(足もとの 真ちゅうの 輪が ゆっくり 広がり、小さな 粒が 上る。点滅なし)",
+  "category": "ともしといと",
+  "emitters": [
+    { "burst": false, "rate": 10, "radius": 0.5, "offset": [0, 0.1, 0], "dir": "up", "spread": 0.3, "speed": [0.25, 0.45],
+      "life": [1.0, 1.5], "size": [0.03, 0.02], "type": "spark", "heat": 0.4, "drag": 0.5, "gravity": -0.1, "keep_size": true }
+  ],
+  "shapes": [
+    { "kind": "rings", "count": 3, "ground": "always", "radius": 0.7, "step": 0.0, "interval": 0.8,
+      "dur": 2.0, "dur_step": 0.0, "thick": 0.06, "intensity": 1.4 },
+    { "kind": "light", "lift": 0.05, "radius": 0.9, "color": "mid", "intensity": 0.8, "envelope": "in_out" }
+  ]
+}

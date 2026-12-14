@@ -86,7 +86,24 @@ const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段�
 
 # ---- 人形と敵 ----
 const DOLL_KEYS := {"tomoshi": "tomoshi_mori", "hariko": "hariko"}
-const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier"}
+## 敵の種類(ルールの kind)→ GLB の名前。表に無い kind は、その名前の GLB があればそれ、無ければ ENEMY_FALLBACK
+const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier",
+	"shimi_moth": "shimi_moth", "ink_hand": "ink_hand", "big_shadow_rat": "big_shadow_rat",
+	"rat_king": "rat_king", "rat_king_side": "rat_king_side", "rat_king_tail": "rat_king_tail",
+	"wind_dog": "wind_dog", "music_dancer": "music_dancer", "tin_cannon": "tin_cannon", "wind_general": "wind_general"}
+const ENEMY_FALLBACK := "shadow_rat"
+## 大きな敵の 足もとの ずれ(マス)。ぜんまい将軍は 2 × 2 マス:pos = 左上のマス → 4 マスの まん中に立つ
+const ENEMY_OFFSET := {"wind_general": Vector2(0.5, 0.5)}
+## 左右反転して置く(ねずみの王さまの 右の家来:しっぽが まん中の王さまの方へ)。ルールの敵に "mirror": true があれば反転
+const GEAR_TILE := "gear_tile"   # 2 章の歯車のマス(board_view.set_gear_tiles で 盤のマスと入れかえる)
+## ぜんまい将軍の ねじまき(GLB の中の形の名前と、回す軸の高さ m・HAKO の数字)
+const GENERAL_KEY_PART := "ねじまき"
+const GENERAL_KEY_Y := 0.861   # HAKO の KY 1.05 × 全体の倍率 0.82
+const GENERAL_KEY_SEC := 2.4    # 1 回まわる秒(ゆっくり。点滅なし)
+
+static func enemy_model(kind: String) -> String:
+	var k: String = ENEMY_KEYS.get(kind, kind)
+	return k if ResourceLoader.exists(MODEL_DIR + k + ".glb") else ENEMY_FALLBACK
 const DOLL_ROT := 20.0           # 人形の向き(度。0 = 手前(カメラ)を向く。顔が見えるよう手前向き)
 const ENEMY_ROT := 0.0           # 敵の向き(手前を向く)
 const HOP_H := 0.35              # 攻撃のときの跳ねる高さ
@@ -124,6 +141,9 @@ const VFX_SPOTS := {             # 出す場所(どれも足もと = マスの�
 	"shine": {"y": 0.0, "s": 0.8},    # 照らす:予告のマス
 	"enemy_hit": {"y": 0.0, "s": 0.75}, # 敵の一撃:予告のマスの上だけ
 	"restore": {"y": 0.0, "s": 1.3},  # 色がもどる:最後にたおした敵のマス
+	"rat_crush": {"y": 0.0, "s": 0.8},     # ねずみの王さまの 3 体重ね:予告のマス 1 つずつ(敵の一撃の重い版)
+	"general_cross": {"y": 0.0, "s": 0.75}, # ぜんまい将軍の十字:予告のマス 1 つずつ
+	"winding": {"y": 0.0, "s": 1.6},       # ねじ巻き中の印:将軍の足もと(2 × 2 マス)。fx_enemy("winding", i)
 }
 
 # ---- 盤のまわりの景色(HAKO の物だけ) ----

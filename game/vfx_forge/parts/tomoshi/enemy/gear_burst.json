@@ -1,0 +1,14 @@
+{
+  "label": "ぜんまい将軍の十字(さびた 歯車の かけらと 太い 火花)",
+  "category": "ともしといと",
+  "emitters": [
+    { "burst": true, "count": 22, "radius": 0.08, "offset": [0, 0.05, 0], "dir": "up", "spread": 1.2, "speed": [1.0, 2.2],
+      "life": [0.3, 0.55], "size": [0.035, 0.02], "type": "spark", "heat": 0.9, "drag": 2.5, "gravity": 4.0, "stretch": 0.03, "keep_size": true },
+    { "burst": true, "count": 12, "radius": 0.2, "offset": [0, 0.02, 0], "dir": "up", "spread": 1.4, "speed": [0.2, 0.5],
+      "life": [0.4, 0.7], "size": [0.08, 0.13], "type": "smoke", "heat": 0.0, "drag": 2.5, "buoyancy": 0.3 }
+  ],
+  "shapes": [
+    { "kind": "rings", "count": 2, "ground": "always", "radius": 0.38, "step": 0.1, "interval": 0.06,
+      "dur": 0.4, "dur_step": 0.08, "thick": 0.07, "intensity": 2.2 }
+  ]
+}

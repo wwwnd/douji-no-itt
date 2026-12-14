@@ -21,12 +21,19 @@ func _ready() -> void:
 	var bv: BoardView = b.board
 	if bv.has_method("anim_attack"):
 		bv.anim_attack(0, 0)
-		await _wait(0.27); await _shot("attack")
+		await _wait(0.36); await _shot("attack")
 	await _wait(1.0)
 	_edge_contrast(bv)
+	# 技の光(SKILLVFXFORGE の書き出し)を 1 つずつ
+	if bv.has_method("fx_doll"):
+		bv.fx_doll("light", 0); await _wait(0.25); await _shot("vfx_light"); await _wait(0.8)
+		bv.fx_tiles("shine", [Vector2i(1, 3), Vector2i(2, 3)]); await _wait(0.15); await _shot("vfx_shine"); await _wait(0.8)
+		bv.fx_tiles("enemy_hit", [Vector2i(2, 2), Vector2i(3, 2)]); await _wait(0.18); await _shot("vfx_enemy_hit"); await _wait(0.8)
+		bv.anim_attack(1, 1, 0.0, true); await _wait(0.33); await _shot("vfx_combo"); await _wait(0.8)
 	if bv.has_method("restore_colors"):
 		bv.restore_colors(Vector2i(1, 0))
-		await _wait(0.35); await _shot("restore_mid")
+		await _wait(0.2); await _shot("vfx_restore")
+		await _wait(0.15); await _shot("restore_mid")
 		await _wait(1.2); await _shot("restore_end")
 		bv.post.set_shader_parameter("restore_r", 0.0)
 		bv.night_falls()

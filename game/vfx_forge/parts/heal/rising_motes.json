@@ -1,0 +1,35 @@
+{
+  "label": "のぼる光の粒",
+  "category": "回復",
+  "emitters": [
+    {
+      "rate": 200,
+      "envelope": "in_out",
+      "shape": "disc",
+      "axis": "up",
+      "radius": 0.2,
+      "dir": "up",
+      "spread": 0.35,
+      "speed": [
+        0.15,
+        0.45
+      ],
+      "life": [
+        1.0,
+        1.8
+      ],
+      "size": [
+        0.007,
+        0.005
+      ],
+      "type": "ember",
+      "heat": 1.6,
+      "drag": 0.6,
+      "buoyancy": 0.35,
+      "turbulence": 0.35,
+      "swirl": 0.25,
+      "keep_size": true
+    }
+  ],
+  "shapes": []
+}

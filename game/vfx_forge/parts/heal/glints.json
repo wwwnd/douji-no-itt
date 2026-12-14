@@ -1,0 +1,10 @@
+{
+  "label": "またたく星",
+  "category": "回復",
+  "emitters": [
+    { "rate": 26, "envelope": "in_out", "shape": "ball", "radius": 0.2, "offset": [0, 0.3, 0], "dir": "up", "spread": 0.5,
+      "speed": [0.05, 0.2], "life": [0.6, 1.1], "size": [0.03, 0.022], "type": "glint",
+      "heat": 1.5, "drag": 1.0, "buoyancy": 0.1, "keep_size": true }
+  ],
+  "shapes": []
+}

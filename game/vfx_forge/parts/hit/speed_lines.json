@@ -1,0 +1,34 @@
+{
+  "label": "放射状に走る光の線",
+  "category": "ヒット",
+  "emitters": [
+    {
+      "burst": true,
+      "count": 16,
+      "shape": "ring",
+      "axis": "camera",
+      "radius": 0.06,
+      "dir": "up",
+      "spread": 0.0,
+      "speed": [
+        0,
+        0
+      ],
+      "inward": -5.5,
+      "life": [
+        0.08,
+        0.16
+      ],
+      "size": [
+        0.006,
+        0.002
+      ],
+      "type": "spark",
+      "heat": 1.6,
+      "drag": 6.0,
+      "stretch": 0.05,
+      "keep_size": true
+    }
+  ],
+  "shapes": []
+}

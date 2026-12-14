@@ -1,0 +1,21 @@
+{
+  "label": "当たった所の小さな煙",
+  "category": "ヒット",
+  "emitters": [
+    {
+      "burst": true,
+      "count": 10,
+      "radius": 0.03,
+      "spread": 3.14,
+      "speed": [0.15, 0.45],
+      "life": [0.35, 0.7],
+      "size": [0.03, 0.08],
+      "type": "smoke",
+      "heat": 0.4,
+      "drag": 3.0,
+      "buoyancy": 0.1,
+      "turbulence": 0.4
+    }
+  ],
+  "shapes": []
+}

@@ -1,0 +1,82 @@
+{
+  "type": "skill",
+  "scale": 1.0,
+  "particles": 1.0,
+  "ai_textures": 0.0,
+  "zoom": 0.6,
+  "bloom": 0.8,
+  "exposure": 1.0,
+  "pose": "forward",
+  "figure": true,
+  "stage_light": 1.0,
+  "smoke_color": [
+    0.05,
+    0.04,
+    0.07
+  ],
+  "path": {
+    "from": "hand",
+    "start": 0.0,
+    "end": 0.0,
+    "arc": 0.0,
+    "impact_height": 0.3
+  },
+  "hitstop": {
+    "at": 0.07,
+    "length": 0.04
+  },
+  "name": "縫う(針子の攻撃:糸が走って縫い目が残る)",
+  "color_hot": [
+    0.96,
+    0.92,
+    0.84
+  ],
+  "color_mid": [
+    0.95,
+    0.45,
+    0.42
+  ],
+  "color_cool": [
+    0.55,
+    0.1,
+    0.16
+  ],
+  "parts": [
+    {
+      "part": "tomoshi/thread/stitch",
+      "at": "ground",
+      "start": 0.0,
+      "end": 0.45,
+      "size": 0.9,
+      "count": 1.0,
+      "life": 1.0
+    },
+    {
+      "part": "slash/hit_sparks",
+      "at": "impact",
+      "start": 0.07,
+      "end": 0.45,
+      "size": 0.5,
+      "count": 0.5,
+      "life": 1.0
+    },
+    {
+      "part": "hit/flash_star",
+      "at": "impact",
+      "start": 0.05,
+      "end": 0.25,
+      "size": 0.45,
+      "count": 1.0,
+      "life": 1.0
+    },
+    {
+      "part": "hit/ring",
+      "at": "impact",
+      "start": 0.07,
+      "end": 0.4,
+      "size": 0.8,
+      "count": 1.0,
+      "life": 1.0
+    }
+  ]
+}

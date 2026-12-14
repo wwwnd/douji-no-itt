@@ -114,14 +114,16 @@ const INTRO_TILE_SEC := 0.28
 const INTRO_STAGGER := 0.045     # まん中からの 1 マスごとの おくれ
 const INTRO_DROP := 1.6          # どれだけ下から
 
-# ---- 技の光(SKILLVFXFORGE の Godot 書き出し)を出す場所(見直し #15)。書き出しは res://assets/vfx/<名前>.tscn ----
-const VFX_DIR := "res://assets/vfx/"
-const VFX_SPOTS := {
-	"sew": {"at": "enemy", "y": 0.5},        # 縫う:敵の胸の高さに糸の線
-	"light": {"at": "doll", "y": 0.02},      # 灯す:人形の足もとの輪(半径 0.6 マス)
-	"shine": {"at": "tile", "y": 0.16},      # 照らす:予告のマスの面
-	"enemy_hit": {"at": "tile", "y": 0.16},  # 敵の一撃:予告のマスの上の面だけ
-	"combo": {"at": "enemy", "y": 1.0},      # 連携:2 本の糸が敵の上 1.0 m で交わる
+# ---- 技の光(SKILLVFXFORGE の Godot 書き出し。res://vfx_forge/ に丸ごと置く。元の数字は skill-vfx-forge の effects/tomoshi/*.json) ----
+const VFX_DIR := "res://vfx_forge/tomoshi/"
+const VFX_SCALE := 0.85          # forge は人 1.8 m・ここは人形 1.2 m(1.0 × ACTOR_SCALE)
+const VFX_SPOTS := {             # 出す場所(どれも足もと = マスの上の面。forge の中で高さが決まっている)
+	"sew": {"y": 0.0},           # 縫う:敵に縫い目
+	"combo": {"y": 0.0, "s": 1.15},   # 連携:一段大きく
+	"light": {"y": 0.0},         # 灯す:人形の足もとの輪
+	"shine": {"y": 0.0, "s": 0.8},    # 照らす:予告のマス
+	"enemy_hit": {"y": 0.0, "s": 0.75}, # 敵の一撃:予告のマスの上だけ
+	"restore": {"y": 0.0, "s": 1.3},  # 色がもどる:最後にたおした敵のマス
 }
 
 # ---- 盤のまわりの景色(HAKO の物だけ) ----

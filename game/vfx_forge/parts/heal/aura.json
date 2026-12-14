@@ -1,0 +1,9 @@
+{
+  "label": "立ちのぼる光の幕",
+  "category": "回復",
+  "emitters": [],
+  "shapes": [
+    { "kind": "aura", "height": 0.85, "radius": 0.17, "rise": 0.35, "intensity": 0.8, "envelope": "in_out" },
+    { "kind": "light", "lift": 0.35, "radius": 0.7, "color": "hot", "intensity": 2.2, "envelope": "in_out" }
+  ]
+}

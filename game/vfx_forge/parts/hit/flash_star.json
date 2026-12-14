@@ -1,0 +1,23 @@
+{
+  "label": "当たった瞬間の光の星",
+  "category": "ヒット",
+  "emitters": [],
+  "shapes": [
+    {
+      "kind": "hit",
+      "radius": 0.24,
+      "spikes": 7,
+      "thin": 0.09,
+      "core": 0.14,
+      "dur": 0.16,
+      "intensity": 0.9
+    },
+    {
+      "kind": "light",
+      "radius": 0.6,
+      "intensity": 1.2,
+      "envelope": "burst",
+      "color": "hot"
+    }
+  ]
+}

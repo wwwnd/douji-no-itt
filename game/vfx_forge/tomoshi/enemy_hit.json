@@ -1,0 +1,64 @@
+{
+  "type": "skill",
+  "scale": 1.0,
+  "particles": 1.0,
+  "ai_textures": 0.0,
+  "zoom": 0.6,
+  "bloom": 0.8,
+  "exposure": 1.0,
+  "pose": "forward",
+  "figure": true,
+  "stage_light": 1.0,
+  "smoke_color": [
+    0.04,
+    0.03,
+    0.06
+  ],
+  "path": {
+    "from": "hand",
+    "start": 0.0,
+    "end": 0.0,
+    "arc": 0.0,
+    "impact_height": 0.3
+  },
+  "hitstop": {
+    "at": 0.0,
+    "length": 0.03
+  },
+  "name": "敵の一撃(暗い色・予告のマスにだけ)",
+  "color_hot": [
+    0.92,
+    0.74,
+    1.0
+  ],
+  "color_mid": [
+    0.66,
+    0.42,
+    0.84
+  ],
+  "color_cool": [
+    0.22,
+    0.1,
+    0.32
+  ],
+  "parts": [
+    {
+      "part": "tomoshi/enemy/drop",
+      "at": "ground",
+      "start": 0.0,
+      "end": 0.7,
+      "size": 1.0,
+      "count": 1.0,
+      "life": 1.0
+    },
+    {
+      "part": "hit/speed_lines",
+      "at": "impact",
+      "start": 0.0,
+      "end": 0.25,
+      "size": 0.8,
+      "count": 0.8,
+      "life": 1.0
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "label": "当たりの火花",
+  "category": "斬撃",
+  "emitters": [
+    {
+      "burst": true,
+      "count": 40,
+      "radius": 0.03,
+      "dir": "up",
+      "spread": 1.6,
+      "speed": [1.2, 3.2],
+      "life": [0.15, 0.4],
+      "size": [0.004, 0.002],
+      "type": "spark",
+      "heat": 1.8,
+      "drag": 2.5,
+      "gravity": 0.6,
+      "stretch": 0.07,
+      "keep_size": true
+    }
+  ],
+  "shapes": [
+    {
+      "kind": "light",
+      "radius": 0.4,
+      "intensity": 1.2,
+      "color": "hot",
+      "envelope": "burst"
+    }
+  ]
+}

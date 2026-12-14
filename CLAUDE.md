@@ -4,7 +4,7 @@
 
 ## 読む順
 1. 自分の役の指示:`docs/指示/`(ディレクター・プログラマー・デザイナー)。自分の役の 1 枚だけ読む。
-2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき)・`HAKOで作る物.md`・`VFXで作る物.md`。
+2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
 3. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
 
 ## 文書の決まり
@@ -22,6 +22,7 @@
 
 ## 確かめ方
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1)
+- 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`
 - 釣り合いの試し(敵の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd 2>&1 | grep ターン`(平均ターン・2 人の HP の減り)
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)
 - オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)

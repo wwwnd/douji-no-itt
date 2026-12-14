@@ -5,3 +5,4 @@
 - 2026-12-14 リポジトリ wwwnd/douji-no-itt(作者が作成)に、指示・設計図・記録を入れた。
 - 2026-12-14 戦い 1 回分のルールの芯(game/rules/)とテスト(game/tests/、OK 48・NG 0)を入れた。Godot 4.7 は tools/setup_cloud.sh で入れる。
 - 2026-12-14 ルールの芯(programmer/battle-core・テスト OK 48・NG 0)をディレクターが点検し main に入れた。
+- 2026-12-14 デザイナー:見た目の 10 ジャンルを文で調べ(画像は見ていない・未確認を明記)、分析の表と 3 つの案を docs/設計図/見た目_調べ.md に書いた(designer/research)。

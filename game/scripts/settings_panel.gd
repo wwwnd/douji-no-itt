@@ -49,7 +49,9 @@ func _ready() -> void:
 	var pb := UiTheme.panel_box()
 	if in_game:     # ゲームの中のメニューは大きなタロットの札の形(太い枠・上に小さな題)
 		pb.set_border_width_all(4); pb.border_color = UiTheme.C_PANEL_BORDER; pb.content_margin_top = 10
-	panel.add_theme_stylebox_override("panel", pb)
+	var sk := UiSkin.box("ui_panel", "normal", Vector2(pb.content_margin_left, pb.content_margin_bottom))   # HAKO の窓の枠の絵
+	if sk != null: sk.content_margin_top = pb.content_margin_top
+	panel.add_theme_stylebox_override("panel", sk if sk != null else pb)
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)    # 上に寄せる(下の安全な場所 21 pt に下のボタンを入れない)
 	panel.custom_minimum_size = Vector2(700, 0)
 	panel.offset_top = 12

@@ -44,3 +44,7 @@
 | wind_general | ぜんまい将軍(2 × 2 マス) | 4,135 | pos = 左上のマス(ENEMY_OFFSET)。せなかの鍵は `wind_key(i, true)` で回る |
 | gear_tile | 歯車のマス | 2,872 | `set_gear_tiles([マス…])` で盤のマスと入れかえる |
 
+
+## UI の板(2026-12-14・HAKO の prop:ui_plate・ui_plate_main・ui_panel・ui_card)
+- 押す板(夜の布・紙色の縫い目)/決定の板(ランタン色の布・真ちゅうの角)/窓の枠(暗い木と真ちゅう)/手札の台。
+- ゲームでは 3D のまま置かず、`tools/bake_ui.tscn` で正面から撮って `assets/ui/<名前>_<状態>.png`(5 状態)→ `scripts/ui/ui_skin.gd` が 9 分割で使う。作り直し:GLB を置きかえて `xvfb-run -a godot --path game --rendering-driver opengl3 res://tools/bake_ui.tscn` → `--import`。

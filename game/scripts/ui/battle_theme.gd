@@ -280,8 +280,9 @@ static func box(bg: Color, border: Color, w := 2, pad_pt := 6.0) -> StyleBoxFlat
 static func band_box() -> StyleBoxFlat:
 	return box(C_BAND, Color(0, 0, 0, 0), 0, 4.0)
 
-static func panel_box() -> StyleBoxFlat:
-	return box(C_PANEL, C_PANEL_BORDER, 2, 12.0)
+static func panel_box() -> StyleBox:   # 窓:HAKO の窓の枠の絵(無ければ平らな地)
+	var sk := UiSkin.box("ui_panel", "normal", Vector2.ONE * px(12.0))
+	return sk if sk != null else box(C_PANEL, C_PANEL_BORDER, 2, 12.0)
 
 ## 押せる物。ふつう/乗った/押した/選ばれた(toggle の押された)/使えない を全部作る
 static func button(t: String, size_pt: Vector2 = Vector2(TAP_PT * 2, TAP_PT), main := false) -> Button:
@@ -303,10 +304,13 @@ static func button(t: String, size_pt: Vector2 = Vector2(TAP_PT * 2, TAP_PT), ma
 	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, C_TEXT_HI)
 	b.add_theme_color_override("font_disabled_color", C_TEXT_OFF)
+	UiSkin.apply_button(b, "ui_plate_main" if main else "ui_plate", Vector2.ONE * px(6.0))   # HAKO の板の絵(無ければ上の平らな地)
 	return b
 
 ## 選ばれた見た目にする・戻す(カード・数字のボタンなど)
 static func set_selected(b: Button, on: bool) -> void:
+	if UiSkin.set_selected(b, on):
+		b.add_theme_color_override("font_color", C_TEXT_HI if on else C_TEXT); return
 	b.add_theme_stylebox_override("normal", box(C_BTN_SEL, C_BTN_SEL_BORDER, 4) if on else box(C_BTN, C_BTN_BORDER))
 	b.add_theme_stylebox_override("hover", box(C_BTN_SEL, C_BTN_HOVER_BORDER, 4) if on else box(C_BTN_HOVER, C_BTN_HOVER_BORDER, 3))
 	b.add_theme_color_override("font_color", C_TEXT_HI if on else C_TEXT)

@@ -337,8 +337,9 @@ func _build_hand() -> void:
 	for i in Data.HAND_SIZE:
 		var b := T.button("", T.CARD_PT)
 		b.clip_contents = true
+		UiSkin.apply_button(b, "ui_card", Vector2.ONE * T.px(3))    # 手札の台(HAKO の絵)
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+			var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
 			sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
 		var col := VBoxContainer.new(); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -368,12 +369,13 @@ func _build_hand() -> void:
 	add_child(btn_undo)
 	btn_deck = T.button("山札", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))
 	btn_deck.toggle_mode = true
+	UiSkin.apply_button(btn_deck, "ui_plate", Vector2.ONE * T.px(6))   # 開いている間は「選ばれた」の絵
 	btn_deck.toggled.connect(func(on): deck_card.visible = on; Sfx.play(self, "page_turn" if on else "ui_back"); _refresh())
 	add_child(btn_deck)
 	for b in [btn_undo, btn_deck]:     # 48 pt の四角に 2 行(字を大きくしても入るよう、内のすき間を小さく)
 		b.add_theme_font_size_override("font_size", T.fs(T.FS_SMALL_PT + 1)); b.set_meta("fs_pt", T.FS_SMALL_PT + 1)
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+			var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
 			sb.set_content_margin_all(T.px(1)); b.add_theme_stylebox_override(st, sb)
 		b.add_theme_constant_override("line_spacing", -int(T.px(2)))
 

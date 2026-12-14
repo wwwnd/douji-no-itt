@@ -176,6 +176,7 @@ static func style_button(b: Button, danger := false) -> void:
 	b.add_theme_color_override("font_pressed_color", C_TEXT_HI)
 	b.add_theme_color_override("font_focus_color", C_TEXT_HI)
 	b.add_theme_color_override("font_disabled_color", C_TEXT_OFF)
+	if not danger: UiSkin.apply_button(b, "ui_plate", Vector2(12, 5))   # HAKO の板の絵(戻れない操作は赤い枠の平らな地のまま)
 
 ## タイトルのメニュー:枠のない字だけ。乗ったとき(と選ばれているとき)に、左右に細い線がすっと伸びる(RELIQUIAE 版のタイトルから)
 static func menu_item(t: String, danger := false) -> MenuItem:

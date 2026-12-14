@@ -185,14 +185,6 @@ func fan_cards() -> Array:
 		if c.visible and c.mouse_filter != Control.MOUSE_FILTER_IGNORE: out.append(c)
 	return out
 
-## 盤のマスの画面での四角(点検のテストが使う)
-func tile_rects() -> Array:
-	var out := []
-	for y in Data.BOARD_H:
-		for x in Data.BOARD_W:
-			out.append(board.tile_rect(Vector2i(x, y), size))
-	return out
-
 # ---- 毎フレーム ----
 func _process(dt: float) -> void:
 	if not is_equal_approx(_text_scale, T.TEXT_SIZES.get(str(Gfx.settings.get("text_size", "small")), 1.0)):

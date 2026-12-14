@@ -65,11 +65,6 @@ func fit(aspect: float) -> void:
 	size = Vector2i(maxi(16, int(round(C.PIX_H * aspect))), C.PIX_H)
 	_apply_frustum()
 
-## 盤のまん中を画面のどこに出すか(0〜1)
-func set_board_center(uv: Vector2) -> void:
-	_center = uv
-	_apply_frustum()
-
 ## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。
 ## 見下ろしは CAM_PITCH_MIN(顔が見える)から始め、いちばん奥のマスの高さが min_tile(画面の座標)に届かなければ 2 度ずつ上げる
 func frame(area: Rect2, screen: Vector2, min_tile: float = -1.0) -> void:

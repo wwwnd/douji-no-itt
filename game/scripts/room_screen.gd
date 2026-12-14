@@ -13,6 +13,7 @@ const T := preload("res://scripts/ui/battle_theme.gd")
 const NetClient := preload("res://net/net_client.gd")
 const NetData := preload("res://net/net_data.gd")
 const Data := preload("res://rules/data/battle_data.gd")
+const FakeInput := preload("res://scripts/fake_input.gd")
 
 enum Mode { MENU, KEYPAD, CONNECTING, WAITING }
 
@@ -375,8 +376,4 @@ func _auto_join() -> void:
 		await _send_key(KEY_ENTER)
 	if mode == Mode.KEYPAD: press_enter()
 
-func _send_key(k: int) -> void:
-	for down in [true, false]:
-		var e := InputEventKey.new(); e.physical_keycode = k as Key; e.keycode = k as Key; e.pressed = down
-		Input.parse_input_event(e)
-		await get_tree().process_frame
+func _send_key(k: int) -> void: await FakeInput.key(self, k as Key, 1)

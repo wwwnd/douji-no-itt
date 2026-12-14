@@ -12,6 +12,7 @@ signal menu_requested
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const CD := preload("res://rules/data/chapter_data.gd")
+const FakeInput := preload("res://scripts/fake_input.gd")
 const Run := preload("res://rules/run.gd")
 const LocalNet := preload("res://scripts/battle/local_net.gd")
 const NetData := preload("res://net/net_data.gd")
@@ -346,18 +347,8 @@ func _button_for(pick: String) -> Button:
 			for b in _bottom: if not b.disabled and b != btn_main: return b
 	return btn_main
 
-func _send_touch(p: Vector2) -> void:
-	var wp := get_viewport().get_final_transform() * p
-	for down in [true, false]:
-		var e := InputEventScreenTouch.new(); e.index = 0; e.position = wp; e.pressed = down
-		Input.parse_input_event(e)
-		await get_tree().process_frame; await get_tree().process_frame
-
-func _send_key(k: Key) -> void:
-	for down in [true, false]:
-		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down
-		Input.parse_input_event(e)
-		await get_tree().process_frame; await get_tree().process_frame
+func _send_touch(p: Vector2) -> void: await FakeInput.touch(self, p)
+func _send_key(k: Key) -> void: await FakeInput.key(self, k)
 
 func _log(s: String) -> void:
 	log_lines.append(s)

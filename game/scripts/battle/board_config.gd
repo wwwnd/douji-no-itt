@@ -121,8 +121,6 @@ static func enemy_look(kind: String, size: int = 1) -> Dictionary:
 	var si: Dictionary = ENEMY_STAND_IN.get(kind, {"key": ENEMY_FALLBACK, "tint": Color.WHITE, "scale": 1.0})
 	return {"key": si["key"], "tint": si["tint"], "scale": si["scale"] * big}
 
-static func enemy_model(kind: String) -> String:
-	return enemy_look(kind)["key"]
 const DOLL_ROT := 20.0           # 人形の向き(度。0 = 手前(カメラ)を向く。顔が見えるよう手前向き)
 const ENEMY_ROT := 0.0           # 敵の向き(手前を向く)
 const HOP_H := 0.35              # 攻撃のときの跳ねる高さ

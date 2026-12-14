@@ -1,6 +1,7 @@
 # 戦いの画面:自動の手(試し)。人と同じく、カード → マス → 決定 の順にタップする(--auto-input で タッチ/キーを送る)。bs = 戦いの画面(BattleScreen)
 extends RefCounted
 
+const FakeInput := preload("res://scripts/fake_input.gd")
 const T := preload("res://scripts/ui/battle_theme.gd")
 const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 
@@ -74,18 +75,11 @@ static func _auto_tile(bs: BattleScreen, t: Vector2i) -> void:
 
 ## 画面にタッチを 1 回(指を置いて離す)。マウスのまねでボタンと盤に届く(本物のタッチと同じ道)
 static func _send_touch(bs: BattleScreen, p: Vector2) -> void:
-	var wp := bs.get_viewport().get_final_transform() * p
-	for down in [true, false]:
-		var e := InputEventScreenTouch.new(); e.index = 0; e.position = wp; e.pressed = down
-		Input.parse_input_event(e)
-		await bs.get_tree().process_frame; await bs.get_tree().process_frame
+	await FakeInput.touch(bs, p)
 	bs.auto_inputs += 1
 
 static func _send_key(bs: BattleScreen, k: Key) -> void:
-	for down in [true, false]:
-		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down
-		Input.parse_input_event(e)
-		await bs.get_tree().process_frame; await bs.get_tree().process_frame
+	await FakeInput.key(bs, k)
 	bs.auto_inputs += 1
 
 ## 画面の点で盤をタップする(本物のタップと同じ道を通す)

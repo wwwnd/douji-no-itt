@@ -1,0 +1,280 @@
+# 1 回の通しの画面:場面ごとに中身を作る(地図・ごほうび・宝・休む・店・ふしぎ・章をこえた・クリア)。新しい場面は _rebuild の match に 1 つと、ここに _build_<場面> を足す。bs = RunScreen
+extends RefCounted
+
+const T := preload("res://scripts/ui/battle_theme.gd")
+const Data := preload("res://rules/data/battle_data.gd")
+const CD := preload("res://rules/data/chapter_data.gd")
+const Run := preload("res://rules/run.gd")
+const RunWidgets := preload("res://scripts/run_widgets.gd")
+const MapNode := RunWidgets.MapNode
+const OfferCard := RunWidgets.OfferCard
+
+# ---- 地図:列ごとに札のマス。2 人が同じマスを押すと進む ----
+static func _build_map(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	bs.lbl_phase.text = bs.tr("地図:2 人で同じマスを押すと進む") if bs.run["choices"].size() > 1 or int(bs.run["at"]) < 0 else bs.tr("地図:次のマスを押そう")
+	var m: Dictionary = bs.run["map"]
+	var cols: int = m["cols"]
+	var nsz := Vector2(T.px(T.MAP_NODE_PT.x), T.px(T.MAP_NODE_PT.y))
+	var tag_h := T.fs(T.FS_SMALL_PT) * 1.3
+	var gap := minf((area.size.x - nsz.x * cols) / maxf(1.0, cols - 1), nsz.x * 1.6)
+	var total := nsz.x * cols + gap * (cols - 1)
+	var x0 := area.position.x + (area.size.x - total) * 0.5
+	var lane_dy := minf(nsz.y * 0.5 + tag_h + T.px(T.TAP_GAP_PT) + nsz.y * 0.5, area.size.y * 0.5 - nsz.y * 0.5 - tag_h)
+	var cy := area.position.y + area.size.y * 0.5 - tag_h * 0.5
+	var choices: Array = bs.run["choices"]
+	var rects := {}
+	for n in m["nodes"]:
+		var lane := float(n["lane"])
+		var y := cy + (lane - 0.5) * 2.0 * lane_dy
+		var r := Rect2(Vector2(x0 + n["col"] * (nsz.x + gap), y - nsz.y * 0.5), nsz)
+		rects[n["id"]] = r
+		var b := MapNode.make(bs, n, bs._node_name(n))
+		b.position = r.position; b.size = r.size
+		var here: bool = int(bs.run["at"]) == n["id"]
+		var done: bool = bs.run["visited"].has(n["id"]) and not here
+		b.done = done; b.here = here
+		b.disabled = not choices.has(n["id"])
+		b.tooltip_text = _node_tip(bs, n)
+		var mine = bs.run["picks"][bs.seat]
+		T.set_selected(b, mine != null and int(mine) == n["id"])
+		if not b.disabled:
+			b.pressed.connect(bs.send.bind(str(n["id"])))
+			bs.buttons.append(b)
+		bs.content.add_child(b)
+		var tags := []
+		if here: tags.append([bs.tr("いま"), T.C_TEXT])
+		if mine != null and int(mine) == n["id"]: tags.append([bs.tr("あなた"), T.C_TAG_ME])
+		var mp = bs.run["picks"][1 - bs.seat]
+		if mp != null and int(mp) == n["id"]: tags.append([bs.tr("相棒"), T.C_TAG_MATE])
+		var ty := r.end.y + T.px(2)
+		for tg in tags:
+			var l := T.label(tg[0], T.FS_SMALL_PT, T.C_INK, false)
+			l.add_theme_stylebox_override("normal", T.box(tg[1], T.C_INK, 1, 1.0))
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.position = Vector2(r.position.x, ty); l.size = Vector2(r.size.x, tag_h)
+			bs.content.add_child(l)
+			ty += tag_h
+	var segs := []
+	for n in m["nodes"]:
+		for nx in n["next"]:
+			var a: Rect2 = rects[n["id"]]; var b: Rect2 = rects[nx]
+			var walked: bool = bs.run["visited"].has(n["id"]) and (bs.run["visited"].has(nx))
+			segs.append([Vector2(a.end.x, a.get_center().y), Vector2(b.position.x, b.get_center().y), walked])
+	bs.lines.nodes = segs
+	bs.lines.position = Vector2.ZERO; bs.lines.size = bs.size
+	bs.lines.queue_redraw()
+
+static func _node_tip(bs: RunScreen, n: Dictionary) -> String:
+	if n["battle"] != "": return bs.tr(CD.BATTLES[n["battle"]]["name"])
+	if n["event"] != "": return bs.tr("ふしぎ")
+	return bs._node_name(n)
+
+# ---- 札を並べる(ごほうび・店) ----
+static func _offer_row(bs: RunScreen, area: Rect2, ids: Array, extra: Array = []) -> Array:
+	var n := ids.size()
+	var csz := Vector2(T.px(T.OFFER_CARD_PT.x), minf(T.px(T.OFFER_CARD_PT.y), area.size.y - T.fs(T.FS_SMALL_PT) * 1.6))
+	var gap := T.px(T.OFFER_GAP_PT)
+	var x := area.position.x + area.size.x * 0.5 - (csz.x * n + gap * (n - 1)) * 0.5
+	var out := []
+	for i in n:
+		var b := OfferCard.make(bs, ids[i], extra[i] if i < extra.size() else "")
+		b.position = Vector2(x + i * (csz.x + gap), area.position.y); b.size = csz
+		bs.content.add_child(b)
+		out.append(b)
+	return out
+
+static func _build_reward(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	var offers = bs.run["offers"][bs.seat]
+	bs.lbl_phase.text = bs.tr("ごほうび:札を 1 枚 山札へ(飛ばしてもよい)")
+	if bs._mine_done():
+		var pk: String = str(bs.run["picks"][bs.seat])
+		bs.lbl_phase.text = bs.tr("ごほうび:選んだ") if pk != "skip" else bs.tr("ごほうび:飛ばした")
+		return
+	var ids: Array = offers if offers is Array else []
+	var cards := _offer_row(bs, area, ids)
+	for i in cards.size():
+		cards[i].pressed.connect(bs.send.bind("card:%d" % i))
+		bs.buttons.append(cards[i])
+	bs._add_bottom("飛ばす", false, bs.send.bind("skip"))
+
+static func _build_treasure(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	var r: String = str(bs.run["got"][bs.seat].get("relic", ""))
+	bs.lbl_phase.text = bs.tr("宝:遺物を見つけた(2 人の物)")
+	_big_card(bs, area, bs.tr("― 宝 ―"), bs.tr(Data.RELICS[r]["name"]) if r != "" else bs.tr("からっぽ"), CardText.relic(r) if r != "" else bs.tr("もう遺物は ない"))
+	if not bs._mine_done():
+		var b := bs._add_bottom("OK", true, bs.send.bind("ok"))
+		bs.buttons.append(b)
+
+static func _big_card(bs: RunScreen, area: Rect2, top: String, band: String, body: String) -> BattleScreen.TarotCard:
+	var c := BattleScreen.TarotCard.make(bs, top, band)
+	c.body.text = body
+	var cw := minf(T.px(T.NEW_CARD_PT.x), area.size.x)
+	var chh := minf(T.px(T.NEW_CARD_PT.y), area.size.y)
+	c.size = Vector2(cw, chh); c.position = Vector2(area.get_center().x - cw * 0.5, area.position.y)
+	bs.content.add_child(c)
+	return c
+
+static func _build_rest(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	var me := bs._me()
+	if bs._mine_done():
+		bs.lbl_phase.text = bs.tr("休む:ひと針 休んだ")
+		return
+	if bs.sub_mode == "up":
+		bs.lbl_phase.text = bs.tr("休む:強くする札を選ぶ")
+		_card_list(bs, area, Run.upgradable(me), "up:", true)
+		bs._add_bottom("もどる", false, func(): bs.sub_mode = ""; bs._rebuild())
+		return
+	bs.lbl_phase.text = bs.tr("休む:どちらか 1 つ")
+	var bsz := Vector2(T.px(T.OFFER_CARD_PT.x * 1.3), T.px(T.OFFER_CARD_PT.y * 0.6))
+	var gap := T.px(T.OFFER_GAP_PT)
+	var opts := [[bs.tr("HP をもどす") + "\n" + bs.tr("HP +%d") % CD.REST_HEAL, bs.send.bind("heal")],
+		[bs.tr("札を強く") + "\n" + bs.tr("1 枚を「+」に"), func(): bs.sub_mode = "up"; bs._rebuild()]]
+	for i in 2:
+		var b := T.button(opts[i][0], Vector2(T.OFFER_CARD_PT.x * 1.3, T.OFFER_CARD_PT.y * 0.6), i == 0)
+		b.size = bsz
+		b.position = Vector2(area.get_center().x - bsz.x - gap * 0.5 + i * (bsz.x + gap), area.position.y + T.px(10))
+		b.pressed.connect(opts[i][1])
+		b.disabled = i == 1 and Run.upgradable(me).is_empty()
+		bs.content.add_child(b)
+		bs.buttons.append(b)
+
+## 札の名前のボタンを並べる(休むで強くする・店でけす)
+static func _card_list(bs: RunScreen, area: Rect2, ids: Array, prefix: String, show_up: bool) -> void:
+	var gap := T.px(T.TAP_GAP_PT)
+	var list: Array[Button] = []
+	var bsz := Vector2(T.px(T.LIST_BTN_PT.x), T.px(T.LIST_BTN_PT.y))
+	for id in ids:
+		var txt := bs._card_name(id)
+		if show_up: txt += "\n→ " + CardText.short(Data.card(id + Data.UP_MARK))
+		var b := T.button(txt, T.LIST_BTN_PT)
+		b.tooltip_text = CardText.long(Data.card(id))
+		b.pressed.connect(bs.send.bind(prefix + id))
+		bsz = bsz.max(b.get_combined_minimum_size())   # 全部同じ大きさ(いちばん長い字に合わせる)
+		list.append(b)
+	var per := maxi(1, int((area.size.x + gap) / (bsz.x + gap)))
+	var n := list.size()
+	var x0 := area.get_center().x - (minf(n, per) * (bsz.x + gap) - gap) * 0.5
+	for i in n:
+		var b := list[i]
+		b.size = bsz
+		b.position = Vector2(x0 + (i % per) * (bsz.x + gap), area.position.y + (i / per) * (bsz.y + gap))
+		bs.content.add_child(b)
+		bs.buttons.append(b)
+	if n == 0:
+		var l := T.label(bs.tr("強くできる札が ない"), T.FS_BODY_PT, T.C_TEXT_SUB)
+		l.position = area.position; bs.content.add_child(l)
+
+static func _build_shop(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	var me := bs._me()
+	if bs._mine_done():
+		bs.lbl_phase.text = bs.tr("店:出た")
+		return
+	if bs.sub_mode == "remove":
+		bs.lbl_phase.text = bs.tr("店:けす札を選ぶ(糸巻き %d)") % CD.PRICE["remove"]
+		var uniq := []
+		for c in me["deck"]: if not uniq.has(c): uniq.append(c)
+		_card_list(bs, area, uniq, "remove:", false)
+		bs._add_bottom("もどる", false, func(): bs.sub_mode = ""; bs._rebuild())
+		return
+	bs.lbl_phase.text = bs.tr("店:糸巻きで買う(自分の分)")
+	var offers: Array = bs.run["offers"][bs.seat] if bs.run["offers"][bs.seat] is Array else []
+	var ids := []; var prices := []
+	for o in offers:
+		ids.append(o["card"])
+		prices.append(bs.tr("売れた") if o["sold"] else bs.tr("糸巻き %d") % o["price"])
+	var cards := _offer_row(bs, Rect2(area.position, Vector2(area.size.x * 0.7, area.size.y)), ids, prices)
+	for i in cards.size():
+		cards[i].disabled = offers[i]["sold"] or me["gold"] < offers[i]["price"]
+		cards[i].pressed.connect(bs.send.bind("card:%d" % i))
+		bs.buttons.append(cards[i])
+	var shop: Dictionary = bs.run.get("shop", {})
+	var rx := area.position.x + area.size.x * 0.72
+	var rw := area.size.x * 0.28
+	var rb := T.button("", Vector2(T.OFFER_CARD_PT.x, T.TAP_PT * 1.6))
+	var r: String = str(shop.get("relic", ""))
+	rb.text = (bs.tr("遺物「%s」\n糸巻き %d") % [bs.tr(Data.RELICS[r]["name"]), CD.PRICE["relic"]]) if r != "" and not shop.get("relic_sold", false) else bs.tr("遺物:売れた")
+	rb.tooltip_text = CardText.relic(r) if r != "" else ""
+	rb.disabled = r == "" or shop.get("relic_sold", false) or me["gold"] < CD.PRICE["relic"]
+	rb.size = Vector2(rw, T.px(T.TAP_PT * 1.6)).max(rb.get_combined_minimum_size()); rb.position = Vector2(rx, area.position.y)
+	rb.pressed.connect(bs.send.bind("relic"))
+	bs.content.add_child(rb); bs.buttons.append(rb)
+	var del := T.button(bs.tr("札をけす\n糸巻き %d") % CD.PRICE["remove"], Vector2(T.OFFER_CARD_PT.x, T.TAP_PT * 1.6))
+	del.size = rb.size.max(del.get_combined_minimum_size()); del.position = Vector2(rx, rb.position.y + rb.size.y + T.px(T.TAP_GAP_PT))
+	del.disabled = shop.get("removed", [false, false])[bs.seat] or me["gold"] < CD.PRICE["remove"]
+	del.pressed.connect(func(): bs.sub_mode = "remove"; bs._rebuild())
+	bs.content.add_child(del); bs.buttons.append(del)
+	bs._add_bottom("出る", true, bs.send.bind("done"))
+
+static func _build_event(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	var ev: Dictionary = bs.run["event"]
+	var e: Dictionary = CD.EVENTS[ev["key"]]
+	bs.lbl_phase.text = bs.tr("ふしぎ:2 人が同じ物を選ぶと おそろい のおまけ")
+	var cw := minf(T.px(T.NEW_CARD_PT.x), area.size.x * 0.45)
+	var c := BattleScreen.TarotCard.make(bs, bs.tr("― ふしぎ ―"), bs.tr(e["name"]))
+	c.size = Vector2(cw, minf(T.px(T.NEW_CARD_PT.y), area.size.y)); c.position = area.position + Vector2(area.size.x * 0.05, 0)
+	bs.content.add_child(c)
+	if ev.get("done", false):
+		var mine: Dictionary = ev["result"][bs.seat]
+		var txt := bs.tr(e["text"]) + "\n" + (bs.tr("おそろい!") if ev.get("same", false) else bs.tr("ちがう物を選んだ"))
+		c.body.text = txt
+		var got := []
+		for k in mine:
+			match k:
+				"hp": got.append(bs.tr("HP %+d") % mine[k])
+				"gold": got.append(bs.tr("糸巻き %+d") % mine[k])
+				"card": got.append(bs.tr("「%s」を山札へ") % bs._card_name(mine[k]))
+				"up": got.append(bs.tr("「%s」に強くした") % bs._card_name(mine[k]))
+				"removed": got.append(bs.tr("「%s」をけした") % bs._card_name(mine[k]))
+				"next_block": got.append(bs.tr("次の戦いのはじめ 守り %d") % mine[k])
+				"relic": got.append(bs.tr("遺物「%s」") % bs.tr(Data.RELICS[mine[k]]["name"]))
+		bs.lbl_got.text = "・".join(got) if not got.is_empty() else bs.tr("何も おきなかった")
+		if bs.run["picks"][bs.seat] == null: bs.buttons.append(bs._add_bottom("OK", true, bs.send.bind("ok")))
+		return
+	c.body.text = bs.tr(e["text"])
+	if bs._mine_done():
+		bs.lbl_phase.text = bs.tr("ふしぎ:「%s」を選んだ") % bs.tr(e[bs.run["picks"][bs.seat]]["label"])
+		return
+	var bx := c.position.x + c.size.x + T.px(T.OFFER_GAP_PT * 2)
+	var bw := area.end.x - bx
+	var bh := T.px(T.TAP_PT * 1.4)
+	for i in 2:
+		var key: String = ["a", "b"][i]
+		var b := T.button("%d  %s\n%s" % [i + 1, bs.tr(e[key]["label"]), _fx_text(bs, e[key]["fx"])], Vector2(T.OFFER_CARD_PT.x * 1.5, T.TAP_PT * 1.4))
+		b.size = Vector2(bw, bh).max(b.get_combined_minimum_size())
+		b.position = Vector2(bx, area.position.y + i * (bh + T.px(T.TAP_GAP_PT * 2)))
+		b.disabled = bs._me()["gold"] < int(e[key].get("gold_need", 0))
+		b.pressed.connect(bs.send.bind(key))
+		bs.content.add_child(b); bs.buttons.append(b)
+
+static func _fx_text(bs: RunScreen, fx: Dictionary) -> String:
+	var parts := []
+	for k in fx:
+		match k:
+			"hp": parts.append(bs.tr("HP %+d") % fx[k])
+			"gold": parts.append(bs.tr("糸巻き %+d") % fx[k])
+			"card": parts.append(bs.tr("札 1 枚"))
+			"upgrade": parts.append(bs.tr("札 1 枚を強く"))
+			"remove": parts.append(bs.tr("はじめの札を 1 枚けす"))
+			"next_block": parts.append(bs.tr("次の戦い 守り %d") % fx[k])
+			"relic": parts.append(bs.tr("遺物"))
+	return "・".join(parts)
+
+static func _build_chapter_clear(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	bs.lbl_phase.text = bs.tr("章の終わり")
+	var nxt: Dictionary = CD.CHAPTERS[mini(int(bs.run["chapter"]), CD.CHAPTERS.size() - 1)]
+	_big_card(bs, area, bs.tr("― %d 章 ―") % int(bs.run["chapter"]), bs.tr("クリア"), bs.tr("ほら、色が もどってきた。") + "\n" + bs.tr("次は「%s」。HP が もどる。") % bs.tr(nxt["name"]))
+	if not bs._mine_done(): bs.buttons.append(bs._add_bottom("次の章へ", true, bs.send.bind("ok")))
+
+static func _build_clear(bs: RunScreen, area: Rect2) -> void:
+	bs._bottom.clear()
+	bs.lbl_phase.text = bs.tr("おしまい")
+	_big_card(bs, area, bs.tr("― ともしといと ―"), bs.tr("全部 クリア"), bs.tr("勝った戦い %d・ターン %d・やり直し %d") % [int(bs.run["battles_won"]), int(bs.run["turns"]), int(bs.run["retries"])])
+	bs.buttons.append(bs._add_bottom("はじめから", true, bs.press_again))
+	bs.btn_title = bs._add_bottom("タイトルへ", false, bs.press_title)

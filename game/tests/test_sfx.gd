@@ -14,7 +14,7 @@ func test_small_by_default(t) -> void:
 func test_screens_use_known_names(t) -> void:
 	var re := RegEx.create_from_string("Sfx\\.play\\([^,]+,\\s*\"([a-z_]+)\"")
 	var used := 0
-	for p in ["res://scripts/battle/battle_screen.gd", "res://scripts/room_screen.gd", "res://scripts/settings_panel.gd"]:
+	for p in ["res://scripts/battle/battle_screen.gd", "res://scripts/battle/battle_hud.gd", "res://scripts/battle/battle_events.gd", "res://scripts/battle/battle_end.gd", "res://scripts/battle/battle_layout.gd", "res://scripts/room_screen.gd", "res://scripts/settings_panel.gd"]:
 		for m in re.search_all(FileAccess.get_file_as_string(p)):
 			used += 1
 			t.check(m.get_string(1) in Sfx.NAMES, "一覧にない効果音: %s(%s)" % [m.get_string(1), p])

@@ -115,7 +115,8 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	_reveal()
 	var st: Dictionary = msg.get("state", {})
 	var stage := int(st.get("stage", 1))
-	Bgm.play(self, "boss" if str(st.get("kind", "")) == "boss" else "battle")
+	if str(st.get("kind", "")) == "boss": Bgm.play(self, "boss")
+	else: Bgm.play(self, "battle")
 	print("AUTO STAGE %d round %d chapter %d" % [stage, _round, int(st.get("chapter", 1))])
 	if _args.has("auto-again") and _round < int(_args.get("auto-stages", "0")): _watch_result()   # 試し:n 戦目まで進める
 	elif _round >= 2 and _args.has("auto-again"): _watch_rematch()

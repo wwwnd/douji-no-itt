@@ -35,4 +35,5 @@
 - 釣り合いの試し(敵・札・章の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd -- --runs=300 2>&1 | grep -E "ターン|クリア"`(目安は `章と地図.md`)
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)。通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`
 - 画面を撮る(タイトル・盤・敵・2 人の画面)・技の光・曲・効果音を作り直す命令:`画面とボタン.md` の終わり・`VFXで作る物.md`・`足し方.md`
+- ブラウザ版で戦いに入るときの止まり:`bash tools/test_web_stall.sh`(「一番長い止まり n ms」・目標 300 ms 未満)。温めは `scripts/battle/battle_warm.gd`(戦いに物を足したら そこに入るか見る)
 - ブラウザ版の書き出し:`cd game && godot --headless --path . --export-release "Web" ../build/web/index.html`(build/ は commit しない)

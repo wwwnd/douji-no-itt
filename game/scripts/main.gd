@@ -70,6 +70,7 @@ func _open_room(note := "") -> void:
 		if not amb.call("is_on"): amb.call("fade_in", 0.6)
 		Bgm.play(self, "title")
 		_dock_title(true)
+	BattleWarm.begin(self)      # 部屋にいるあいだに、戦いのシェーダーを 1 つずつ組み立てておく(ブラウザ版で入るときに止まらない)
 	room = RoomScreen.new()
 	room.over_title = amb != null
 	room.first_notice = note
@@ -102,6 +103,7 @@ func _leave_title() -> void:
 	if amb and amb.call("is_on"): amb.call("fade_out", 0.6)
 
 func _start_run(net, seat: int, msg: Dictionary) -> void:
+	print("[go] run")      # 切り替わりのはじまり(tools/test_web_stall.sh が止まりを測る目印)
 	_leave_title()
 	await _cover()
 	if room: room.queue_free(); room = null
@@ -123,8 +125,10 @@ func _start_run(net, seat: int, msg: Dictionary) -> void:
 		if run_screen: get_viewport().get_texture().get_image().save_png(_args["shot-run"])
 
 func _start_battle(net, seat: int, msg: Dictionary) -> void:
+	print("[go] battle")
 	_leave_title()
 	await _cover()
+	await BattleWarm.finish(self)     # 温め終わっていなければ、残りを幕の裏で
 	if room: room.queue_free(); room = null
 	if battle: battle.queue_free(); battle = null
 	if run_screen: run_screen.queue_free(); run_screen = null
@@ -137,6 +141,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	battle.rematch.connect(_route)
 	battle.menu_requested.connect(settings.toggle)
 	add_child(battle); move_child(battle, 0)
+	await get_tree().process_frame      # 幕の裏で 2 フレームに分ける(作る・置く。ブラウザ版で 1 フレームが長くならない)
 	battle.start(net, seat, msg)
 	_reveal()
 	var st: Dictionary = msg.get("state", {})
@@ -157,6 +162,8 @@ func _start_local() -> void:
 	var n = LocalNet.new(int(_args.get("seed", "7")), 0, st)
 	n.lose = _args.has("lose")
 	n.turn_seconds = RoomScreen.turn_seconds()
+	BattleWarm.begin(self)      # 部屋を通らない試しでも、部屋にいるときと同じく先に温める
+	while not BattleWarm.is_done(self): await get_tree().process_frame
 	_route(n, 0, n.start_msg())
 
 func _watch_result() -> void:

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # テストを 1 つの命令で全部(速い物 → 遅い物)。それぞれの「OK n・NG m」を足して、最後に合計の「OK n・NG m」(NG があれば終了コード 1)。
 #   bash tools/test_all.sh            全部(約 15 分。ブラウザ版の書き出しと入口の更新の試しも)
-#   bash tools/test_all.sh --quick    ブラウザ版(test_web・test_web_pair)と入口の更新(test_hot_update)を省く(約 5 分)
-#   ONLY="rules online" bash tools/test_all.sh   名前を選んで(rules config online ui play2 crossplay web web_pair hot_update)
+#   bash tools/test_all.sh --quick    ブラウザ版(test_web・test_web_pair・test_web_stall)と入口の更新(test_hot_update)を省く(約 5 分)
+#   ONLY="rules online" bash tools/test_all.sh   名前を選んで(rules config online ui play2 crossplay web web_pair web_stall hot_update)
 # 記録:/tmp/test_all/<名前>.log。新しいテストの命令を足すときは、下の STEPS に 1 行(最後に「OK n・NG m」を出す物)。
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,6 +21,7 @@ STEPS=(
   "crossplay|0|bash tools/test_crossplay.sh"
   "web|1|bash tools/test_web.sh"
   "web_pair|1|bash tools/test_web_pair.sh"
+  "web_stall|1|bash tools/test_web_stall.sh"
   "hot_update|1|python3 tools/test_hot_update.py"
 )
 

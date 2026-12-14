@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # 画面の点検:部屋の画面と戦いの画面を iPhone の 3 つの大きさ(844×390・812×375・926×428 pt)で開き、
-# 押せる物(44 pt 以上・安全な場所の内・間 8 pt 以上)・盤のマス・字の大きさ・色の差を数字で見て、画面を撮る(2 倍の大きさ)。
+# 押せる物(44 pt 以上・安全な場所の内・間 8 pt 以上。傾けた扇の札は 4 すみで)・盤のマス(手前の列と扇のすき間)・字の大きさ・色の差・
+# 相棒の札と糸・残り秒の知らせ・画面のふち(自分が受けたときだけ)・設定の画面(3 つのタブ)を数字で見て、画面を撮る(2 倍の大きさ)。
+# 戦いの画面は 字の大きさ「小」と「大」の 2 回。
 # 撮った画面:/tmp/ui_<大きさ>_<画面>.png と 一覧 /tmp/ui_sheet.png。最後に「OK n・NG m」。
 set -u
 GODOT=${GODOT:-~/.tools/godot/godot}
@@ -21,8 +23,8 @@ done
 python3 - "$OUT" <<'PY'
 import sys
 from PIL import Image, ImageDraw
-out = sys.argv[1]; sizes = ["844x390", "812x375", "926x428"]; shots = ["room", "room_keypad", "room_error", "battle", "result"]
-cw = 480
+out = sys.argv[1]; sizes = ["844x390", "812x375", "926x428"]; shots = ["room", "room_keypad", "battle", "battle_pick", "battle_partner", "battle_large", "result", "wait", "settings_play"]
+cw = 360
 ims = [[Image.open(f"{out}/ui_{s}_{n}.png") for n in shots] for s in sizes]
 rows = [[im.resize((cw, int(im.height * cw / im.width))) for im in r] for r in ims]
 H = sum(max(i.height for i in r) + 24 for r in rows)

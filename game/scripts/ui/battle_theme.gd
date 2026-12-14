@@ -26,16 +26,72 @@ const FS_SMALL_PT := 11.0        # いちばん小さい字(補足)
 const FS_BODY_PT := 13.0         # 本文・数字
 const FS_CONTROL_PT := 14.0      # ボタンの字
 const FS_HEAD_PT := 17.0         # 見出し
+const FS_CARD_NAME_PT := 17.0    # 札の名前(64 pt の札に 3 字。字の大きさ「大」でも FS_CARD_NAME_MAX_PT まで)
+const FS_CARD_NAME_MAX_PT := 18.5
 const FS_BIG_PT := 26.0          # 大きな数字(あいことば・残り秒)
 const FS_RESULT_PT := 40.0       # 勝ち負け
 
-# ---- 戦いの画面の置き方(pt) ----
-const BAND_H_PT := 26.0          # 上の帯(HP・力・残り秒・相棒)
-const CARD_PT := Vector2(60, 84) # 手札 1 枚
-const DECIDE_PT := Vector2(72, 56)
-const SIDE_BTN_PT := 48.0        # 左下(取り消し・山札)
-const BOARD_TILE_MIN_PT := 52.0  # 盤の 1 マスの目あて(手前と奥の平均)
+# ---- 戦いの画面の置き方(pt)— 案 2「タロットの扇」(docs/設計図/画面とボタン.md) ----
+const HUD_TOP_PT := 6.0          # 上の帯(自分・残り秒・相棒)の上のすき間
+const FACE_PT := 30.0            # 上の顔の四角(自分。相棒は FACE_MATE_PT)
+const FACE_MATE_PT := 26.0
+const HP_BAR_PT := Vector2(104, 6)     # 自分の HP の棒(相棒は 0.7 倍)
+const LANTERN_PT := 12.0         # 力のランタン 1 つ
+const TIMER_BAR_PT := Vector2(120, 4)  # 残り秒のろうそくの棒
+const BOARD_TOP_PT := 42.0       # 盤の置き場所の上(残り秒の棒の下)
+const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
+const CARD_PT := Vector2(64, 86) # 手札 1 枚
+const CARD_GAP_PT := 8.0         # 扇の札どうしの間(押せる物の間 8 pt)
+const CARD_TILT_DEG := 2.0       # 扇:1 枚ずつ傾ける角度
+const CARD_ARC_PT := 1.5         # 扇:まん中から 1 枚はなれるごとに下げる
+const CARD_LIFT_PT := 14.0       # 選んだ札を上げる
+const FAN_PICK_DROP_PT := 38.0   # マスを選ぶあいだ扇を下げる(手前の列を押しやすく。札は押せない・↶ でやめる)
+const FAN_PICK_ALPHA := 0.6      # そのときの扇のうすさ
+const FAN_WAIT_ALPHA := 0.45     # 決定のあと残りの手札のうすさ(押せない)
+const KIND_ICON_PT := 14.0       # 札の種類の印(足あと・ランタン・光の線・針)
+const COST_DOT_PT := 16.0        # 札の左上の力の丸
+const DECIDE_PT := Vector2(80, 56)     # 右下のはし。決めたあとは「取り消す」
+const SIDE_BTN_PT := 48.0        # 左下(↶ 戻す・山札)
+const MENU_BTN_PT := Vector2(64, 44)   # 右上のメニュー
 const FLOAT_RISE_PT := 22.0      # 数字が浮かぶ高さ
+const FS_FLOAT_PT := 22.0        # 頭の上のダメージの数
+const PARTNER_CARD_PT := Vector2(28, 38)   # 相棒の頭の上の小さな札
+const PARTNER_CARD_A := 0.85
+const THREAD_DOT_PT := 2.0       # 点線の糸:点の大きさと間(pt)
+const THREAD_GAP_PT := 4.0
+const ENEMY_TAG_PT := Vector2(40, 16)      # 敵の頭の上の HP の札
+const INTENT_MARK_PT := 13.0     # 予告のマスに置く敵の形の印(色覚:色でなく形で分ける)
+const HIT_EDGE_FRAC := 0.08      # 自分が受けたとき:画面のふちの幅(画面に対して)
+const HIT_EDGE_A := 0.25         # その強さ
+const HIT_EDGE_SEC := 0.3
+const HIT_EDGE_MAX_PER_SEC := 2  # 1 秒に何回まで
+const TIMER_WARN := [10, 5]      # 残り秒の知らせ(字と小さな動き。点滅させない)
+const TIMER_WARN_SCALE := 1.2
+const TIMEOUT_NOTE_SEC := 2.0    # 0 秒「時間切れ」を出す秒
+const BANNER_SEC := 0.8          # 「ターン n」の知らせ(上の残り秒の下)
+
+## 字の大きさの設定(Gfx.settings.text_size)。小 = いまの大きさ。中・大 は字だけを大きくする
+const TEXT_SIZES := {"small": 1.0, "mid": 1.15, "large": 1.3}
+const TEXT_SIZE_ORDER := ["small", "mid", "large"]
+const TEXT_SIZE_NAMES := {"small": "小", "mid": "中", "large": "大"}
+static var font_scale := 1.0
+
+static func use_text_size(key: String) -> void:
+	font_scale = TEXT_SIZES.get(key, 1.0)
+
+## 字の大きさ(pt → px。字の大きさの設定をかける)
+static func fs(pt: float) -> int:
+	return int(px(pt * font_scale))
+
+## 字の大きさ(上限つき:狭い所の字)
+static func fs_cap(pt: float, max_pt: float) -> int:
+	return int(px(minf(pt * font_scale, max_pt)))
+
+## 字の大きさの設定が変わったとき、label()/button() で作った字を全部作り直す
+static func refont(root: Node) -> void:
+	for n in root.find_children("*", "Control", true, false) + [root]:
+		if n.has_meta("fs_max_pt"): n.add_theme_font_size_override("font_size", fs_cap(n.get_meta("fs_pt"), n.get_meta("fs_max_pt")))
+		elif n.has_meta("fs_pt"): n.add_theme_font_size_override("font_size", fs(n.get_meta("fs_pt")))
 
 # ---- 部屋の画面(pt) ----
 const KEY_PT := 56.0             # 数字のボタン
@@ -57,13 +113,23 @@ const WORD_POWER := "力"         # カードに使う量。上の帯「力 3/3�
 # ---- 色:字 ----
 const C_TEXT := Color(0.93, 0.89, 0.80)        # ふつうの字(古い紙の色。純白は使わない)
 const C_TEXT_SUB := Color(0.76, 0.73, 0.70)    # 補足の字
-const C_TEXT_HI := Color(1.0, 0.95, 0.85)      # 乗った・選ばれているときの字
+const C_TEXT_HI := Color(0.96, 0.93, 0.85)      # 乗った・選ばれているときの字
 const C_TEXT_OFF := Color(0.55, 0.53, 0.55)    # 使えないボタンの字(3:1 以上)
-const C_TEXT_WARM := Color(1.0, 0.78, 0.48)    # ランタンの色の字(選んだ物・決定)
-const C_TEXT_BAD := Color(1.0, 0.62, 0.58)     # つながらない・負け・ダメージ
+const C_TEXT_WARM := Color(0.96, 0.78, 0.48)   # ランタンの色の字(選んだ物・決定)
+const C_TEXT_BAD := Color(0.96, 0.62, 0.58)   # つながらない・負け・ダメージ
 const C_TEXT_GOOD := Color(0.70, 0.90, 0.80)   # 守り・勝ち
 const C_SHADOW := Color(0.02, 0.02, 0.05, 0.9) # 絵の上に乗る字の影
-const C_PARTNER := Color(0.80, 0.80, 0.90, 0.75) # 相棒の選んでいる札(うすく)
+const C_PARTNER := Color(0.80, 0.80, 0.90, 0.75) # 相棒の名前・選んでいる札(うすく)
+const C_PARTNER_THREAD := Color(0.62, 0.84, 0.86)  # 相棒の札からねらう先への点線の糸(相棒の色)
+const C_ME_THREAD := Color(0.96, 0.76, 0.42)       # 自分の動く先への点線
+const C_TIMER := Color(0.96, 0.76, 0.42)           # 残り秒のろうそくの棒
+const C_TIMER_LOW := Color(0.92, 0.42, 0.36)       # 残り 10 秒から(字にも「あと n 秒」をそえる)
+const C_BAR_BG := Color(0.03, 0.03, 0.06, 0.85)    # HP・残り秒の棒の溝
+const C_HP_ME := Color(0.96, 0.66, 0.30)
+const C_HP_MATE := Color(0.46, 0.72, 0.74)
+const C_HIT_EDGE := Color(0.80, 0.16, 0.14)        # 自分が受けたときの画面のふち(強さは HIT_EDGE_A)
+const C_DMG_TAG := Color(0.50, 0.10, 0.10, 0.95)   # 自分のマスに出る「受けるダメージ」の札の地
+const C_ENEMY_TAG := Color(0.10, 0.07, 0.10, 0.92) # 敵の頭の上の HP の札の地
 
 # ---- 色:下地 ----
 const C_BAND := Color(0.05, 0.05, 0.09, 0.82)       # 上の帯・右の欄
@@ -90,7 +156,7 @@ const C_MAIN_HOVER := Color(0.56, 0.34, 0.14)
 const C_KIND := {
 	"move": Color(0.36, 0.48, 0.62),    # 動く:くすんだ青
 	"guard": Color(0.72, 0.56, 0.30),   # 守り:ランタン
-	"shift": Color(0.70, 0.66, 0.42),   # 予告をずらす:古い紙の黄
+	"shift": Color(0.56, 0.62, 0.70),   # 予告をずらす:うすい青灰(守りのランタンと分ける。印もそえる)
 	"attack": Color(0.66, 0.30, 0.30),  # 攻撃:錆びた赤
 }
 
@@ -109,6 +175,21 @@ const C_SKY_TOP := Color(0.035, 0.045, 0.085)
 const C_SKY_MID := Color(0.12, 0.10, 0.18)
 const C_SKY_LOW := Color(0.33, 0.23, 0.21)
 
+## 札の種類の印(色だけで分けない):move = 足あと・guard = ランタン・shift = 光の線・attack = 針(battle_screen.gd の KindIcon が描く)
+const KIND_ICON := {"move": "foot", "guard": "lantern", "shift": "rays", "attack": "needle"}
+## 予告のマスの敵ごとの形の印(色覚の 3 型でも分かる):敵 0 = 丸(影ねずみ)・敵 1 = 四角(錆びた兵隊)
+const INTENT_SHAPE := ["circle", "square"]
+const INTENT_SHAPE_NAME := ["●", "■"]
+
+# ---- 色:タロットの大きな札(勝ち負け・つながらない・山札の窓) ----
+const C_PAPER := Color(0.90, 0.86, 0.76)      # 札の紙
+const C_INK := Color(0.13, 0.11, 0.14)        # 札の字と黒い枠
+const C_INK_SUB := Color(0.32, 0.29, 0.32)    # 札の補足の字
+const C_INK_BAD := Color(0.52, 0.14, 0.12)    # 札の上の悪い知らせ
+const CARD_BORDER_PX := 4
+const BIG_CARD_PT := Vector2(260, 300)        # 大きな札(窓)の大きさの上限
+const BIG_CARD_BAND_PT := 44.0                # 札の下の題の帯
+
 ## 字と下地の組(テストが 4.5:1 以上かをはかる。使えない字は 3:1)
 const CONTRAST_PAIRS := [
 	["C_TEXT", "C_BAND", 4.5], ["C_TEXT_SUB", "C_BAND", 4.5], ["C_TEXT_WARM", "C_BAND", 4.5],
@@ -117,7 +198,9 @@ const CONTRAST_PAIRS := [
 	["C_TEXT", "C_BTN", 4.5], ["C_TEXT_HI", "C_BTN_HOVER", 4.5], ["C_TEXT_HI", "C_BTN_PRESS", 4.5],
 	["C_TEXT_HI", "C_BTN_SEL", 4.5], ["C_TEXT_OFF", "C_BTN_OFF", 3.0], ["C_TEXT_HI", "C_MAIN", 4.5],
 	["C_TEXT_HI", "C_MAIN_HOVER", 4.5], ["C_TEXT", "C_SCREEN_BG", 4.5], ["C_TEXT_SUB", "C_SCREEN_BG", 4.5],
-	["C_TEXT_BAD", "C_SCREEN_BG", 4.5],
+	["C_TEXT_BAD", "C_SCREEN_BG", 4.5], ["C_INK", "C_PAPER", 4.5], ["C_INK_SUB", "C_PAPER", 4.5],
+	["C_INK_BAD", "C_PAPER", 4.5], ["C_TEXT_HI", "C_DMG_TAG", 4.5], ["C_TEXT", "C_ENEMY_TAG", 4.5],
+	["C_TEXT_WARM", "C_ENEMY_TAG", 4.5], ["C_TIMER_LOW", "C_BAND", 3.0],
 ]
 
 ## 色の差(WCAG)。半とうめいの下地は C_SCREEN_BG の上に重ねてはかる(いちばん明るい所では字に影がつく)
@@ -134,7 +217,8 @@ static func _lum(c: Color) -> float:
 # ---- 部品 ----
 static func label(t: String, size_pt: float, c: Color = C_TEXT, shadow := true) -> Label:
 	var l := Label.new(); l.text = t
-	var sz := int(px(size_pt))
+	var sz := fs(size_pt)
+	l.set_meta("fs_pt", size_pt)
 	l.add_theme_font_override("font", UiTheme.font_head() if size_pt >= FS_HEAD_PT else UiTheme.font())
 	l.add_theme_font_size_override("font_size", sz)
 	l.add_theme_color_override("font_color", c)
@@ -162,7 +246,7 @@ static func button(t: String, size_pt: Vector2 = Vector2(TAP_PT * 2, TAP_PT), ma
 	b.custom_minimum_size = Vector2(px(size_pt.x), px(size_pt.y))
 	b.focus_mode = Control.FOCUS_NONE        # 指で使う画面(キーの枠は出さない)
 	b.add_theme_font_override("font", UiTheme.font_head() if main else UiTheme.font())
-	b.add_theme_font_size_override("font_size", int(px(FS_CONTROL_PT)))
+	b.add_theme_font_size_override("font_size", fs(FS_CONTROL_PT)); b.set_meta("fs_pt", FS_CONTROL_PT)
 	var bg := C_MAIN if main else C_BTN
 	var edge := C_MAIN_BORDER if main else C_BTN_BORDER
 	b.add_theme_stylebox_override("normal", box(bg, edge))

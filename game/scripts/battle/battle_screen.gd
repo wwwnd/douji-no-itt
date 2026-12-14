@@ -1,9 +1,12 @@
 extends Control
 class_name BattleScreen
-## 戦いの画面(docs/設計図/画面とボタン.md の置き方)。サーバーが正:選んだカードを送り、届いた {state, events} を見せるだけ。
-##  左:3D の盤(マスをタップしてねらう)/下:手札 5 枚/右下:決定/左下:取り消し・山札/上の帯:HP・力・残り秒・相棒の選んでいる札。
+## 戦いの画面 — 案 2「タロットの扇」(docs/設計図/画面とボタン.md)。サーバーが正:選んだカードを送り、届いた {state, events} を見せるだけ。
+##  まん中:3D の盤(横いっぱい。マスをタップしてねらう)/下のまん中:手札の扇/右下のはし:決定(決めたあとは「取り消す」)/
+##  左下:↶ 戻す・山札/上:左に自分(顔・HP・力のランタン)、まん中に残り秒、右に相棒とメニュー。
+##  盤の上(世界の UI):相棒の頭の上に選んでいる札+ねらう先へ点線の糸、敵の頭の上に HP と次のダメージ、予告のマスに敵ごとの形の印、
+##  自分の立つマスが予告なら受けるダメージの数。窓(勝ち負け・つながらない・山札)は大きなタロットの札。
 ## net は net/net_client.gd(本番)か scripts/battle/local_net.gd(通信なしの試し)。どちらも poll()・send_plays()・send_preview()・seat を持つ。
-## 色・大きさ・置き方の数字は scripts/ui/battle_theme.gd(T)、盤の 3D は scripts/battle/board_config.gd。
+## 色・大きさ・置き方の数字は scripts/ui/battle_theme.gd(T)。盤の 3D は board_view.gd(公開の関数だけ使う)。
 
 signal finished(action: String)     # "title"(タイトルへ)/"room"(相棒が出た・部屋が閉じた → 部屋の画面。わけは leave_note)
 signal rematch(net, seat: int, msg: Dictionary)   # 2 人とも「もう一度」→ 同じ部屋の 2 戦目の "start"
@@ -11,6 +14,7 @@ signal menu_requested
 
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
+const NetData := preload("res://net/net_data.gd")
 const EnemyAI := preload("res://rules/enemy_ai.gd")
 const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 const PIXEL_SHADER := preload("res://shaders/battle_pixel.gdshader")
@@ -24,6 +28,7 @@ var net
 var seat := 0
 var state := {}            # 見せている状態(できごとの途中は少しずつ書きかえる)
 var turn := 1
+var turn_seconds := float(Data.TURN_SECONDS)   # この部屋の 1 ターンの秒(部屋を作った人が決める)
 var seconds_left := float(Data.TURN_SECONDS)
 var decided := [false, false]
 var busy := false          # できごとを見せている間
@@ -41,24 +46,34 @@ var result_action := ""    # 試し用:勝ち負けの画面が出たら "win"/"
 var _queue := []           # 見せている間に届いたメッセージ
 var _auto_busy := false
 var _closed_why := ""
+var _warned := -1          # 残り秒の知らせを出した秒(10・5)
+var _timeout_note := 0.0   # 「時間切れ」を出している残り秒
+var _hit_times: Array[float] = []   # 画面のふちを出した時刻(1 秒 2 回まで)
+var _fan_k := 0.0          # 扇の下げ具合(0 = ふつう・1 = マスを選ぶあいだ)
+var _text_scale := -1.0
 
 # 部品
 var board: BoardView
 var view: TextureRect
-var band: Panel
-var lbl_me: Label; var lbl_timer: Label; var lbl_partner: Label; var lbl_energy: Label
-var side: PanelContainer
-var lbl_enemies: VBoxContainer
-var lbl_hint: Label; var lbl_log: Label
+var hud: Control
+var me_face: Face; var lbl_me: Label; var me_hp: Bar; var lbl_me_hp: Label; var lanterns: Lanterns; var lbl_energy: Label; var lbl_block: Label
+var mate_face: Face; var lbl_partner: Label; var mate_hp: Bar; var lbl_mate_hp: Label; var lbl_mate_state: Label
+var lbl_timer: Label; var timer_bar: Bar; var lbl_timer_note: Label
+var banner: Label
+var lbl_hint: Label; var lbl_steps: Label; var hint_box: VBoxContainer
+var world: WorldUi
 var cards: Array[Button] = []
 var btn_decide: Button; var btn_undo: Button; var btn_deck: Button; var btn_menu: Button
-var deck_panel: PanelContainer; var lbl_deck: Label
-var banner: Label
+var deck_card: TarotCard
 var floats: Control
-var result_layer: Control; var lbl_result: Label; var lbl_result_sub: Label
+var hit_edge: HitEdge
+var result_layer: Control; var result_card: TarotCard; var lbl_result: Label; var lbl_result_sub: Label
 var btn_again: Button; var btn_title: Button
+var wait_layer: Control; var wait_card: TarotCard; var btn_wait_leave: Button; var btn_wait_ok: Button
+var _wait_until := -1.0
 
 func _ready() -> void:
+	_use_text_size()
 	board = BoardView.new()
 	add_child(board)
 	view = TextureRect.new()
@@ -75,10 +90,13 @@ func _ready() -> void:
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
 	view.gui_input.connect(_on_view_input)
 	add_child(view)
-	floats = Control.new(); floats.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(floats)
-	_build_band()
-	_build_side()
+	world = WorldUi.new(); world.screen = self; world.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(world)
+	_build_hud()
 	_build_hand()
+	floats = Control.new(); floats.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(floats)
+	hit_edge = HitEdge.new(); hit_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(hit_edge)
+	_build_deck()
+	_build_wait()
 	_build_result()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -91,6 +109,13 @@ func start(n, my_seat: int, msg: Dictionary) -> void:
 	_log("戦いが始まった。あなたは %s" % _doll_name(seat))
 	_show_banner(tr("ターン %d") % turn)
 
+static func reduce_motion() -> bool:
+	return bool(Gfx.settings.get("reduce_motion", false))
+
+func _use_text_size() -> void:
+	T.use_text_size(str(Gfx.settings.get("text_size", "small")))
+	_text_scale = T.font_scale
+
 # ---- 置き方(画面の大きさが変わるたび) ----
 func _layout() -> void:
 	var W := get_viewport_rect().size.x
@@ -102,139 +127,224 @@ func _layout() -> void:
 	var R := W - side_px
 	view.position = Vector2.ZERO; view.size = Vector2(W, H)
 	board.fit(W / H)
-	# 上の帯
-	var bh := T.px(T.BAND_H_PT)
-	band.position = Vector2(0, 0); band.size = Vector2(W, bh)
-	var row: HBoxContainer = band.get_child(0)
-	row.position = Vector2(side_px, 0); row.size = Vector2(R - side_px, bh)
-	# 下:手札 5 枚(右寄せ。右の親指のところ)
-	var csz := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y))
-	var hand_w := csz.x * Data.HAND_SIZE + gap * (Data.HAND_SIZE - 1)
-	var hx := R - hand_w
-	for i in cards.size():
-		cards[i].size = csz
-		cards[i].position = Vector2(hx + i * (csz.x + gap), bottom - csz.y)
-	# 右下:決定(手札の右はしの上。右の親指の届く円の中)
-	var dsz := Vector2(T.px(T.DECIDE_PT.x), T.px(T.DECIDE_PT.y))
-	btn_decide.size = dsz; btn_decide.position = Vector2(R - dsz.x, bottom - csz.y - gap - dsz.y)
-	# 左下:取り消し・山札
+	hud.position = Vector2.ZERO; hud.size = Vector2(W, H)
+	world.position = Vector2.ZERO; world.size = Vector2(W, H)
+	# 上:左に自分・まん中に残り秒・右に相棒とメニュー
+	var top := T.px(T.HUD_TOP_PT)
+	var face := T.px(T.FACE_PT)
+	me_face.position = Vector2(side_px, top); me_face.size = Vector2(face, face)
+	var x0 := side_px + face + T.px(6)
+	lbl_me.position = Vector2(x0, top - T.px(3)); lbl_me.size = Vector2(T.px(170), T.fs(T.FS_BODY_PT) * 1.3)
+	var hb := Vector2(T.px(T.HP_BAR_PT.x), T.px(T.HP_BAR_PT.y))
+	var hy := lbl_me.position.y + lbl_me.size.y
+	me_hp.position = Vector2(x0, hy + T.px(2)); me_hp.size = hb
+	lbl_me_hp.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
+	lbl_me_hp.position = Vector2(x0 + hb.x + T.px(4), me_hp.position.y + hb.y * 0.5 - lbl_me_hp.size.y * 0.5 + T.px(4))
+	var ly := me_hp.position.y + hb.y + T.px(6)
+	lanterns.position = Vector2(x0, ly); lanterns.size = Vector2(T.px(T.LANTERN_PT) * 3 + T.px(8), T.px(T.LANTERN_PT))
+	lbl_energy.position = Vector2(lanterns.position.x + lanterns.size.x + T.px(4), ly - T.fs(T.FS_SMALL_PT) * 0.3)
+	lbl_energy.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
+	lbl_block.position = Vector2(lbl_energy.position.x + T.px(48), lbl_energy.position.y); lbl_block.size = Vector2(T.px(80), lbl_energy.size.y)
+	# 右上:メニュー(すみ)・その左に相棒
+	var ms := Vector2(T.px(T.MENU_BTN_PT.x), T.px(T.MENU_BTN_PT.y)).max(btn_menu.get_combined_minimum_size())
+	btn_menu.size = ms; btn_menu.position = Vector2(R - ms.x, top)
+	var mf := T.px(T.FACE_MATE_PT)
+	mate_face.size = Vector2(mf, mf); mate_face.position = Vector2(btn_menu.position.x - gap - mf, top)
+	var mr := mate_face.position.x - T.px(6)
+	lbl_partner.size = Vector2(T.px(96), T.fs(T.FS_BODY_PT) * 1.3); lbl_partner.position = Vector2(mr - lbl_partner.size.x, top - T.px(3))
+	var mb := Vector2(hb.x * 0.7, hb.y)
+	mate_hp.size = mb; mate_hp.position = Vector2(mr - mb.x, lbl_partner.position.y + lbl_partner.size.y + T.px(2))
+	lbl_mate_hp.size = Vector2(T.px(40), T.fs(T.FS_SMALL_PT) * 1.4)
+	lbl_mate_hp.position = Vector2(mate_hp.position.x - T.px(4) - lbl_mate_hp.size.x, mate_hp.position.y - lbl_mate_hp.size.y * 0.4)
+	lbl_mate_state.size = Vector2(T.px(110), T.fs(T.FS_SMALL_PT) * 1.4)
+	lbl_mate_state.position = Vector2(mr - lbl_mate_state.size.x, mate_hp.position.y + mb.y + T.px(2))
+	# まん中の上:残り秒(数+ろうそくの棒)・その下に知らせ
+	var tw := T.px(T.TIMER_BAR_PT.x)
+	lbl_timer.size = Vector2(tw, T.fs(T.FS_BIG_PT) * 1.15); lbl_timer.position = Vector2(W * 0.5 - tw * 0.5, top - T.px(4))
+	lbl_timer.pivot_offset = lbl_timer.size * 0.5
+	timer_bar.size = Vector2(tw, T.px(T.TIMER_BAR_PT.y)); timer_bar.position = Vector2(W * 0.5 - tw * 0.5, lbl_timer.position.y + lbl_timer.size.y)
+	# 残り秒の知らせ・「ターン n」は残り秒の左(盤の上に字を置かない。同じ所に 1 つずつ)
+	var nl := lbl_me.position.x + T.px(150)
+	lbl_timer_note.size = Vector2(lbl_timer.position.x - T.px(8) - nl, T.fs(T.FS_BODY_PT) * 2.6)
+	lbl_timer_note.position = Vector2(nl, top)
+	banner.size = lbl_timer_note.size; banner.position = lbl_timer_note.position
+	# 右下のはし:決定
+	var dsz := Vector2(T.px(T.DECIDE_PT.x), T.px(T.DECIDE_PT.y)).max(btn_decide.get_combined_minimum_size())
+	btn_decide.size = dsz; btn_decide.position = Vector2(R - dsz.x, bottom - dsz.y)
+	# 左下:↶ 戻す・山札
 	var s := T.px(T.SIDE_BTN_PT)
-	btn_undo.size = Vector2(s * 1.6, s); btn_undo.position = Vector2(side_px, bottom - s)
-	btn_deck.size = Vector2(s * 1.6, s); btn_deck.position = Vector2(side_px + s * 1.6 + gap, bottom - s)
-	# 盤:左の、帯の下〜左下のボタンの上。手札の左まで
-	var board_area := Rect2(side_px, bh + gap, hx - gap * 2 - side_px, bottom - s - gap * 2 - bh)
+	var ss := Vector2(s, s).max(btn_undo.get_combined_minimum_size()).max(btn_deck.get_combined_minimum_size())
+	btn_undo.size = ss; btn_undo.position = Vector2(side_px, bottom - ss.y)
+	btn_deck.size = ss; btn_deck.position = Vector2(side_px + ss.x + gap, bottom - ss.y)
+	# 下のまん中:扇
+	_layout_fan()
+	# 盤:まん中・横いっぱい。手前のふちは「マスを選ぶあいだ(扇を下げた)」の扇の上より 8 pt 上
+	var fan_top := _fan_bottom() - T.px(T.CARD_PT.y) + T.px(T.FAN_PICK_DROP_PT)
+	var board_area := Rect2(side_px, T.px(T.BOARD_TOP_PT), R - side_px, fan_top - T.px(T.BOARD_FAN_GAP_PT) - T.px(T.BOARD_TOP_PT))
 	board.frame(board_area, Vector2(W, H))
 	set_meta("board_area", board_area)
-	# 右の上:メニュー(右上のすみ)・敵とヒントとできごとの欄(その左〜決定の上)
-	btn_menu.size = Vector2(s * 1.9, s)
-	btn_menu.position = Vector2(R - btn_menu.size.x, bh + gap)
-	side.position = Vector2(hx, bh + gap)
-	side.size = Vector2(btn_menu.position.x - gap - hx, btn_decide.position.y - gap - side.position.y)
-	deck_panel.position = Vector2(side_px, bh + gap * 2)
-	deck_panel.size = Vector2(T.px(220), 0)
-	banner.size = Vector2(board_area.size.x, T.px(T.FS_HEAD_PT * 1.6)); banner.position = board_area.get_center() - banner.size * 0.5
+	# 扇の左(左下のボタンの上):いまやること
+	var hint_w := cards[0].position.x - gap - side_px if cards.size() > 0 else T.px(200)
+	hint_box.size = Vector2(hint_w, 0); hint_box.set_meta("bottom", btn_undo.position.y - gap)
+	_place_hint()
 	floats.position = Vector2.ZERO; floats.size = Vector2(W, H)
-	result_layer.position = Vector2.ZERO; result_layer.size = Vector2(W, H)
+	hit_edge.position = Vector2.ZERO; hit_edge.size = Vector2(W, H)
+	# 窓(大きな札)と、そのボタン(左下・右下)
 	var rb := Vector2(T.px(140), T.px(T.TAP_PT))
+	for L in [result_layer, wait_layer]:
+		L.position = Vector2.ZERO; L.size = Vector2(W, H)
+	var ch := minf(T.px(T.BIG_CARD_PT.y), bottom - rb.y - gap - T.px(16))
+	var cw := minf(T.px(T.BIG_CARD_PT.x), W * 0.4)
+	for c in [result_card, wait_card, deck_card]:
+		c.size = Vector2(cw, ch); c.position = Vector2(W * 0.5 - cw * 0.5, T.px(12)); c.pivot_offset = c.size * 0.5
+	deck_card.position.x = side_px
+	deck_card.size.y = minf(ch, btn_deck.position.y - gap - T.px(12))
 	btn_title.size = rb; btn_title.position = Vector2(side_px, bottom - rb.y)
 	btn_again.size = rb; btn_again.position = Vector2(R - rb.x, bottom - rb.y)
+	btn_wait_leave.size = rb; btn_wait_leave.position = btn_title.position
+	btn_wait_ok.size = rb; btn_wait_ok.position = btn_again.position
+
+## 扇のまん中の札の下のふち:いちばん外の札も(傾けた角まで)下の安全な場所の内に
+func _fan_bottom() -> float:
+	var mid0 := float(Data.HAND_SIZE - 1) * 0.5
+	return size.y - T.px(T.SAFE_BOTTOM_PT + T.EDGE_PT) - T.px(T.CARD_ARC_PT) * mid0 - T.px(T.CARD_PT.x) * 0.5 * sin(deg_to_rad(T.CARD_TILT_DEG * mid0))
+
+## 扇:5 枚を下のまん中に。1 枚 CARD_TILT_DEG ずつ傾け、外ほど少し下げる。選んだ札は上げる。マスを選ぶあいだは全体を下げてうすく
+func _layout_fan() -> void:
+	if cards.is_empty(): return
+	var W := size.x
+	var bottom := size.y - T.px(T.SAFE_BOTTOM_PT + T.EDGE_PT)
+	var csz := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y))
+	var gap := T.px(T.CARD_GAP_PT)
+	var n := 0
+	for c in cards: if c.visible: n += 1
+	n = maxi(n, 1)
+	var w := csz.x * n + gap * (n - 1)
+	var x := W * 0.5 - w * 0.5
+	bottom = _fan_bottom()
+	var order := _order()
+	var k := 0
+	for i in cards.size():
+		var b := cards[i]
+		if not b.visible: continue
+		var mid := float(n - 1) * 0.5
+		var off := float(k) - mid
+		b.size = csz
+		b.pivot_offset = Vector2(csz.x * 0.5, csz.y)
+		b.rotation = deg_to_rad(off * T.CARD_TILT_DEG)
+		var lift := T.px(T.CARD_LIFT_PT) if order.has(i) and _fan_k < 0.5 else 0.0
+		b.position = Vector2(x + k * (csz.x + gap), bottom - csz.y + T.px(T.CARD_ARC_PT) * absf(off) - lift + T.px(T.FAN_PICK_DROP_PT) * _fan_k)
+		k += 1
 
 # ---- 部品を作る ----
-func _build_band() -> void:
-	band = Panel.new(); band.add_theme_stylebox_override("panel", T.band_box())
-	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(band)
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(T.px(14)))
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	band.add_child(row)
-	lbl_me = T.label("", T.FS_BODY_PT, T.C_TEXT)
-	lbl_energy = T.label("", T.FS_BODY_PT, T.C_TEXT_WARM)
-	lbl_timer = T.label("", T.FS_BODY_PT, T.C_TEXT)
-	lbl_partner = T.label("", T.FS_BODY_PT, T.C_PARTNER)
-	lbl_partner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl_partner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	lbl_partner.clip_text = true
-	lbl_partner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	for l in [lbl_me, lbl_energy, lbl_timer, lbl_partner]:
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.size_flags_vertical = Control.SIZE_FILL
-		row.add_child(l)
+func _build_hud() -> void:
+	hud = Control.new(); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud)
+	me_face = Face.new(); me_face.c = T.C_HP_ME; hud.add_child(me_face)
+	lbl_me = T.label("", T.FS_BODY_PT, T.C_TEXT); hud.add_child(lbl_me)
+	me_hp = Bar.new(); me_hp.c = T.C_HP_ME; hud.add_child(me_hp)
+	lbl_me_hp = T.label("", T.FS_SMALL_PT, T.C_TEXT); hud.add_child(lbl_me_hp)
+	lanterns = Lanterns.new(); hud.add_child(lanterns)
+	lbl_energy = T.label("", T.FS_SMALL_PT, T.C_TEXT_WARM); hud.add_child(lbl_energy)
+	lbl_block = T.label("", T.FS_SMALL_PT, T.C_TEXT_GOOD); hud.add_child(lbl_block)
+	mate_face = Face.new(); mate_face.c = T.C_HP_MATE; hud.add_child(mate_face)
+	lbl_partner = T.label("", T.FS_BODY_PT, T.C_TEXT); lbl_partner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_partner)
+	lbl_partner.clip_text = true; lbl_partner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mate_hp = Bar.new(); mate_hp.c = T.C_HP_MATE; hud.add_child(mate_hp)
+	lbl_mate_hp = T.label("", T.FS_SMALL_PT, T.C_TEXT); lbl_mate_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_mate_hp)
+	lbl_mate_state = T.label("", T.FS_SMALL_PT, T.C_TEXT_GOOD); lbl_mate_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_mate_state)
+	lbl_timer = T.label("", T.FS_BIG_PT, T.C_TEXT); lbl_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hud.add_child(lbl_timer)
+	timer_bar = Bar.new(); timer_bar.c = T.C_TIMER; hud.add_child(timer_bar)
+	lbl_timer_note = T.label("", T.FS_BODY_PT, T.C_TEXT_BAD); lbl_timer_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_timer_note)
+	lbl_timer_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	banner = T.label("", T.FS_HEAD_PT, T.C_TEXT_HI)
-	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	banner.modulate.a = 0.0
-	add_child(banner)
-
-func _build_side() -> void:
-	side = PanelContainer.new(); side.add_theme_stylebox_override("panel", T.box(T.C_BAND, Color(0, 0, 0, 0), 0, 8.0))
-	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(side)
-	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", int(T.px(4)))
-	side.add_child(col)
-	lbl_enemies = VBoxContainer.new(); lbl_enemies.add_theme_constant_override("separation", int(T.px(2)))
-	col.add_child(lbl_enemies)
-	lbl_hint = T.label("", T.FS_BODY_PT, T.C_TEXT_WARM)
+	hud.add_child(banner)
+	hint_box = VBoxContainer.new(); hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_box.alignment = BoxContainer.ALIGNMENT_END
+	hint_box.add_theme_constant_override("separation", 0)
+	hud.add_child(hint_box)
+	lbl_steps = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB)
+	lbl_steps.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_box.add_child(lbl_steps)
+	lbl_hint = T.label("", T.FS_CONTROL_PT, T.C_TEXT)
 	lbl_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(lbl_hint)
-	lbl_log = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB)
-	lbl_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lbl_log.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	col.add_child(lbl_log)
-	btn_menu = T.button("メニュー", Vector2(T.TAP_PT * 1.9, T.TAP_PT))
+	hint_box.add_child(lbl_hint)
+	btn_menu = T.button("メニュー", T.MENU_BTN_PT)
 	btn_menu.pressed.connect(func(): menu_requested.emit())
 	add_child(btn_menu)
-	deck_panel = PanelContainer.new(); deck_panel.add_theme_stylebox_override("panel", T.panel_box())
-	deck_panel.visible = false; deck_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl_deck = T.label("", T.FS_BODY_PT, T.C_TEXT, false)
-	deck_panel.add_child(lbl_deck)
-	add_child(deck_panel)
 
 func _build_hand() -> void:
 	for i in Data.HAND_SIZE:
 		var b := T.button("", T.CARD_PT)
 		b.clip_contents = true
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+			sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
 		var col := VBoxContainer.new(); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.set_anchors_preset(Control.PRESET_FULL_RECT)
 		col.add_theme_constant_override("separation", 0)
-		var strip := ColorRect.new(); strip.custom_minimum_size.y = T.px(5); strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(strip)
-		for k in [[T.FS_SMALL_PT, T.C_TEXT_SUB], [T.FS_HEAD_PT, T.C_TEXT], [T.FS_SMALL_PT, T.C_TEXT_SUB], [T.FS_SMALL_PT, T.C_TEXT_WARM]]:
+		var top := CardTop.new(); top.custom_minimum_size.y = T.px(T.COST_DOT_PT + 4); top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(top)
+		for k in [[T.FS_CARD_NAME_PT, T.C_TEXT], [T.FS_SMALL_PT, T.C_TEXT_SUB]]:
 			var l := T.label("", k[0], k[1], false)
+			if k[0] == T.FS_CARD_NAME_PT: l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT); l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT, T.FS_CARD_NAME_MAX_PT))
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-			if k[0] == T.FS_HEAD_PT: l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			col.add_child(l)
 		b.add_child(col)
 		b.pressed.connect(tap_card.bind(i))
 		add_child(b)
 		cards.append(b)
 	btn_decide = T.button("決定", T.DECIDE_PT, true)
-	btn_decide.add_theme_font_size_override("font_size", int(T.px(T.FS_HEAD_PT)))
+	btn_decide.add_theme_font_size_override("font_size", T.fs(T.FS_HEAD_PT)); btn_decide.set_meta("fs_pt", T.FS_HEAD_PT)
 	btn_decide.pressed.connect(press_decide)
 	add_child(btn_decide)
-	btn_undo = T.button("取り消し", Vector2(T.SIDE_BTN_PT * 1.6, T.SIDE_BTN_PT))
+	btn_undo = T.button("↶\n戻す", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))
 	btn_undo.pressed.connect(press_undo)
 	add_child(btn_undo)
-	btn_deck = T.button("山札", Vector2(T.SIDE_BTN_PT * 1.6, T.SIDE_BTN_PT))
+	btn_deck = T.button("山札", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))
 	btn_deck.toggle_mode = true
-	btn_deck.toggled.connect(func(on): deck_panel.visible = on; T.set_selected(btn_deck, on); _refresh())
+	btn_deck.toggled.connect(func(on): deck_card.visible = on; _refresh())
 	add_child(btn_deck)
+	for b in [btn_undo, btn_deck]:     # 48 pt の四角に 2 行(字を大きくしても入るよう、内のすき間を小さく)
+		b.add_theme_font_size_override("font_size", T.fs(T.FS_SMALL_PT + 1)); b.set_meta("fs_pt", T.FS_SMALL_PT + 1)
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+			sb.set_content_margin_all(T.px(1)); b.add_theme_stylebox_override(st, sb)
+		b.add_theme_constant_override("line_spacing", -int(T.px(2)))
+
+func _build_deck() -> void:
+	deck_card = TarotCard.make(self, "― 山札 ―", "山札")
+	deck_card.visible = false
+	add_child(deck_card)
+
+## 相棒の通信が切れた・自分の通信が切れた:大きな札「まって いる」(つなぎ直す・待つ秒)
+func _build_wait() -> void:
+	wait_layer = Control.new(); wait_layer.visible = false
+	add_child(wait_layer)
+	var dim := ColorRect.new(); dim.color = T.C_DIM; dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	wait_layer.add_child(dim)
+	wait_card = TarotCard.make(self, "― 糸が きれた ―", "まって いる")
+	wait_layer.add_child(wait_card)
+	btn_wait_leave = T.button("やめて戻る", Vector2(140, T.TAP_PT))
+	btn_wait_leave.pressed.connect(press_title)
+	btn_wait_ok = T.button("まつ", Vector2(140, T.TAP_PT), true)
+	btn_wait_ok.pressed.connect(func(): wait_layer.visible = false)
+	wait_layer.add_child(btn_wait_leave); wait_layer.add_child(btn_wait_ok)
 
 func _build_result() -> void:
 	result_layer = Control.new(); result_layer.visible = false
 	add_child(result_layer)
 	var dim := ColorRect.new(); dim.color = T.C_DIM; dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	result_layer.add_child(dim)
-	var col := VBoxContainer.new(); col.set_anchors_preset(Control.PRESET_CENTER)
-	col.grow_horizontal = Control.GROW_DIRECTION_BOTH; col.grow_vertical = Control.GROW_DIRECTION_BOTH
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	result_layer.add_child(col)
-	lbl_result = T.label("", T.FS_RESULT_PT, T.C_TEXT_HI)
-	lbl_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_result_sub = T.label("", T.FS_BODY_PT, T.C_TEXT)
-	lbl_result_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(lbl_result); col.add_child(lbl_result_sub)
+	result_card = TarotCard.make(self, "", "")
+	result_layer.add_child(result_card)
+	lbl_result = result_card.band
+	lbl_result_sub = result_card.body
 	btn_again = T.button("もう一度", Vector2(140, T.TAP_PT), true)
 	btn_again.pressed.connect(press_again)
 	btn_title = T.button("タイトルへ", Vector2(140, T.TAP_PT))
@@ -243,11 +353,20 @@ func _build_result() -> void:
 
 # ---- 押せる物の一覧(点検のテストが使う) ----
 func tappables() -> Array:
-	var out := []
 	if result_layer.visible:
 		return [btn_again, btn_title]
-	for c in cards: if c.visible: out.append(c)
+	if wait_layer.visible:
+		return [btn_wait_leave, btn_wait_ok]
+	var out := []
+	for c in fan_cards(): out.append(c)
 	out.append_array([btn_decide, btn_undo, btn_deck, btn_menu])
+	return out
+
+## いま押せる扇の札(マスを選ぶあいだは扇を下げてうすくし、押せない。やめるのは ↶ 戻す)
+func fan_cards() -> Array:
+	var out := []
+	for c in cards:
+		if c.visible and c.mouse_filter != Control.MOUSE_FILTER_IGNORE: out.append(c)
 	return out
 
 ## 盤のマスの画面での四角(点検のテストが使う)
@@ -260,10 +379,23 @@ func tile_rects() -> Array:
 
 # ---- 毎フレーム ----
 func _process(dt: float) -> void:
+	if not is_equal_approx(_text_scale, T.TEXT_SIZES.get(str(Gfx.settings.get("text_size", "small")), 1.0)):
+		_use_text_size(); T.refont(self); _layout(); _refresh()
+	var want := 1.0 if not pending.is_empty() and can_choose() else 0.0
+	if not is_equal_approx(_fan_k, want):
+		_fan_k = want if reduce_motion() else move_toward(_fan_k, want, dt / 0.15)
+		_layout_fan()
+		for c in cards: c.modulate.a = lerpf(c.modulate.a, _card_alpha(), 1.0) if c.visible else 1.0
+	world.queue_redraw()
+	if _wait_until > 0.0 and wait_layer.visible:
+		wait_card.body.text = _wait_text()
 	if net == null: return
 	if not busy and state.get("result", "") == "":
 		seconds_left = maxf(0.0, seconds_left - dt)
-		lbl_timer.text = tr("ターン %d・残り %d 秒") % [turn, ceili(seconds_left)]
+		_refresh_timer()
+	if _timeout_note > 0.0:
+		_timeout_note -= dt
+		if _timeout_note <= 0.0: lbl_timer_note.text = ""
 	for msg in net.poll():
 		if _rematch_msg.is_empty() and not (busy and msg["t"] in ["turn", "state", "start"]): _handle(msg)
 		else: _queue.append(msg)
@@ -297,12 +429,19 @@ func _handle(msg: Dictionary) -> void:
 			if msg["turn"] == turn: decided[msg["seat"]] = true
 			if msg["seat"] != seat: _log("相棒が決めた")
 			_refresh()
+		"undecided":
+			if msg["turn"] == turn: decided[msg["seat"]] = false
+			_refresh()
 		"preview":
 			if msg["seat"] != seat: partner_plays = msg["plays"]; _refresh()
 		"partner":
-			_show_banner(tr("相棒の通信が切れた(%d 秒まで待つ)") % 60 if msg["status"] == "left" else tr("相棒がもどった"))
+			if msg["status"] == "left": _show_wait(tr("%s との つながりが切れました。\nつなぎ直すのを待っています…") % tr(_doll_name(1 - seat)), NetData.REJOIN_SECONDS)
+			else:
+				wait_layer.visible = false; _wait_until = -1.0
+				_show_banner(tr("相棒がもどった"))
 		"closed":
 			_closed_why = str(msg.get("why", ""))
+			wait_layer.visible = false
 			if result_action in ["win", "lose"]: _partner_gone()
 			else: _show_result("closed")
 		"room":
@@ -313,9 +452,11 @@ func _handle(msg: Dictionary) -> void:
 func _apply_state_msg(msg: Dictionary) -> void:
 	state = msg["state"]
 	turn = int(msg.get("turn", state.get("turn", 1)))
-	seconds_left = float(msg.get("seconds_left", Data.TURN_SECONDS))
+	turn_seconds = float(msg.get("turn_seconds", turn_seconds))
+	seconds_left = float(msg.get("seconds_left", turn_seconds))
 	decided = msg.get("decided", [false, false]).duplicate()
 	plays.clear(); pending.clear(); partner_plays.clear()
+	_warned = -1
 	board.set_state(state)
 	_refresh()
 	if state.get("result", "") != "": _show_result(state["result"])
@@ -337,6 +478,13 @@ func _used(i: int) -> bool:
 	if not pending.is_empty() and pending["idx"] == i: return true
 	for p in plays: if p["idx"] == i: return true
 	return false
+
+## 手札の何枚目 → 選んだ順(1 から)
+func _order() -> Dictionary:
+	var order := {}
+	for n in plays.size(): order[plays[n]["idx"]] = n + 1
+	if not pending.is_empty(): order[pending["idx"]] = plays.size() + 1
+	return order
 
 func tap_card(i: int) -> void:
 	if not can_choose(): return
@@ -387,13 +535,22 @@ func tap_tile(t: Vector2i) -> void:
 			pending.clear()
 	_changed()
 
+## ↶ 戻す:選びかけの札をやめる → なければ最後に選んだ札を 1 つ戻す
 func press_undo() -> void:
 	if not can_choose(): return
 	if not pending.is_empty(): pending.clear()
 	elif not plays.is_empty(): plays.pop_back()
 	_changed()
 
+## 決定(右下)。決めたあと相棒を待つあいだは「取り消す」(サーバーに unselect)
 func press_decide() -> void:
+	if decided[seat] and not busy and state.get("result", "") == "" and net != null:
+		if net.has_method("send_unselect"):
+			net.send_unselect(turn)
+			decided[seat] = false
+			_log("決定を取り消した")
+			_changed()
+		return
 	if not can_choose(): return
 	pending.clear()
 	net.send_plays(turn, _wire_plays(plays))
@@ -462,6 +619,13 @@ func _planned_pos(who: int, ps: Array) -> Vector2i:
 			if EnemyAI.inside(n) and _enemy_at(n) < 0: pos = n
 	return pos
 
+## そのマスに立つと敵の一撃で受けるダメージ(予告に入っている敵の合計)
+func intent_damage_at(t: Vector2i) -> int:
+	var dmg := 0
+	for e in state["enemies"]:
+		if e["hp"] > 0 and e["intent"].has(t): dmg += int(Data.ENEMIES[e["kind"]]["damage"])
+	return dmg
+
 func _on_view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var t := board.tile_at(e.position, size)
@@ -476,65 +640,88 @@ func _refresh() -> void:
 	if state.is_empty(): return
 	var me: Dictionary = _me()
 	var pa: Dictionary = state["players"][1 - seat]
-	lbl_me.text = tr("%s(あなた)HP %d/%d 守り %d") % [tr(_doll_name(seat)), me["hp"], Data.DOLLS[me["doll"]]["hp"], me["block"]]
+	var my_max: int = Data.DOLLS[me["doll"]]["hp"]
+	lbl_me.text = tr("%s(あなた)") % tr(_doll_name(seat))
+	me_hp.k = float(me["hp"]) / my_max; me_hp.queue_redraw()
+	lbl_me_hp.text = "%d/%d" % [me["hp"], my_max]
 	var el := _energy_left()
+	lanterns.lit = maxi(el, 0); lanterns.total = Data.ENERGY; lanterns.queue_redraw()
 	lbl_energy.text = "%s %d/%d" % [tr(T.WORD_POWER), maxi(el, 0), Data.ENERGY]
-	lbl_timer.text = tr("ターン %d・残り %d 秒") % [turn, ceili(seconds_left)]
-	var pp := []
-	for p in partner_plays: pp.append(_play_text(p))
-	var ptxt := tr("相棒 %s HP %d") % [tr(_doll_name(1 - seat)), pa["hp"]]
-	if decided[1 - seat]: ptxt += tr("・決めた")
-	if not pp.is_empty(): ptxt += ":" + "・".join(pp)
-	lbl_partner.text = ptxt
-	# 敵の欄(色と模様の見本 + 名前 + HP + ねらい)
-	for c in lbl_enemies.get_children(): c.queue_free()
-	for k in state["enemies"].size():
-		var e: Dictionary = state["enemies"][k]
-		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(T.px(6)))
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sw := Swatch.new(); sw.k = k; sw.clip_contents = true; sw.custom_minimum_size = Vector2(T.px(18), T.px(18))
-		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(sw)
-		var info: Dictionary = Data.ENEMIES[e["kind"]]
-		var txt := tr("%s HP %d/%d") % [tr(info["name"]), e["hp"], info["hp"]]
-		if e["hp"] > 0: txt += tr("・次 %d ダメージ") % info["damage"]
-		else: txt += tr("・たおした")
-		row.add_child(T.label(txt, T.FS_SMALL_PT, T.C_TEXT if e["hp"] > 0 else T.C_TEXT_SUB))
-		lbl_enemies.add_child(row)
-	lbl_hint.text = _hint()
-	lbl_log.text = "\n".join(log_lines.slice(maxi(0, log_lines.size() - 2)))
+	lbl_block.text = (tr("守り %d") % me["block"]) if me["block"] > 0 else ""
+	lbl_partner.text = tr(_doll_name(1 - seat))
+	mate_hp.k = float(pa["hp"]) / Data.DOLLS[pa["doll"]]["hp"]; mate_hp.queue_redraw()
+	lbl_mate_hp.text = str(pa["hp"])
+	mate_face.check = decided[1 - seat]; mate_face.queue_redraw()
+	me_face.check = decided[seat]; me_face.queue_redraw()
+	lbl_mate_state.text = "" if state["result"] != "" else (tr("✓ 決めた") if decided[1 - seat] else (tr("選んでいる…") if not partner_plays.is_empty() else ""))
+	_refresh_timer()
+	var h := _hint()
+	lbl_steps.text = h[0]; lbl_hint.text = h[1]
+	_place_hint()
 	# 手札
 	var hand: Array = me["hand"]
-	var order := {}
-	for n in plays.size(): order[plays[n]["idx"]] = n + 1
-	if not pending.is_empty(): order[pending["idx"]] = plays.size() + 1
+	var order := _order()
+	var picking := not pending.is_empty() and can_choose()
 	for i in cards.size():
 		var b := cards[i]
 		b.visible = i < hand.size()
 		if not b.visible: continue
 		var card: Dictionary = Data.CARDS[hand[i]]
 		var col: VBoxContainer = b.get_child(0)
-		(col.get_child(0) as ColorRect).color = T.C_KIND[card["kind"]]
+		var top: CardTop = col.get_child(0)
+		top.kind = card["kind"]; top.cost = card["cost"]; top.order = order.get(i, 0); top.queue_redraw()
 		var sel := order.has(i)
-		(col.get_child(1) as Label).text = tr(KIND_NAME[card["kind"]])
-		(col.get_child(2) as Label).text = tr(card["name"])
-		(col.get_child(3) as Label).text = _card_desc(card)
-		(col.get_child(4) as Label).text = (tr("%d 番め") % order[i]) if sel else "%s %d" % [tr(T.WORD_POWER), card["cost"]]
+		(col.get_child(1) as Label).text = tr(card["name"])
+		(col.get_child(2) as Label).text = _card_desc(card)
 		T.set_selected(b, sel)
 		b.disabled = not can_choose() or (not sel and el < card["cost"])
-		for l in [col.get_child(1), col.get_child(2), col.get_child(3)]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if picking or decided[seat] else Control.MOUSE_FILTER_STOP
+		top.off = b.disabled
+		for l in [col.get_child(1), col.get_child(2)]:
 			l.add_theme_color_override("font_color", T.C_TEXT_OFF if b.disabled else (T.C_TEXT_HI if sel else T.C_TEXT))
-	btn_decide.disabled = not can_choose()
-	btn_decide.text = tr("待つ…") if decided[seat] and state["result"] == "" else tr("決定")
+		b.modulate.a = _card_alpha()
+		b.tooltip_text = "%s(%s)%s" % [tr(card["name"]), tr(KIND_NAME[card["kind"]]), _card_desc(card)]
+	_layout_fan()
+	var waiting: bool = decided[seat] and state["result"] == "" and not busy
+	btn_decide.disabled = not (can_choose() or (waiting and net != null and net.has_method("send_unselect")))
+	btn_decide.text = tr("取り消す") if waiting else tr("決定")
+	btn_decide.add_theme_font_size_override("font_size", T.fs(T.FS_CONTROL_PT if waiting else T.FS_HEAD_PT))
 	btn_undo.disabled = not can_choose() or (plays.is_empty() and pending.is_empty())
-	btn_deck.disabled = false
-	if deck_panel.visible:
+	btn_deck.text = "%d\n%s" % [me.get("draw_count", 0), tr("山札")]
+	if deck_card.visible:
 		var counts := {}
 		for c in me["discard"]: counts[c] = counts.get(c, 0) + 1
 		var dl := []
 		for c in counts: dl.append("%s×%d" % [tr(Data.CARDS[c]["name"]), counts[c]])
-		lbl_deck.text = tr("山札 %d 枚\n捨て札 %d 枚\n%s") % [me.get("draw_count", 0), me["discard"].size(), " ".join(dl)]
+		deck_card.body.text = tr("山札 %d 枚\n捨て札 %d 枚\n%s") % [me.get("draw_count", 0), me["discard"].size(), " ".join(dl)]
 	_refresh_marks()
+
+func _card_alpha() -> float:
+	if decided[seat] and state.get("result", "") == "": return T.FAN_WAIT_ALPHA
+	return lerpf(1.0, T.FAN_PICK_ALPHA, _fan_k)
+
+## 残り秒:数+ろうそくの棒。10 秒・5 秒で字の知らせと小さな動き(色だけにしない・点滅させない)
+func _refresh_timer() -> void:
+	var s := ceili(seconds_left)
+	lbl_timer.text = str(s)
+	timer_bar.k = clampf(seconds_left / maxf(turn_seconds, 1.0), 0.0, 1.0)
+	var low: bool = s <= T.TIMER_WARN[0] and not busy and state.get("result", "") == ""
+	timer_bar.c = T.C_TIMER_LOW if low else T.C_TIMER
+	timer_bar.queue_redraw()
+	lbl_timer.add_theme_color_override("font_color", T.C_TIMER_LOW if low else T.C_TEXT)
+	if busy or state.get("result", "") != "" or s <= 0: return
+	for w in T.TIMER_WARN:
+		if s <= w and (_warned < 0 or _warned > w):
+			_warned = w
+			banner.modulate.a = 0.0
+			lbl_timer_note.text = tr("あと %d 秒") % w
+			_timeout_note = 0.0
+			if not reduce_motion():
+				var tw := lbl_timer.create_tween()
+				tw.tween_property(lbl_timer, "scale", Vector2.ONE * T.TIMER_WARN_SCALE, 0.15)
+				tw.tween_property(lbl_timer, "scale", Vector2.ONE * (T.TIMER_WARN_SCALE if w == T.TIMER_WARN[-1] else 1.0), 0.25)
+	if s > T.TIMER_WARN[0] and _timeout_note <= 0.0 and lbl_timer_note.text != "":
+		lbl_timer_note.text = ""; lbl_timer.scale = Vector2.ONE
 
 func _refresh_marks() -> void:
 	var marks := {}
@@ -557,23 +744,40 @@ func _refresh_marks() -> void:
 		for t in _choices(): put.call(t, "pick", true)
 	board.set_marks(marks)
 
-func _hint() -> String:
-	if state["result"] != "": return ""
-	if busy: return tr("みんなが動いている…")
-	if _me()["hp"] <= 0: return tr("倒れている。相棒を見守る")
-	if decided[seat]: return tr("相棒を待っている")
+func _place_hint() -> void:
+	if not hint_box.has_meta("bottom"): return
+	hint_box.size.y = 0
+	var h := hint_box.get_combined_minimum_size().y
+	hint_box.size.y = h
+	hint_box.position = Vector2(T.px(T.SAFE_SIDE_PT + T.EDGE_PT), float(hint_box.get_meta("bottom")) - h)
+
+## いまやること:[手順の行, 1 行]。手順は 1 えらぶ → 2 マス → 3 決定(いまの手順に ▶。色だけにしない)
+func _hint() -> Array:
+	if state["result"] != "": return ["", ""]
+	if busy: return ["", tr("みんなが動いている…")]
+	if _me()["hp"] <= 0: return ["", tr("倒れている。相棒を見守る")]
+	if decided[seat]: return ["", tr("札を出した・%s を待っている") % tr(_doll_name(1 - seat))]
+	var step := 1
+	var line := tr("札をタップ(もう一度で外す)")
 	if not pending.is_empty():
+		step = 2
 		match pending["need"]:
-			"dir": return tr("動く先:光るマスをタップ")
-			"target": return tr("ねらう敵:光るマスをタップ")
-			"shift_dir": return tr("予告をずらす向き:光るマスをタップ")
-	return tr("カードをタップ(もう一度で外す)→ 決定")
+			"dir": line = tr("動く先:光るマスをタップ")
+			"target": line = tr("ねらう敵:光るマスをタップ")
+			"shift_dir": line = tr("予告をずらす向き:光るマスをタップ")
+	elif not plays.is_empty():
+		step = 3; line = tr("よければ右下の「決定」")
+	var names := [tr("えらぶ"), tr("マス"), tr("決定")]
+	var parts := []
+	for i in 3:
+		parts.append(("▶%d%s" if i + 1 == step else "%d%s") % [i + 1, names[i]])
+	return [" ".join(parts), line]
 
 func _card_desc(card: Dictionary) -> String:
 	match card["kind"]:
-		"move": return tr("%d マス動く") % card["steps"]
+		"move": return tr("%d マス") % card["steps"]
 		"guard": return tr("守り %d") % card["block"]
-		"shift": return tr("予告を\nずらす %d") % card["tiles"]
+		"shift": return tr("ずらす %d") % card["tiles"]
 		"attack": return tr("%d ダメージ") % card["damage"]
 	return ""
 
@@ -592,28 +796,55 @@ func _log(s: String) -> void:
 	if log_lines.size() > 30: log_lines.pop_front()
 	print("[battle %d] %s" % [seat, s])
 
+## ターンの知らせ:上の残り秒の下に 0.8 秒(盤の上に字を置かない)
+var _banner_tw: Tween
 func _show_banner(s: String) -> void:
 	banner.text = s
+	lbl_timer_note.text = ""; _timeout_note = 0.0
+	if _banner_tw: _banner_tw.kill()
 	var tw := create_tween()
+	_banner_tw = tw
 	banner.modulate.a = 1.0
-	tw.tween_interval(0.9)
-	tw.tween_property(banner, "modulate:a", 0.0, 0.4)
+	tw.tween_interval(T.BANNER_SEC)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.3)
 
-func _float(world: Vector3, s: String, c: Color) -> void:
-	var l := T.label(s, T.FS_HEAD_PT, c)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	floats.add_child(l)
-	l.size = Vector2(T.px(160), T.px(T.FS_HEAD_PT * 1.5))
-	var p := board.to_screen(world + Vector3(0, 1.1, 0), size) - Vector2(l.size.x * 0.5, l.size.y)
-	l.position = p
-	var tw := l.create_tween().set_parallel()
-	tw.tween_property(l, "position:y", p.y - T.px(T.FLOAT_RISE_PT), T.FLOAT_SEC)
-	tw.tween_property(l, "modulate:a", 0.0, T.FLOAT_SEC).set_delay(T.FLOAT_SEC * 0.5)
-	tw.chain().tween_callback(l.queue_free)
+## 頭の上の数(22 pt・黒い縁)。sub = 横にそえる小さな字(守りで消えた分)
+func _float(world_pos: Vector3, s: String, c: Color, sub := "") -> void:
+	var box := HBoxContainer.new(); box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", int(T.px(4)))
+	var l := T.label(s, T.FS_FLOAT_PT, c, false)
+	l.add_theme_color_override("font_outline_color", T.C_SHADOW); l.add_theme_constant_override("outline_size", int(T.px(2)) * 2)
+	box.add_child(l)
+	if sub != "":
+		var l2 := T.label(sub, T.FS_CONTROL_PT, T.C_TEXT_SUB, false)
+		l2.add_theme_color_override("font_outline_color", T.C_SHADOW); l2.add_theme_constant_override("outline_size", int(T.px(2)) * 2)
+		box.add_child(l2)
+	floats.add_child(box)
+	box.size = Vector2(T.px(200), T.fs(T.FS_FLOAT_PT) * 1.4)
+	var p := board.to_screen(world_pos + Vector3(0, 1.1, 0), size) - Vector2(box.size.x * 0.5, box.size.y)
+	box.position = p
+	var tw := box.create_tween().set_parallel()
+	if not reduce_motion(): tw.tween_property(box, "position:y", p.y - T.px(T.FLOAT_RISE_PT), T.FLOAT_SEC)
+	tw.tween_property(box, "modulate:a", 0.0, T.FLOAT_SEC).set_delay(T.FLOAT_SEC * 0.5)
+	tw.chain().tween_callback(box.queue_free)
+
+## 自分が受けたときだけ:画面のふちを C_HIT_EDGE で(強さ 0.25・0.3 秒・1 秒 2 回まで・動きを減らす設定では出さない)
+func _hit_edge() -> void:
+	if reduce_motion(): return
+	var now := Time.get_ticks_msec() / 1000.0
+	_hit_times = _hit_times.filter(func(t): return now - t < 1.0)
+	if _hit_times.size() >= T.HIT_EDGE_MAX_PER_SEC: return
+	_hit_times.append(now)
+	var tw := hit_edge.create_tween()
+	tw.tween_method(func(v): hit_edge.a = v; hit_edge.queue_redraw(), T.HIT_EDGE_A, 0.0, T.HIT_EDGE_SEC)
 
 # ---- サーバーのできごとを順に見せる(1 つ EV_MAX 秒以内) ----
 func _play_turn(msg: Dictionary) -> void:
 	busy = true
+	if seconds_left <= 0.5 and not decided[seat] and _me()["hp"] > 0:     # 時間切れ:決めていない人は決めた札(なし)で動く
+		banner.modulate.a = 0.0
+		lbl_timer_note.text = tr("時間切れ:決めた札で動く"); _timeout_note = T.TIMEOUT_NOTE_SEC
 	plays.clear(); pending.clear(); partner_plays.clear()
 	_refresh()
 	for ev in msg["events"]:
@@ -650,9 +881,8 @@ func _play_event(ev: Dictionary) -> float:
 			var e: Dictionary = es[ev["enemy"]]
 			e["hp"] = maxi(0, e["hp"] - ev["damage"])
 			var s := "-%d" % ev["damage"]
-			if ev["combo"]: s = tr("連携 %s") % s
 			board.anim_attack(ev["who"], ev["enemy"], T.EV_HIT)
-			_float(board.enemies[ev["enemy"]].position, s, T.C_TEXT_WARM)
+			_float(board.enemies[ev["enemy"]].position, s, T.C_TEXT_WARM, tr("連携") if ev["combo"] else "")
 			_refresh()
 			return T.EV_HIT
 		"enemy_down":
@@ -660,16 +890,13 @@ func _play_event(ev: Dictionary) -> float:
 			return board.anim_enemy_down(ev["enemy"], T.EV_HIT)
 		"enemy_attack":
 			board.anim_enemy_strike(ev["enemy"], T.EV_HIT)
-			var tw := create_tween()
-			tw.tween_method(func(v): view.material.set_shader_parameter("flash", v), 0.6, 0.0, T.EV_HIT)
 			for h in ev["hits"]:
 				var p: Dictionary = ps[h["who"]]
 				p["hp"] = maxi(0, p["hp"] - h["damage"])
 				p["block"] = maxi(0, p["block"] - h["blocked"])
 				board.anim_player_hit(h["who"], false, T.EV_HIT)
-				var s := "-%d" % h["damage"]
-				if h["blocked"] > 0: s += tr("(守り %d)") % h["blocked"]
-				_float(board.dolls[h["who"]].position, s, T.C_TEXT_BAD)
+				_float(board.dolls[h["who"]].position, "-%d" % h["damage"], T.C_TEXT_BAD, (tr("守り %d") % h["blocked"]) if h["blocked"] > 0 else "")
+				if h["who"] == seat and h["damage"] > 0: _hit_edge()
 			_refresh()
 			return T.EV_HIT
 		"player_down":
@@ -683,25 +910,52 @@ func _play_event(ev: Dictionary) -> float:
 			_log(tr("%s:出せないカード(%s)") % [tr(_doll_name(ev["who"])), ev["why"]])
 	return 0.0
 
-# ---- 勝ち負け・切れた ----
+# ---- 勝ち負け・切れた(大きなタロットの札) ----
 func _show_result(r: String) -> void:
 	result_action = r
 	result_layer.visible = true
+	wait_layer.visible = false
+	deck_card.visible = false
 	match r:
 		"win":
+			result_card.top.text = tr("― ターン %d ―") % turn
 			lbl_result.text = tr("勝ち")
-			lbl_result.add_theme_color_override("font_color", T.C_TEXT_WARM)
-			lbl_result_sub.text = tr("色が少しだけ もどった(ターン %d)") % turn
+			lbl_result_sub.text = tr("色が少しだけ もどった") + "\n" + _down_text()
 		"lose":
-			lbl_result.text = tr("負け")
-			lbl_result.add_theme_color_override("font_color", T.C_TEXT_BAD)
-			lbl_result_sub.text = tr("2 人とも倒れた")
+			result_card.top.text = tr("― ターン %d ―") % turn
+			lbl_result.text = tr("夜が きた")
+			lbl_result_sub.text = tr("2 人とも倒れた。\nランタンの火は まだ小さく残っている") + "\n" + _down_text()
+			var m: ShaderMaterial = view.material     # 色があせて夜に(盤の描き方の数字は変えず、明るさの段だけ下げる)
+			if reduce_motion(): m.set_shader_parameter("saturation", 0.2)
+			else: create_tween().tween_method(func(v): m.set_shader_parameter("saturation", v), BC.SATURATION, 0.2, 0.8)
 		_:
+			result_card.top.text = tr("― 糸が きれた ―")
 			lbl_result.text = tr("おしまい")
-			lbl_result.add_theme_color_override("font_color", T.C_TEXT_SUB)
 			lbl_result_sub.text = tr("相棒がもどらなかった") if _closed_why == "partner_timeout" else tr("サーバーとの通信が切れた")
+	result_card.band.add_theme_color_override("font_color", T.C_INK_BAD if r == "lose" else T.C_INK)
+	if not reduce_motion():
+		result_card.scale = Vector2(0.9, 0.9); result_card.modulate.a = 0.0
+		var tw := result_card.create_tween().set_parallel()
+		tw.tween_property(result_card, "scale", Vector2.ONE, 0.25)
+		tw.tween_property(result_card, "modulate:a", 1.0, 0.25)
 	print("[battle %d] RESULT %s" % [seat, r])
 	_refresh()
+
+func _down_text() -> String:
+	var n := 0
+	for e in state["enemies"]: if e["hp"] <= 0: n += 1
+	return tr("たおした敵 %d / %d") % [n, state["enemies"].size()]
+
+## 待つ窓(大きな札「まって いる」):わけ + 待つ秒。やめて戻る/まつ
+func _show_wait(why: String, sec: float) -> void:
+	_wait_until = Time.get_ticks_msec() / 1000.0 + sec
+	wait_card.set_meta("why", why)
+	wait_card.body.text = _wait_text()
+	wait_layer.visible = true
+
+func _wait_text() -> String:
+	var left := maxi(0, ceili(_wait_until - Time.get_ticks_msec() / 1000.0))
+	return str(wait_card.get_meta("why", "")) + "\n" + tr("あと %d 秒 待ちます。") % left
 
 ## 勝ち負けのあと:もう一度(相棒も押すと同じ部屋で 2 戦目)
 func press_again() -> void:
@@ -737,8 +991,8 @@ var _reconnect_until := -1.0
 func _lost_connection() -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if _reconnect_until < 0.0:
-		_reconnect_until = now + 60.0
-		_show_banner(tr("通信が切れた。つなぎ直している…"))
+		_reconnect_until = now + NetData.REJOIN_SECONDS
+		_show_wait(tr("サーバーとの つながりが切れました。\nつなぎ直しています…"), NetData.REJOIN_SECONDS)
 	if now > _reconnect_until:
 		_closed_why = "lost"; _show_result("closed"); return
 	if now >= _reconnect_at and net.has_method("open"):
@@ -752,6 +1006,7 @@ func _wait_open_rejoin() -> void:
 		net.poll()
 		if net.is_open():
 			net.rejoin(); _reconnect_until = -1.0
+			wait_layer.visible = false; _wait_until = -1.0
 			_log("つなぎ直した")
 			return
 
@@ -787,16 +1042,257 @@ func _auto_tap(t: Vector2i) -> void:
 	ev.position = tile_center(t)
 	_on_view_input(ev)
 
-## 敵の予告の見本(右の欄):盤と同じ色 + しまの向き
-class Swatch extends Control:
-	var k := 0
+
+# ---- 小さな部品(色・大きさは T の名前だけ) ----
+
+## 上の顔の四角(人形の色の地+頭の丸)。決めたら ✓ の印(字の「決めた」もそえる)
+class Face extends Control:
+	var c := Color.WHITE
+	var check := false
 	func _draw() -> void:
-		var c: Color = BattleTheme.C_INTENT[mini(k, 1)]
-		draw_rect(Rect2(Vector2.ZERO, size), Color(c, BattleTheme.INTENT_FILL_A + 0.3))
-		var n := 4
-		for i in range(-n, n + 1):
-			var x := size.x * float(i) / float(n)
-			var a := Vector2(x, size.y) if k % 2 == 0 else Vector2(x, 0)
-			var b := Vector2(x + size.x, 0) if k % 2 == 0 else Vector2(x + size.x, size.y)
-			draw_line(a, b, c.lightened(0.35), 2.0)
-		draw_rect(Rect2(Vector2.ZERO, size), c.lightened(0.35), false, 2.0)
+		draw_rect(Rect2(Vector2.ZERO, size), BattleTheme.C_BAND)
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-3), Color(c, 0.85))
+		draw_circle(size * Vector2(0.5, 0.46), size.x * 0.24, BattleTheme.C_PAPER)
+		draw_rect(Rect2(size * Vector2(0.38, 0.42), size * Vector2(0.06, 0.06)), BattleTheme.C_INK)
+		draw_rect(Rect2(size * Vector2(0.56, 0.42), size * Vector2(0.06, 0.06)), BattleTheme.C_INK)
+		draw_rect(Rect2(Vector2.ZERO, size), BattleTheme.C_INK, false, 2.0)
+		if check:
+			var r := Rect2(size * Vector2(0.55, 0.55), size * 0.5)
+			draw_circle(r.get_center(), r.size.x * 0.5, BattleTheme.C_INK)
+			draw_polyline(PackedVector2Array([r.position + r.size * Vector2(0.22, 0.52), r.position + r.size * Vector2(0.42, 0.72), r.position + r.size * Vector2(0.78, 0.3)]), BattleTheme.C_TEXT_GOOD, 3.0)
+
+## 棒(HP・残り秒)。k = 0〜1
+class Bar extends Control:
+	var c := Color.WHITE
+	var k := 1.0
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size).grow(1), BattleTheme.C_INK)
+		draw_rect(Rect2(Vector2.ZERO, size), BattleTheme.C_BAR_BG)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * clampf(k, 0.0, 1.0), size.y)), c)
+
+## 力のランタン(灯っている = ぬりつぶし・使った = 輪郭だけ。色だけで分けない)
+class Lanterns extends Control:
+	var lit := 3
+	var total := 3
+	func _draw() -> void:
+		var s := size.y
+		for i in total:
+			var r := Rect2(Vector2(i * (s + 4), 0), Vector2(s * 0.8, s))
+			draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, 0), Vector2(r.size.x * 0.4, r.size.y * 0.15)), BattleTheme.C_TEXT_SUB)
+			var body := Rect2(r.position + Vector2(0, r.size.y * 0.2), Vector2(r.size.x, r.size.y * 0.8))
+			if i < lit:
+				draw_rect(body, BattleTheme.C_TIMER)
+				draw_rect(body.grow(-body.size.x * 0.3), BattleTheme.C_PAPER)
+			draw_rect(body, BattleTheme.C_TEXT_SUB, false, 2.0)
+
+## 札の上の帯:種類の色+種類の印(足あと・ランタン・光の線・針)+左上の力の丸+右上の選んだ順
+class CardTop extends Control:
+	var kind := "move"
+	var cost := 1
+	var order := 0
+	var off := false
+	func _draw() -> void:
+		var a := 0.45 if off else 1.0
+		draw_rect(Rect2(Vector2.ZERO, size), Color(BattleTheme.C_KIND.get(kind, BattleTheme.C_BTN), 0.9 * a))
+		var r := size.y * 0.4
+		var cp := Vector2(r + 3, size.y * 0.5)
+		draw_circle(cp, r, Color(BattleTheme.C_PAPER, a)); draw_arc(cp, r, 0, TAU, 20, Color(BattleTheme.C_INK, a), 2.0)
+		var f := UiTheme.font()
+		var fsz := int(r * 1.3)
+		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
+		var ic := BattleTheme.px(BattleTheme.KIND_ICON_PT)
+		draw_kind(self, str(BattleTheme.KIND_ICON.get(kind, "")), Rect2(Vector2(size.x * 0.5 - ic * 0.5, size.y * 0.5 - ic * 0.5), Vector2(ic, ic)), Color(BattleTheme.C_INK, a))
+		if order > 0:
+			var q := Rect2(Vector2(size.x - r * 2 - 3, size.y * 0.5 - r), Vector2(r * 2, r * 2))
+			draw_rect(q, BattleTheme.C_TEXT_WARM); draw_rect(q, BattleTheme.C_INK, false, 2.0)
+			draw_string(f, Vector2(q.position.x, q.get_center().y + fsz * 0.36), str(order), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, fsz, BattleTheme.C_INK)
+
+	## 種類の印を r の中に描く(扇の札・相棒の小さな札で同じ形)
+	static func draw_kind(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
+		var w := r.size.x
+		var o := r.position
+		match icon:
+			"foot":     # 足あと 2 つ
+				for p in [Vector2(0.3, 0.62), Vector2(0.68, 0.32)]:
+					ci.draw_circle(o + Vector2(w, w) * p, w * 0.17, c)
+					ci.draw_circle(o + Vector2(w, w) * (p + Vector2(0.0, -0.24)), w * 0.08, c)
+			"lantern":  # ランタン
+				ci.draw_rect(Rect2(o + Vector2(w * 0.4, 0), Vector2(w * 0.2, w * 0.14)), c)
+				ci.draw_rect(Rect2(o + Vector2(w * 0.2, w * 0.18), Vector2(w * 0.6, w * 0.72)), c, false, maxf(2.0, w * 0.12))
+				ci.draw_rect(Rect2(o + Vector2(w * 0.4, w * 0.42), Vector2(w * 0.2, w * 0.26)), c)
+			"rays":     # 光の線
+				var ctr := o + Vector2(w, w) * 0.5
+				ci.draw_circle(ctr, w * 0.14, c)
+				for i in 8:
+					var d := Vector2.RIGHT.rotated(TAU * i / 8.0)
+					ci.draw_line(ctr + d * w * 0.26, ctr + d * w * 0.48, c, maxf(1.5, w * 0.08))
+			"needle":   # 針(ななめの線+穴)
+				ci.draw_line(o + Vector2(w * 0.12, w * 0.88), o + Vector2(w * 0.82, w * 0.18), c, maxf(2.0, w * 0.12))
+				ci.draw_arc(o + Vector2(w * 0.82, w * 0.18), w * 0.12, 0, TAU, 12, c, maxf(1.5, w * 0.07))
+
+## 大きなタロットの札(窓):紙の地・黒い枠・上に小さな題・下の帯に大きな題
+class TarotCard extends PanelContainer:
+	var top: Label
+	var body: Label
+	var band: Label
+	static func make(_owner: Node, top_text: String, band_text: String) -> TarotCard:
+		var c := TarotCard.new()
+		var sb := BattleTheme.box(BattleTheme.C_PAPER, BattleTheme.C_INK, BattleTheme.CARD_BORDER_PX, 12.0)
+		sb.shadow_color = BattleTheme.C_SHADOW; sb.shadow_size = int(BattleTheme.px(4)); sb.shadow_offset = Vector2(0, BattleTheme.px(3))
+		c.add_theme_stylebox_override("panel", sb)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var v := VBoxContainer.new(); v.add_theme_constant_override("separation", int(BattleTheme.px(6)))
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(v)
+		c.top = BattleTheme.label(top_text, BattleTheme.FS_SMALL_PT, BattleTheme.C_INK_SUB, false)
+		c.top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(c.top)
+		c.body = BattleTheme.label("", BattleTheme.FS_BODY_PT, BattleTheme.C_INK, false)
+		c.body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		c.body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.body.add_theme_constant_override("line_spacing", int(BattleTheme.px(5)))
+		v.add_child(c.body)
+		var line := ColorRect.new(); line.color = BattleTheme.C_INK; line.custom_minimum_size.y = 2; line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(line)
+		c.band = BattleTheme.label(band_text, BattleTheme.FS_HEAD_PT + 5, BattleTheme.C_INK, false)
+		c.band.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.band.custom_minimum_size.y = BattleTheme.px(BattleTheme.BIG_CARD_BAND_PT) - 12
+		c.band.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		v.add_child(c.band)
+		return c
+
+## 自分が受けたときの画面のふち(まん中は色をつけない)
+class HitEdge extends Control:
+	var a := 0.0
+	func _draw() -> void:
+		if a <= 0.001: return
+		var e := minf(size.x, size.y) * BattleTheme.HIT_EDGE_FRAC
+		var c0 := Color(BattleTheme.C_HIT_EDGE, a)
+		var c1 := Color(BattleTheme.C_HIT_EDGE, 0.0)
+		var W := size.x; var H := size.y
+		for q in [[Vector2(0, 0), Vector2(W, 0), Vector2(W - e, e), Vector2(e, e)], [Vector2(0, H), Vector2(e, H - e), Vector2(W - e, H - e), Vector2(W, H)],
+				[Vector2(0, 0), Vector2(e, e), Vector2(e, H - e), Vector2(0, H)], [Vector2(W, 0), Vector2(W, H), Vector2(W - e, H - e), Vector2(W - e, e)]]:
+			draw_polygon(PackedVector2Array(q), PackedColorArray([c0, c0 if q[1].y == q[0].y or q[1].x == q[0].x else c1, c1, c1 if q[3].x != q[0].x and q[3].y != q[0].y else c0]))
+
+## 盤の上の UI(世界の UI):敵の頭の上の HP と次のダメージ/予告のマスの敵ごとの形の印/自分の立つマスの受けるダメージ/
+## 相棒の頭の上の選んでいる札とねらう先への点線の糸/自分の動く先への点線
+class WorldUi extends Control:
+	var screen: BattleScreen
+	var partner_rects: Array = []   # 点検のテストが見る:相棒の札の四角・糸の本数・いちばん小さい字(px)・自分のマスのダメージの字
+	var threads := 0
+	var small_px := 0
+	var dmg_text := ""
+	func _draw() -> void:
+		partner_rects = []; threads = 0; dmg_text = ""
+		var s := screen
+		if s == null or s.state.is_empty() or s.board == null: return
+		var f := UiTheme.font()
+		var es: Array = s.state["enemies"]
+		var sz := s.size
+		# 予告のマスの形の印(敵 0 = 丸・敵 1 = 四角)
+		var mk := BattleTheme.px(BattleTheme.INTENT_MARK_PT)
+		for k in es.size():
+			var e: Dictionary = es[k]
+			if e["hp"] <= 0: continue
+			for t in e["intent"]:
+				var both := false
+				for k2 in es.size():
+					if k2 != k and es[k2]["hp"] > 0 and es[k2]["intent"].has(t): both = true
+				var p := s.board.to_screen(BoardView.tile_world(t), sz) + Vector2((mk * 0.7) * (-1 if k == 0 else 1) if both else 0.0, 0)
+				_shape(p, mk, mini(k, 1))
+		# 敵の頭の上:形の印・HP・次のダメージ
+		var fsz := BattleTheme.fs(BattleTheme.FS_SMALL_PT)
+		small_px = fsz
+		for k in es.size():
+			var e: Dictionary = es[k]
+			if e["hp"] <= 0 or k >= s.board.enemies.size(): continue
+			var info: Dictionary = BattleScreen.Data.ENEMIES[e["kind"]]
+			var hp_t := "HP %d" % e["hp"]
+			var dm_t := tr("次 %d") % info["damage"]
+			var w1 := f.get_string_size(hp_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+			var w2 := f.get_string_size(dm_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+			var pad := BattleTheme.px(4)
+			var h := fsz * 1.35
+			var w := mk + pad * 4 + w1 + w2
+			var c := s.board.to_screen(s.board.enemies[k].position + Vector3(0, 1.0, 0), sz)
+			c.y = maxf(c.y, s.timer_bar.position.y + s.timer_bar.size.y + h + BattleTheme.px(4))   # 上の残り秒に重ねない
+			var r := Rect2(c - Vector2(w * 0.5, h), Vector2(w, h))
+			draw_rect(r, BattleTheme.C_ENEMY_TAG); draw_rect(r, BattleTheme.C_INTENT[mini(k, 1)], false, 2.0)
+			_shape(r.position + Vector2(pad + mk * 0.5, h * 0.5), mk * 0.8, mini(k, 1))
+			draw_string(f, r.position + Vector2(pad * 2 + mk, h * 0.5 + fsz * 0.36), hp_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, BattleTheme.C_TEXT)
+			draw_string(f, r.position + Vector2(pad * 3 + mk + w1, h * 0.5 + fsz * 0.36), dm_t, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, BattleTheme.C_TEXT_WARM)
+		if s.busy or s.state.get("result", "") != "": return
+		var me: Dictionary = s.state["players"][s.seat]
+		# 自分の動く先・ねらう先への点線(ランタンの色)
+		if me["hp"] > 0 and s.seat < s.board.dolls.size():
+			_threads(s.board.dolls[s.seat].position, s.seat, s.plays, BattleTheme.C_ME_THREAD)
+			# 自分の立つマスが予告なら、受けるダメージの数
+			var goal := s._planned_pos(s.seat, s.plays)
+			var dmg := s.intent_damage_at(goal)
+			if dmg > 0:
+				var big := BattleTheme.fs(BattleTheme.FS_CONTROL_PT)
+				var txt := "-%d" % dmg
+				dmg_text = txt
+				var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x + BattleTheme.px(8)
+				var p := s.board.to_screen(BoardView.tile_world(goal) + Vector3(-0.42, 0, 0.3), sz)
+				var r := Rect2(p - Vector2(tw, big * 1.3 * 0.5), Vector2(tw, big * 1.3))
+				draw_rect(r, BattleTheme.C_DMG_TAG); draw_rect(r, BattleTheme.C_INK, false, 2.0)
+				draw_string(f, Vector2(r.position.x, r.get_center().y + big * 0.36), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, big, BattleTheme.C_TEXT_HI)
+		# 相棒:頭の上に選んでいる札(小さく)+ねらう先へ点線の糸
+		var mate := 1 - s.seat
+		if s.partner_plays.is_empty() or mate >= s.board.dolls.size() or s.state["players"][mate]["hp"] <= 0: return
+		var head := s.board.to_screen(s.board.dolls[mate].position + Vector3(0, 1.55, 0), sz)
+		_threads(s.board.dolls[mate].position, mate, s.partner_plays, BattleTheme.C_PARTNER_THREAD)
+		var cs := Vector2(BattleTheme.px(BattleTheme.PARTNER_CARD_PT.x), BattleTheme.px(BattleTheme.PARTNER_CARD_PT.y))
+		var n := mini(s.partner_plays.size(), 3)
+		var step := cs.x + BattleTheme.px(3)
+		var x0 := head.x - (step * n - BattleTheme.px(3)) * 0.5
+		for i in n:
+			var card: Dictionary = BattleScreen.Data.CARDS[s.partner_plays[i]["card"]]
+			var r := Rect2(Vector2(x0 + i * step, head.y - cs.y), cs)
+			partner_rects.append(r)
+			draw_rect(r, Color(BattleTheme.C_BTN, BattleTheme.PARTNER_CARD_A))
+			draw_rect(Rect2(r.position, Vector2(cs.x, cs.y * 0.42)), Color(BattleTheme.C_KIND[card["kind"]], BattleTheme.PARTNER_CARD_A))
+			var ic := cs.x * 0.5
+			CardTop.draw_kind(self, str(BattleTheme.KIND_ICON[card["kind"]]), Rect2(r.position + Vector2(cs.x * 0.25, cs.y * 0.21 - ic * 0.5), Vector2(ic, ic)), BattleTheme.C_INK)
+			draw_string(f, Vector2(r.position.x, r.end.y - fsz * 0.35), tr(card["name"]), HORIZONTAL_ALIGNMENT_CENTER, cs.x, fsz, BattleTheme.C_TEXT)
+			draw_rect(r, BattleTheme.C_INK, false, 2.0)
+		if s.partner_plays.size() > n:
+			draw_string(f, Vector2(x0 + n * step, head.y - cs.y * 0.4), "+%d" % (s.partner_plays.size() - n), HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, BattleTheme.C_TEXT)
+
+	## 敵の形の印:0 = 丸・1 = 四角(予告の色+黒い縁)
+	func _shape(p: Vector2, d: float, k: int) -> void:
+		var c: Color = BattleTheme.C_INTENT[k].lightened(0.25)
+		if BattleTheme.INTENT_SHAPE[k] == "circle":
+			draw_circle(p, d * 0.5 + 2, BattleTheme.C_INK); draw_circle(p, d * 0.5 - 1, c)
+		else:
+			var r := Rect2(p - Vector2(d, d) * 0.45, Vector2(d, d) * 0.9)
+			draw_rect(r.grow(2), BattleTheme.C_INK); draw_rect(r.grow(-1), c)
+
+	## 人形から、出す札のねらう先へ点線(歩く → 動く先・縫う → 敵・照らす → ずらす予告)
+	func _threads(from: Vector3, who: int, ps: Array, c: Color) -> void:
+		var s := screen
+		var sz := s.size
+		var a := s.board.to_screen(from + Vector3(0, 0.6, 0), sz)
+		var goal := s._planned_pos(who, ps)
+		if goal != s.state["players"][who]["pos"]:
+			_dotted(a, s.board.to_screen(BoardView.tile_world(goal), sz), c)
+		for p in ps:
+			var kind: String = BattleScreen.Data.CARDS[p["card"]]["kind"]
+			if not p.has("target") or not (p["target"] is int) or p["target"] >= s.state["enemies"].size(): continue
+			if kind == "attack" and p["target"] < s.board.enemies.size():
+				_dotted(a, s.board.to_screen(s.board.enemies[p["target"]].position + Vector3(0, 0.5, 0), sz), c)
+			elif kind == "shift":
+				_dotted(a, s.board.to_screen(BoardView.tile_world(s._intent_center(p["target"])), sz), c)
+
+	func _dotted(a: Vector2, b: Vector2, c: Color) -> void:
+		threads += 1
+		var dot := BattleTheme.px(BattleTheme.THREAD_DOT_PT)
+		var step := dot + BattleTheme.px(BattleTheme.THREAD_GAP_PT)
+		var L := a.distance_to(b)
+		var d := (b - a) / maxf(L, 1.0)
+		var t := 0.0
+		while t < L:
+			draw_rect(Rect2(a + d * t - Vector2(dot, dot) * 0.5 - Vector2(1, 1), Vector2(dot + 2, dot + 2)), BattleTheme.C_INK)
+			draw_rect(Rect2(a + d * t - Vector2(dot, dot) * 0.5, Vector2(dot, dot)), c)
+			t += step

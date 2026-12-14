@@ -3,7 +3,7 @@
 extends SceneTree
 
 const FILES := ["res://tests/test_turn.gd", "res://tests/test_deck.gd", "res://tests/test_end.gd",
-	"res://tests/test_intent.gd", "res://tests/test_scripts.gd"]
+	"res://tests/test_intent.gd", "res://tests/test_scripts.gd", "res://tests/test_sfx.gd"]
 
 var ok := 0
 var ng := 0

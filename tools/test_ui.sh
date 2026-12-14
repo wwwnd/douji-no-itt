@@ -1,39 +1,52 @@
 #!/usr/bin/env bash
-# 画面の点検:部屋の画面と戦いの画面を iPhone の 3 つの大きさ(844×390・812×375・926×428 pt)で開き、
-# 押せる物(44 pt 以上・安全な場所の内・間 8 pt 以上。傾けた扇の札は 4 すみで)・盤のマス(手前の列と扇のすき間)・字の大きさ・色の差・
-# 相棒の札と糸・残り秒の知らせ・画面のふち(自分が受けたときだけ)・設定の画面(3 つのタブ)を数字で見て、画面を撮る(2 倍の大きさ)。
+# 画面の点検:部屋の画面と戦いの画面を
+#   iPhone の 3 つの大きさ(844×390・812×375・926×428 pt。タッチの端末として)と
+#   パソコンの 5 つの大きさ(1280×720・1920×1080(16:9)・1440×900・1280×800(16:10)・2560×1080(21:9) px。タッチなし)で開き、
+# 押せる物(iPhone 44 pt・パソコン 32 px 以上・安全な場所の内・間 8 以上。傾けた扇の札は 4 すみで)・盤のマス(手前の列と扇のすき間)・字の大きさ
+# (iPhone 11 pt・パソコン 12 px 以上。px は縦 720 の基準)・色の差・相棒の札と糸・残り秒の知らせ・画面のふち・設定の画面(4 つのタブ)・
+# 縦に細い窓の「横長にしてください」、パソコンはキーボード(1〜5・WASD・Space・Enter・Backspace)とマウス(乗った・右クリック・ホイール)を数字で見て、画面を撮る。
 # 戦いの画面は 字の大きさ「小」と「大」の 2 回。
-# 撮った画面:/tmp/ui_<大きさ>_<画面>.png と 一覧 /tmp/ui_sheet.png。最後に「OK n・NG m」。
+# 撮った画面:/tmp/ui_<大きさ>_<画面>.png(パソコンは ui_pc<大きさ>_…)と 一覧 /tmp/ui_sheet.png・/tmp/ui_sheet_pc.png。最後に「OK n・NG m」。
+# 一部だけ:SIZES="844x390" PCSIZES="1280x720" bash tools/test_ui.sh(どちらかを空にすると飛ばす)
 set -u
 GODOT=${GODOT:-~/.tools/godot/godot}
 GAME="$(cd "$(dirname "$0")/../game" && pwd)"
 OUT=${OUT:-/tmp}
 TOK=0; TNG=0; CODE=0
-for S in ${SIZES:-844x390 812x375 926x428}; do
-  W=${S%x*}; H=${S#*x}
-  LOG=/tmp/ui_check_$S.log
-  timeout 120 xvfb-run -a -s "-screen 0 2000x1000x24" $GODOT --path "$GAME" --rendering-driver opengl3 \
-    --resolution $((W*2))x$((H*2)) res://tests/ui_check.tscn -- --pt=$S --out=$OUT >"$LOG" 2>&1 || CODE=1
-  grep -E "^(NG|画面|盤のマス\(pt\))" "$LOG"
-  L=$(grep -E "^OK [0-9]+・NG [0-9]+" "$LOG" | tail -1)
-  [ -z "$L" ] && { echo "[$S] 最後まで動かなかった($LOG)"; TNG=$((TNG+1)); CODE=1; continue; }
-  echo "[$S] $L"
+one() {  # $1 = 名前  $2 = 窓の大きさ  $3 = 引数
+  local LOG=/tmp/ui_check_$1.log W=${2%x*} H=${2#*x}
+  timeout 180 xvfb-run -a -s "-screen 0 $((W+64))x$((H+64))x24" $GODOT --path "$GAME" --rendering-driver opengl3 \
+    --resolution $2 res://tests/ui_check.tscn -- $3 --out=$OUT >"$LOG" 2>&1 || CODE=1
+  grep -E "^(NG|画面|盤のマス)" "$LOG" | sort -u
+  local L=$(grep -E "^OK [0-9]+・NG [0-9]+" "$LOG" | tail -1)
+  [ -z "$L" ] && { echo "[$1] 最後まで動かなかった($LOG)"; TNG=$((TNG+1)); CODE=1; return; }
+  echo "[$1] $L"
   TOK=$((TOK + $(echo "$L" | sed -E 's/OK ([0-9]+).*/\1/'))); TNG=$((TNG + $(echo "$L" | sed -E 's/.*NG ([0-9]+)/\1/')))
-done
-python3 - "$OUT" <<'PY'
-import sys
+}
+SIZES=${SIZES-844x390 812x375 926x428}
+PCSIZES=${PCSIZES-1280x720 1920x1080 1440x900 1280x800 2560x1080}
+for S in $SIZES; do W=${S%x*}; H=${S#*x}; one "$S" "$((W*2))x$((H*2))" "--pt=$S"; done
+for S in $PCSIZES; do one "pc$S" "$S" "--px=$S"; done
+python3 - "$OUT" "$SIZES" "$PCSIZES" <<'PY'
+import sys, os
 from PIL import Image, ImageDraw
-out = sys.argv[1]; sizes = ["844x390", "812x375", "926x428"]; shots = ["room", "room_keypad", "battle", "battle_pick", "battle_partner", "battle_large", "result", "wait", "settings_play"]
-cw = 360
-ims = [[Image.open(f"{out}/ui_{s}_{n}.png") for n in shots] for s in sizes]
-rows = [[im.resize((cw, int(im.height * cw / im.width))) for im in r] for r in ims]
-H = sum(max(i.height for i in r) + 24 for r in rows)
-sheet = Image.new("RGB", (cw * len(shots), H), (20, 20, 24)); d = ImageDraw.Draw(sheet); y = 0
-for s, r in zip(sizes, rows):
-    d.text((6, y + 5), s + " pt", fill=(230, 220, 200)); y += 24
-    for k, im in enumerate(r): sheet.paste(im, (k * cw, y))
-    y += max(i.height for i in r)
-sheet.save(f"{out}/ui_sheet.png"); print(f"一覧 {out}/ui_sheet.png")
+out, sizes, pcs = sys.argv[1], sys.argv[2].split(), sys.argv[3].split()
+def sheet(tags, shots, path, unit):
+    if not tags: return
+    cw = 360
+    rows = []
+    for s in tags:
+        ims = [Image.open(f"{out}/ui_{s}_{n}.png") for n in shots if os.path.exists(f"{out}/ui_{s}_{n}.png")]
+        rows.append((s, [im.resize((cw, int(im.height * cw / im.width))) for im in ims]))
+    H = sum(max([i.height for i in r] + [1]) + 24 for _, r in rows)
+    sh = Image.new("RGB", (cw * len(shots), H), (20, 20, 24)); d = ImageDraw.Draw(sh); y = 0
+    for s, r in rows:
+        d.text((6, y + 5), s + unit, fill=(230, 220, 200)); y += 24
+        for k, im in enumerate(r): sh.paste(im, (k * cw, y))
+        y += max([i.height for i in r] + [1])
+    sh.save(path); print("一覧", path)
+sheet(sizes, ["room", "room_keypad", "battle", "battle_pick", "battle_partner", "battle_large", "result", "wait", "settings_sound", "narrow"], f"{out}/ui_sheet.png", " pt")
+sheet(["pc" + s for s in pcs], ["room_keypad", "battle", "battle_pick", "pc_cursor", "pc_hover", "battle_large", "result", "settings_play", "narrow"], f"{out}/ui_sheet_pc.png", " px")
 PY
 echo "OK $TOK・NG $TNG"
 [ $TNG -gt 0 ] && CODE=1

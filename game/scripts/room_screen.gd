@@ -21,7 +21,8 @@ var digits := ""
 var _want := ""            # つながったら送る:"create" / "join"
 var _open_deadline := 0.0
 var auto := ""             # 試し:"create" / "join"
-var auto_code_file := ""   # 試し:作った人があいことばを書く・入る人が読むファイル
+var auto_code_file := ""
+var auto_input := ""       # 試し:"keys" = あいことばをキーボードの数字で打つ(クロスプレイの試し)   # 試し:作った人があいことばを書く・入る人が読むファイル
 var first_notice := ""     # はじめに出す知らせ(勝ち負けのあと相棒が出た など)
 
 var title: Label
@@ -94,8 +95,8 @@ func _layout() -> void:
 	var W := get_viewport_rect().size.x
 	var H := get_viewport_rect().size.y
 	size = Vector2(W, H)
-	var side := T.px(T.SAFE_SIDE_PT + T.EDGE_PT)
-	var bottom := H - T.px(T.SAFE_BOTTOM_PT + T.EDGE_PT)
+	var side := T.side_px()
+	var bottom := H - T.bottom_px()
 	var R := W - side
 	title.position = Vector2(side, T.px(16)); title.size = Vector2(W * 0.5, T.px(T.FS_HEAD_PT * 1.6))
 	btn_back.size = btn_back.custom_minimum_size
@@ -147,6 +148,7 @@ func _set_mode(m: Mode) -> void:
 		Mode.KEYPAD:
 			title.text = tr("あいことばで入る")
 			sub.text = tr("相棒から聞いた 4 けたの数字")
+			if Device.pc(): sub.text += "\n" + tr("キーボードの数字でも打てる(Backspace 消す・Enter 入る)")
 			_show_digits(digits)
 		Mode.CONNECTING:
 			title.text = tr("つないでいる…")
@@ -203,6 +205,17 @@ func press_back() -> void:
 		_close(); back_requested.emit(); return
 	_close()
 	_set_mode(Mode.MENU)
+
+## パソコン:あいことばはキーボードの数字でも打てる(上の段・テンキー)。Backspace で消す・Enter で入る
+func _unhandled_input(e: InputEvent) -> void:
+	if mode != Mode.KEYPAD or not (e is InputEventKey) or not e.pressed or e.echo: return
+	var k: int = e.physical_keycode
+	if k >= KEY_0 and k <= KEY_9: press_digit(str(k - KEY_0))
+	elif k >= KEY_KP_0 and k <= KEY_KP_9: press_digit(str(k - KEY_KP_0))
+	elif k == KEY_BACKSPACE: press_delete()
+	elif k in [KEY_ENTER, KEY_KP_ENTER]: press_enter()
+	else: return
+	get_viewport().set_input_as_handled()
 
 # ---- つなぐ ----
 func _connect(what: String) -> void:
@@ -278,6 +291,16 @@ func _auto_join() -> void:
 	press_join_menu()
 	for ch in code:
 		await get_tree().create_timer(0.15).timeout
-		press_digit(ch)
+		if auto_input == "keys": await _send_key(KEY_0 + int(ch))
+		else: press_digit(ch)
 	await get_tree().create_timer(0.2).timeout
-	press_enter()
+	if auto_input == "keys":
+		if digits == code: print("[room] AUTO TYPED CODE keys ", digits)
+		await _send_key(KEY_ENTER)
+	if mode == Mode.KEYPAD: press_enter()
+
+func _send_key(k: int) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = k as Key; e.keycode = k as Key; e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame

@@ -20,6 +20,19 @@ const EDGE_PT := 4.0             # 安全な場所のさらに内のゆとり
 const TAP_MIN_PT := 44.0         # 押せる物の最小(Apple)
 const TAP_PT := 48.0             # 押せる物のふつう
 const TAP_GAP_PT := 8.0          # 押せる物どうしの間
+## パソコン(Device.pc():タッチなし)では切り欠きもバーも無いので、安全な場所はせまく(押す物を広く置ける)
+const PC_SAFE_SIDE_PT := 4.0
+const PC_SAFE_BOTTOM_PT := 4.0
+## パソコンの決まり(game-ui-ux-rules・縦 720 の基準の px):押せる物 32 px・字 12 px 以上(1080p で 18 px)
+const PC_TAP_MIN_PX := 32.0
+const PC_FS_MIN_PX := 12.0
+
+## 左右・下の安全な場所(ゆとり EDGE_PT こみ・px)。タッチの端末は iPhone の数字、パソコンはせまく
+static func side_px() -> float:
+	return px((SAFE_SIDE_PT if Device.touch() else PC_SAFE_SIDE_PT) + EDGE_PT)
+
+static func bottom_px() -> float:
+	return px((SAFE_BOTTOM_PT if Device.touch() else PC_SAFE_BOTTOM_PT) + EDGE_PT)
 
 # ---- 字の大きさ(pt。px() で直して使う) ----
 const FS_SMALL_PT := 11.0        # いちばん小さい字(補足)
@@ -69,6 +82,16 @@ const TIMER_WARN := [10, 5]      # 残り秒の知らせ(字と小さな動き�
 const TIMER_WARN_SCALE := 1.2
 const TIMEOUT_NOTE_SEC := 2.0    # 0 秒「時間切れ」を出す秒
 const BANNER_SEC := 0.8          # 「ターン n」の知らせ(上の残り秒の下)
+# ---- パソコン:マウスとキーボード(Device.pc() のときだけ) ----
+const HOVER_LIFT_PT := 6.0       # マウスが乗った札を少し上げる(選んだ札は CARD_LIFT_PT)
+const KEY_CURSOR_W_PT := 3.0     # キー・マウスで選んでいるマスの枠の太さ
+const KEY_HINT_GAP_PT := 6.0     # キーの案内と決定のボタンのすき間
+const KEY_HINT_W_PT := 96.0      # キーの案内の幅(決定の列。1 行 1 つ)
+## 札を選ぶキー(1〜5)・マスを動かすキー(矢印と WASD)・決めるキー。物理キー(配列によらない)
+const KEYS_CARD := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
+const KEYS_CARD_KP := [KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5]
+const KEYS_DIR := {KEY_UP: Vector2i.UP, KEY_W: Vector2i.UP, KEY_DOWN: Vector2i.DOWN, KEY_S: Vector2i.DOWN,
+	KEY_LEFT: Vector2i.LEFT, KEY_A: Vector2i.LEFT, KEY_RIGHT: Vector2i.RIGHT, KEY_D: Vector2i.RIGHT}
 
 ## 字の大きさの設定(Gfx.settings.text_size)。小 = いまの大きさ。中・大 は字だけを大きくする
 const TEXT_SIZES := {"small": 1.0, "mid": 1.15, "large": 1.3}
@@ -165,6 +188,7 @@ const C_INTENT := [Color(0.86, 0.30, 0.42), Color(0.95, 0.52, 0.22)]  # 敵 0・
 const INTENT_FILL_A := 0.38
 const INTENT_STRIPE_A := 0.55
 const C_PICK := Color(0.55, 0.85, 0.95)       # タップで選べるマス(縁が太い・模様なし)
+const C_KEY_CURSOR := Color(0.96, 0.90, 0.70) # キー・マウスで選んでいるマスの枠(紙の色・黒い縁をそえる)
 const PICK_FILL_A := 0.22
 const C_PLAN := Color(1.0, 0.76, 0.42)        # 自分が動く先(ランタンの色・点の模様)
 const C_PARTNER_PLAN := Color(0.80, 0.80, 0.92) # 相棒が動く先(うすい)
@@ -245,7 +269,8 @@ static func panel_box() -> StyleBoxFlat:
 static func button(t: String, size_pt: Vector2 = Vector2(TAP_PT * 2, TAP_PT), main := false) -> Button:
 	var b := Button.new(); b.text = t
 	b.custom_minimum_size = Vector2(px(size_pt.x), px(size_pt.y))
-	b.focus_mode = Control.FOCUS_NONE        # 指で使う画面(キーの枠は出さない)
+	b.focus_mode = Control.FOCUS_NONE        # 指で使う画面(キーの枠は出さない。キーは画面ごとに決まった物だけ)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND   # パソコン:押せる物に乗ると指の形(乗った見た目は "hover")
 	b.add_theme_font_override("font", UiTheme.font_head() if main else UiTheme.font())
 	b.add_theme_font_size_override("font_size", fs(FS_CONTROL_PT)); b.set_meta("fs_pt", FS_CONTROL_PT)
 	var bg := C_MAIN if main else C_BTN

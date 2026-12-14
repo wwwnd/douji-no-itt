@@ -97,6 +97,16 @@ const EN := {
 	"ターンの時間は、部屋を作る人の設定を 2 人で使います(相棒にも出ます)。": "Turn time follows the room creator's setting (your partner sees it too).",
 	"― メニュー ―": "— Menu —",
 	"相棒がタイトルへもどった": "Your partner left for the title screen", "時間が過ぎて部屋が閉じた": "Time ran out. The room was closed.",
+	# パソコン(マウスとキーボード)
+	"キーボードの数字でも打てる(Backspace 消す・Enter 入る)": "You can also type the digits (Backspace to delete, Enter to join)",
+	"札をクリック(右クリックで外す)": "Click a card (right-click to undo)",
+	"動く先:光るマスをクリック": "Where to move: click a lit tile", "ねらう敵:光るマスをクリック": "Target: click a lit tile",
+	"予告をずらす向き:光るマスをクリック": "Push the warning: click a lit tile",
+	"Enter もう一度": "Enter  Play again", "Esc メニュー": "Esc  Menu",
+	"1〜5 札": "1-5  Cards", "Enter 決定": "Enter  Confirm", "Backspace 戻す": "Backspace  Undo", "右クリック 外す": "Right-click  Undo",
+	"矢印・WASD マス": "Arrows/WASD  Tile", "Enter・Space 決める": "Enter/Space  Choose", "Backspace やめる": "Backspace  Cancel",
+	"Backspace 取り消す": "Backspace  Take back",
+	"横長にしてください": "Please make the window wider", "この画面は横長で遊びます(窓を広げるか、端末を横に)": "This game is played in landscape (widen the window or turn your device)",
 }
 
 static var _ready_done := false

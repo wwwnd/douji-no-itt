@@ -37,6 +37,9 @@ var pending := {}          # 向き・ねらいを待っているカード {card
 var partner_plays := []
 var auto := false          # 自動の手(試し)
 var auto_lose := false     # 自動の手を「わざと負ける」に(--lose)
+var auto_input := ""       # 自動の手の入れ方(--auto-input):"" = 関数を呼ぶ・"touch" = 画面にタッチを送る・"keys" = キーボードを送る(クロスプレイの試し)
+var auto_inputs := 0       # 送った入力の数・効かなくて関数で代わりにした数(試しが見る)
+var auto_fallbacks := 0
 var leave_note := ""       # 部屋の画面に出す知らせ(相棒が出た など)
 var again_sent := false
 var _rematch_msg := {}
@@ -53,6 +56,9 @@ var _hit_times: Array[float] = []   # 画面のふちを出した時刻(1 秒 2 
 var _fan_k := 0.0          # 扇の下げ具合(0 = ふつう・1 = マスを選ぶあいだ)
 var _text_scale := -1.0
 var _strong_marks := false
+var cursor := Vector2i(-1, -1)   # パソコン:キー(矢印・WASD)かマウスで選んでいるマス(Enter/Space・クリックで決める)
+var _hover_card := -1            # パソコン:マウスが乗っている札
+var lbl_keys: Label              # パソコン:画面のすみのキーの案内(タッチの端末では出さない)
 
 # 部品
 var board: BoardView
@@ -125,8 +131,8 @@ func _layout() -> void:
 	var W := get_viewport_rect().size.x
 	var H := get_viewport_rect().size.y
 	size = Vector2(W, H)
-	var side_px := T.px(T.SAFE_SIDE_PT + T.EDGE_PT)
-	var bottom := H - T.px(T.SAFE_BOTTOM_PT + T.EDGE_PT)
+	var side_px := T.side_px()
+	var bottom := H - T.bottom_px()
 	var gap := T.px(T.TAP_GAP_PT)
 	var R := W - side_px
 	view.position = Vector2.ZERO; view.size = Vector2(W, H)
@@ -184,7 +190,9 @@ func _layout() -> void:
 	_layout_fan()
 	# 盤:まん中・横いっぱい。手前のふちは「マスを選ぶあいだ(扇を下げた)」の扇の上より 8 pt 上
 	var fan_top := _fan_bottom() - T.px(T.CARD_PT.y) + T.px(T.FAN_PICK_DROP_PT)
-	var board_area := Rect2(side_px, T.px(T.BOARD_TOP_PT), R - side_px, fan_top - T.px(T.BOARD_FAN_GAP_PT) - T.px(T.BOARD_TOP_PT))
+	# 横は左下のボタン(↶・山札)と右下の決定の列をよける(16:9・16:10 のパソコンでは盤が横で決まり、手前のすみのマスが決定に重なるため)
+	var col := maxf(btn_deck.position.x + ss.x - side_px, dsz.x) + gap
+	var board_area := Rect2(side_px + col, T.px(T.BOARD_TOP_PT), R - side_px - col * 2.0, fan_top - T.px(T.BOARD_FAN_GAP_PT) - T.px(T.BOARD_TOP_PT))
 	board.frame(board_area, Vector2(W, H))
 	set_meta("board_area", board_area)
 	# 扇の左(左下のボタンの上):いまやること
@@ -207,17 +215,24 @@ func _layout() -> void:
 	btn_again.size = rb; btn_again.position = Vector2(R - rb.x, bottom - rb.y)
 	btn_wait_leave.size = rb; btn_wait_leave.position = btn_title.position
 	btn_wait_ok.size = rb; btn_wait_ok.position = btn_again.position
+	# パソコン:キーの案内は右下(決定の上)に小さく
+	# (盤は決定の列をよけているので、決定の上の列に 1 行 1 つずつ・下ぞろえ)
+	var kh := T.fs(T.FS_SMALL_PT) * 1.35 * 6.0
+	lbl_keys.set_meta("right", R)
+	lbl_keys.size = Vector2(maxf(dsz.x, T.px(T.KEY_HINT_W_PT)), kh)
+	lbl_keys.position.y = btn_decide.position.y - T.px(T.KEY_HINT_GAP_PT) - kh
+	_place_keys()
 
 ## 扇のまん中の札の下のふち:いちばん外の札も(傾けた角まで)下の安全な場所の内に
 func _fan_bottom() -> float:
 	var mid0 := float(Data.HAND_SIZE - 1) * 0.5
-	return size.y - T.px(T.SAFE_BOTTOM_PT + T.EDGE_PT) - T.px(T.CARD_ARC_PT) * mid0 - T.px(T.CARD_PT.x) * 0.5 * sin(deg_to_rad(T.CARD_TILT_DEG * mid0))
+	return size.y - T.bottom_px() - T.px(T.CARD_ARC_PT) * mid0 - T.px(T.CARD_PT.x) * 0.5 * sin(deg_to_rad(T.CARD_TILT_DEG * mid0))
 
 ## 扇:5 枚を下のまん中に。1 枚 CARD_TILT_DEG ずつ傾け、外ほど少し下げる。選んだ札は上げる。マスを選ぶあいだは全体を下げてうすく
 func _layout_fan() -> void:
 	if cards.is_empty(): return
 	var W := size.x
-	var bottom := size.y - T.px(T.SAFE_BOTTOM_PT + T.EDGE_PT)
+	var bottom := size.y - T.bottom_px()
 	var csz := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y))
 	var gap := T.px(T.CARD_GAP_PT)
 	var n := 0
@@ -237,6 +252,8 @@ func _layout_fan() -> void:
 		b.pivot_offset = Vector2(csz.x * 0.5, csz.y)
 		b.rotation = deg_to_rad(off * T.CARD_TILT_DEG)
 		var lift := T.px(T.CARD_LIFT_PT) if order.has(i) and _fan_k < 0.5 else 0.0
+		if lift == 0.0 and i == _hover_card and _fan_k < 0.5 and not b.disabled and b.mouse_filter == Control.MOUSE_FILTER_STOP:
+			lift = T.px(T.HOVER_LIFT_PT)
 		b.position = Vector2(x + k * (csz.x + gap), bottom - csz.y + T.px(T.CARD_ARC_PT) * absf(off) - lift + T.px(T.FAN_PICK_DROP_PT) * _fan_k)
 		k += 1
 
@@ -275,6 +292,10 @@ func _build_hud() -> void:
 	lbl_hint = T.label("", T.FS_CONTROL_PT, T.C_TEXT)
 	lbl_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_box.add_child(lbl_hint)
+	lbl_keys = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB)
+	lbl_keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; lbl_keys.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	lbl_keys.visible = Device.pc()
+	hud.add_child(lbl_keys)
 	btn_menu = T.button("メニュー", T.MENU_BTN_PT)
 	btn_menu.pressed.connect(func(): menu_requested.emit())
 	add_child(btn_menu)
@@ -301,6 +322,8 @@ func _build_hand() -> void:
 			col.add_child(l)
 		b.add_child(col)
 		b.pressed.connect(tap_card.bind(i))
+		b.mouse_entered.connect(func(): _hover_card = i; _layout_fan())      # パソコン:乗ると少し上がる
+		b.mouse_exited.connect(func(): if _hover_card == i: _hover_card = -1; _layout_fan())
 		add_child(b)
 		cards.append(b)
 	btn_decide = T.button("決定", T.DECIDE_PT, true)
@@ -646,6 +669,76 @@ func _on_view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var t := board.tile_at(e.position, size)
 		if t.x >= 0: tap_tile(t)
+	elif e is InputEventMouseMotion and not pending.is_empty():     # パソコン:選べるマスに乗ると枠(キーの枠と同じ)
+		var t := board.tile_at(e.position, size)
+		var c := t if _choices().has(t) else Vector2i(-1, -1)
+		if c != cursor: cursor = c; view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if c.x >= 0 else Control.CURSOR_ARROW
+	# ホイールは何もしない(盤を回したり近づけたりしない)
+
+## ---- パソコン:マウスの右クリック・キーボード(タッチの端末でも、つないだキーボードなら効く) ----
+## 右クリック:選びかけ → 最後の札 の順に 1 つ外す(↶ 戻す と同じ)。札やボタンの上でも効くよう _input で受ける
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and is_visible_in_tree():
+		if can_choose() and (not pending.is_empty() or not plays.is_empty()):
+			press_undo()
+			get_viewport().set_input_as_handled()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey) or not e.pressed or e.echo: return
+	var k: Key = e.physical_keycode
+	var done := true
+	if result_layer.visible:
+		if k in [KEY_ENTER, KEY_KP_ENTER] and not btn_again.disabled: press_again()
+		else: done = false
+	elif wait_layer.visible:
+		if k in [KEY_ENTER, KEY_KP_ENTER]: wait_layer.visible = false
+		else: done = false
+	elif k in T.KEYS_CARD or k in T.KEYS_CARD_KP:
+		var i := T.KEYS_CARD.find(k) if k in T.KEYS_CARD else T.KEYS_CARD_KP.find(k)
+		if i < cards.size() and cards[i].visible and not decided[seat]: tap_card(i)
+	elif T.KEYS_DIR.has(k) and not pending.is_empty():
+		move_cursor(T.KEYS_DIR[k])
+	elif k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not pending.is_empty():
+		var ch := _choices()
+		if cursor.x < 0 and ch.size() == 1: cursor = ch[0]
+		if cursor.x >= 0: tap_tile(cursor)
+	elif k in [KEY_ENTER, KEY_KP_ENTER]:
+		if can_choose() or decided[seat]: press_decide()
+	elif k == KEY_BACKSPACE:
+		if decided[seat]: press_decide()     # 決めたあとは「取り消す」
+		else: press_undo()
+	else: done = false
+	if done: get_viewport().set_input_as_handled()
+
+## キーでマスを動かす:向き・ずらす向きは「もとのマス + 向き」、敵をねらうときは左右(上下)で敵を順に
+func move_cursor(d: Vector2i) -> void:
+	var ch := _choices()
+	if ch.is_empty(): return
+	match pending["need"]:
+		"dir", "shift_dir":
+			var o := _planned_pos(seat, plays) if pending["need"] == "dir" else _intent_center(pending["target"])
+			if ch.has(o + d): cursor = o + d
+		_:
+			var i := ch.find(cursor)
+			var step := 1 if d in [Vector2i.RIGHT, Vector2i.DOWN] else -1
+			cursor = ch[(i + step + ch.size()) % ch.size()] if i >= 0 else ch[0]
+	Sfx.play(self, "ui_tap")
+	_refresh()
+
+## キーの案内の右はしを決定の右にそろえる(字の幅で広がっても画面の外に出さない)
+func _place_keys() -> void:
+	if not lbl_keys.has_meta("right"): return
+	lbl_keys.size.x = maxf(maxf(btn_decide.size.x, T.px(T.KEY_HINT_W_PT)), lbl_keys.get_combined_minimum_size().x)
+	lbl_keys.position.x = float(lbl_keys.get_meta("right")) - lbl_keys.size.x
+
+## キーの案内(パソコンだけ)。いまの手順で使うキーだけを 2〜3 行
+func _key_hint() -> String:
+	if not Device.pc(): return ""
+	var lines := [tr("1〜5 札"), tr("Enter 決定"), tr("Backspace 戻す"), tr("右クリック 外す"), tr("Esc メニュー")]
+	if state.get("result", "") != "": lines = [tr("Enter もう一度"), tr("Esc メニュー")]
+	elif not pending.is_empty(): lines = [tr("矢印・WASD マス"), tr("Enter・Space 決める"), tr("Backspace やめる"), tr("Esc メニュー")]
+	elif decided[seat]: lines = [tr("Backspace 取り消す"), tr("Esc メニュー")]
+	return "\n".join(lines)
 
 ## マスの画面の上のまん中(自動の手・テストがタップするため)
 func tile_center(t: Vector2i) -> Vector2:
@@ -673,6 +766,9 @@ func _refresh() -> void:
 	_refresh_timer()
 	var h := _hint()
 	lbl_steps.text = h[0]; lbl_hint.text = h[1]
+	if not _choices().has(cursor): cursor = Vector2i(-1, -1)
+	lbl_keys.text = _key_hint()
+	_place_keys()
 	_place_hint()
 	# 手札
 	var hand: Array = me["hand"]
@@ -768,7 +864,7 @@ func _place_hint() -> void:
 	hint_box.size.y = 0
 	var h := hint_box.get_combined_minimum_size().y
 	hint_box.size.y = h
-	hint_box.position = Vector2(T.px(T.SAFE_SIDE_PT + T.EDGE_PT), float(hint_box.get_meta("bottom")) - h)
+	hint_box.position = Vector2(T.side_px(), float(hint_box.get_meta("bottom")) - h)
 
 ## いまやること:[手順の行, 1 行]。手順は 1 えらぶ → 2 マス → 3 決定(いまの手順に ▶。色だけにしない)
 func _hint() -> Array:
@@ -777,13 +873,14 @@ func _hint() -> Array:
 	if _me()["hp"] <= 0: return ["", tr("倒れている。相棒を見守る")]
 	if decided[seat]: return ["", tr("札を出した・%s を待っている") % tr(_doll_name(1 - seat))]
 	var step := 1
-	var line := tr("札をタップ(もう一度で外す)")
+	var pc := Device.pc()
+	var line := tr("札をクリック(右クリックで外す)") if pc else tr("札をタップ(もう一度で外す)")
 	if not pending.is_empty():
 		step = 2
 		match pending["need"]:
-			"dir": line = tr("動く先:光るマスをタップ")
-			"target": line = tr("ねらう敵:光るマスをタップ")
-			"shift_dir": line = tr("予告をずらす向き:光るマスをタップ")
+			"dir": line = tr("動く先:光るマスをクリック") if pc else tr("動く先:光るマスをタップ")
+			"target": line = tr("ねらう敵:光るマスをクリック") if pc else tr("ねらう敵:光るマスをタップ")
+			"shift_dir": line = tr("予告をずらす向き:光るマスをクリック") if pc else tr("予告をずらす向き:光るマスをタップ")
 	elif not plays.is_empty():
 		step = 3; line = tr("よければ右下の「決定」")
 	var names := [tr("えらぶ"), tr("マス"), tr("決定")]
@@ -947,6 +1044,7 @@ func _play_event(ev: Dictionary) -> float:
 func _show_result(r: String) -> void:
 	var first := result_action == ""
 	result_action = r
+	if first and auto_input != "": print("[battle %d] AUTO INPUT %s sent=%d fallback=%d" % [seat, auto_input, auto_inputs, auto_fallbacks])
 	var show_after := 0.0
 	if first: show_after = board.restore_colors() if r == "win" else (board.night_falls() if r == "lose" else 0.0)
 	if show_after > 0.0: await get_tree().create_timer(show_after).timeout   # 色がもどる所を窓で隠さない
@@ -1063,17 +1161,68 @@ func _auto_step() -> void:
 		for i in hand.size():
 			if hand[i] == p["card"] and not _used(i): idx = i; break
 		if idx < 0: continue
-		tap_card(idx)
+		await _auto_card(idx)
 		if not pending.is_empty() and pending["need"] == "target":
-			_auto_tap(state["enemies"][p["target"]]["pos"])
+			await _auto_tile(state["enemies"][p["target"]]["pos"])
 		if not pending.is_empty() and pending["need"] == "dir":
-			_auto_tap(_planned_pos(seat, plays) + p["dir"])
+			await _auto_tile(_planned_pos(seat, plays) + p["dir"])
 		if not pending.is_empty() and pending["need"] == "shift_dir":
-			_auto_tap(_intent_center(pending["target"]) + p.get("dir", Vector2i.UP))
+			await _auto_tile(_intent_center(pending["target"]) + p.get("dir", Vector2i.UP))
 		if not pending.is_empty(): press_undo()
 	await get_tree().create_timer(auto_delay).timeout
-	if can_choose(): press_decide()
+	if can_choose():
+		if auto_input == "": press_decide()
+		else:
+			if auto_input == "touch": await _send_touch(btn_decide.get_global_rect().get_center())
+			else: await _send_key(KEY_ENTER)
+			if can_choose(): auto_fallbacks += 1; press_decide()
 	_auto_busy = false
+
+## 自動の手:札を選ぶ(タッチ = 札のまん中をタッチ・キー = 1〜5)。効かなければ関数で代わりに(数える)
+func _auto_card(idx: int) -> void:
+	if auto_input == "": tap_card(idx); return
+	var before := _order().size() + (0 if pending.is_empty() else 100)
+	if auto_input == "touch": await _send_touch(cards[idx].get_global_rect().get_center())
+	else: await _send_key(T.KEYS_CARD[idx])
+	if _order().size() + (0 if pending.is_empty() else 100) == before and can_choose():
+		auto_fallbacks += 1; tap_card(idx)
+
+## 自動の手:マスを決める(タッチ = マスのまん中・キー = 矢印/WASD で枠を動かして Space)
+func _auto_tile(t: Vector2i) -> void:
+	if auto_input == "": _auto_tap(t); return
+	var was := pending.duplicate()
+	if auto_input == "touch":
+		await _send_touch(tile_center(t))
+	else:
+		var ch := _choices()
+		for k in ch.size() + 1:
+			if cursor == t: break
+			if pending["need"] == "target":
+				await _send_key(KEY_D)
+			else:
+				var o := _planned_pos(seat, plays) if pending["need"] == "dir" else _intent_center(pending["target"])
+				var d := t - o
+				await _send_key({Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}.get(d, KEY_W))
+				break
+		await _send_key(KEY_SPACE)
+	if pending == was and not pending.is_empty():
+		auto_fallbacks += 1; _auto_tap(t)
+
+## 画面にタッチを 1 回(指を置いて離す)。マウスのまねでボタンと盤に届く(本物のタッチと同じ道)
+func _send_touch(p: Vector2) -> void:
+	var wp := get_viewport().get_final_transform() * p
+	for down in [true, false]:
+		var e := InputEventScreenTouch.new(); e.index = 0; e.position = wp; e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame; await get_tree().process_frame
+	auto_inputs += 1
+
+func _send_key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame; await get_tree().process_frame
+	auto_inputs += 1
 
 ## 画面の点で盤をタップする(本物のタップと同じ道を通す)
 func _auto_tap(t: Vector2i) -> void:
@@ -1229,6 +1378,13 @@ class WorldUi extends Control:
 		var f := UiTheme.font()
 		var es: Array = s.state["enemies"]
 		var sz := s.size
+		# パソコン:キー・マウスで選んでいるマスの枠(黒い縁+紙の色。色だけでなく太さで分かる)
+		if s.cursor.x >= 0:
+			var q: PackedVector2Array = s.board.tile_quad(s.cursor, sz)
+			q.append(q[0])
+			var cw := BattleTheme.px(BattleTheme.KEY_CURSOR_W_PT)
+			draw_polyline(q, BattleTheme.C_INK, cw + 4.0, true)
+			draw_polyline(q, BattleTheme.C_KEY_CURSOR, cw, true)
 		# 予告のマスの形の印(敵 0 = 丸・敵 1 = 四角)
 		var mk := BattleTheme.px(BattleTheme.INTENT_MARK_PT)
 		for k in es.size():

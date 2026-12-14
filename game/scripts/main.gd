@@ -8,6 +8,7 @@ extends Control
 ##  4. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で保存して終わる。
 ## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join と --auto-code=ファイル(自動で部屋を作る・入る・カードを出す)/
 ##   --auto-quit(勝ち負けが出たら終わる)/--local(通信なしで、手もとのルールと自動の相棒で 1 戦)/--shot=ファイル(勝ち負けで画面を撮る)/--shot-battle=ファイル(戦いの途中の画面)/
+##   --auto-input=touch|keys(自動の手を、画面へのタッチ・キーボードの入力として送る。クロスプレイの試し)/--device=touch|pc(端末の種類を決め打ち)/
 ##   --auto-again(勝ち負けのあと「もう一度」を押し、2 戦目が始まったら --shot-again=ファイル を撮って終わる)/--lose(自動の手がわざと負ける。--local なら相棒も)
 
 var settings: SettingsPanel
@@ -34,6 +35,8 @@ func _ready() -> void:
 	settings.title_requested.connect(_to_title)
 	settings.quit_requested.connect(_quit)
 	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 でも保存してから終わる
+	print("[device] %s %s" % ["touch" if Device.touch() else "pc", get_viewport().get_visible_rect().size])
+	add_child(NarrowNotice.new())                   # 縦に細い窓・縦持ち:「横長にしてください」
 	_wipe = ScreenWipe.new(); add_child(_wipe)      # はじめは うまった幕から明ける
 	_wipe.set_progress(1.0)
 	if _args.has("local"): _start_local()
@@ -49,6 +52,7 @@ func _open_room(note := "") -> void:
 	room.first_notice = note
 	room.auto = _args.get("auto", "")
 	room.auto_code_file = _args.get("auto-code", "")
+	room.auto_input = str(_args.get("auto-input", ""))
 	room.started.connect(_start_battle)
 	room.back_requested.connect(_to_title)
 	add_child(room); move_child(room, 0)
@@ -72,6 +76,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	battle = BattleScreen.new()
 	battle.auto = _args.has("auto") or _args.has("local")
 	battle.auto_lose = _args.has("lose")
+	battle.auto_input = str(_args.get("auto-input", ""))     # クロスプレイの試し:touch(スマホ)/keys(パソコン)
 	battle.finished.connect(_battle_done)
 	battle.rematch.connect(_start_battle)
 	battle.menu_requested.connect(settings.toggle)

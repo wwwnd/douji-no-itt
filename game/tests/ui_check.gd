@@ -1,7 +1,9 @@
 # 画面の点検(部屋の画面・戦いの画面):押せる物が全部「44 pt 以上・安全な場所の内・重ならない(間 8 pt 以上)」か、
 # 盤のマスが 44 pt 以上か、字が 11 pt 以上か、字と下地の差が 4.5:1 以上か を数字で見て、画面を撮る。
-#   tools/test_ui.sh が 3 つの大きさ(844×390・812×375・926×428)で窓を開いて動かす(画面が要るので Xvfb)。
+#   tools/test_ui.sh が 3 つの iPhone の大きさ(844×390・812×375・926×428 pt。タッチの端末として)と
+#   パソコンの 5 つの大きさ(--px=1280x720 など。タッチなし:押せる物 32 px・字 12 px 以上(縦 720 の基準)・キーとマウス・縦に細い窓)で動かす。
 #   godot --path game --resolution 1688x780 res://tests/ui_check.tscn -- --pt=844x390 --out=/tmp
+#   godot --path game --resolution 1920x1080 res://tests/ui_check.tscn -- --px=1920x1080 --out=/tmp
 # 最後に「OK n・NG m」、NG があれば終了コード 1。
 extends Node
 
@@ -15,17 +17,21 @@ var pt_size := Vector2(844, 390)   # iPhone の大きさ(pt)
 var out_dir := "/tmp"
 var tag := ""
 var scr := ""
+var pc := false                    # --px=…:パソコン(大きさは px・タッチなし)
 
 func _ready() -> void:
 	Gfx.no_save = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--pt="):
 			var p := a.substr(5).split("x"); pt_size = Vector2(float(p[0]), float(p[1]))
+		if a.begins_with("--px="):
+			var p := a.substr(5).split("x"); pt_size = Vector2(float(p[0]), float(p[1])); pc = true
 		if a.begins_with("--out="): out_dir = a.substr(6)
-	tag = "%dx%d" % [pt_size.x, pt_size.y]
+	Device.force = "pc" if pc else "touch"
+	tag = ("pc%dx%d" if pc else "%dx%d") % [pt_size.x, pt_size.y]
 	Gfx.ensure_loaded(); Gfx.settings.lang = "ja"; I18n.set_lang("ja")
 	await _frames(3)
-	print("画面 %s pt → Godot の画面 %s(1 pt = %.2f px)" % [tag, get_viewport().get_visible_rect().size, 1.0 / _k()])
+	print("画面 %s %s → Godot の画面 %s(1 %s = %.2f px)" % [tag, "px" if pc else "pt", get_viewport().get_visible_rect().size, "px" if pc else "pt", 1.0 / _k()])
 	_contrast()
 	# ---- 部屋の画面 ----
 	var room := RoomScreen.new()
@@ -35,6 +41,14 @@ func _ready() -> void:
 	await _shot("room")
 	room.press_join_menu(); room.press_digit("0"); room.press_digit("4")
 	await _frames(3)
+	if pc:     # パソコン:キーボードの数字でも打てる・Backspace で消す
+		await _key(KEY_2); await _key(KEY_KP_7)
+		_ok(room.digits == "0427", "あいことばをキーボードの数字で打てる(%s)" % room.digits)
+		await _key(KEY_BACKSPACE); await _key(KEY_BACKSPACE)
+		_ok(room.digits == "04", "Backspace で 1 けたずつ消す(%s)" % room.digits)
+		_ok(room.sub.text.contains("キーボード"), "パソコンでは「キーボードの数字でも打てる」と出す")
+	else:
+		_ok(not room.sub.text.contains("キーボード"), "タッチの端末ではキーボードの案内を出さない")
 	scr = "部屋・数字"; _check_controls(room.tappables())
 	await _shot("room_keypad")
 	# つながらないとき:だれも待っていないポートにつなぐ → 知らせが出て、はじめの画面に戻る
@@ -51,8 +65,10 @@ func _ready() -> void:
 	# ---- 戦いの画面(案 2:扇・決定・相棒の札)。字の大きさ「小」と「大」の 2 回 ----
 	for ts in ["small", "large"]:
 		await _battle(ts)
-	# ---- 設定の画面(メニュー:表示・遊びやすさ・操作)。字の大きさの設定はゲームの画面だけにかかる ----
+	# ---- 設定の画面(メニュー:表示・遊びやすさ・音・操作)。字の大きさの設定はゲームの画面だけにかかる ----
 	await _settings()
+	if pc: await _pc_battle()
+	await _narrow()
 	# ---- タイトルのメニューの字(日本語・英語):11 pt 以上 ----
 	scr = "タイトル"
 	for lang in ["ja", "en"]:
@@ -84,7 +100,8 @@ func _battle(ts: String) -> void:
 	var d: Vector2 = b.btn_decide.size * _k()
 	_ok(d.x >= T.DECIDE_PT.x - 0.5 and d.y >= T.DECIDE_PT.y - 0.5, "決定が %d×%d pt 以上(%.0f×%.0f)" % [T.DECIDE_PT.x, T.DECIDE_PT.y, d.x, d.y])
 	var W := get_viewport().get_visible_rect().size.x
-	_ok(W - b.btn_decide.get_global_rect().end.x <= T.px(T.SAFE_SIDE_PT + T.EDGE_PT) + 1.0, "決定は右下のはし")
+	_ok(W - b.btn_decide.get_global_rect().end.x <= T.side_px() + 1.0, "決定は右下のはし")
+	_ok(b.lbl_keys.is_visible_in_tree() == pc and (b.lbl_keys.text != "") == pc, "キーの案内はパソコンだけ(%s)" % b.lbl_keys.text.replace("\n", " / "))
 	await _shot("battle" + sfx)
 	# 灯す を選ぶ(選んだ札は上がる)
 	var hand: Array = b.state["players"][0]["hand"]
@@ -113,7 +130,7 @@ func _battle(ts: String) -> void:
 		for x in 5:
 			var t := Vector2i(x, y)
 			var m: Vector2 = b.board.tile_min_size(t, b.size) * _k()
-			_ok(m.x >= T.TAP_MIN_PT and m.y >= T.TAP_MIN_PT, "盤のマス %s が 44 pt 以上(幅 %.1f・高さ %.1f pt)" % [t, m.x, m.y])
+			_ok(m.x >= _tap_min() and m.y >= _tap_min(), "盤のマス %s が %.0f 以上(幅 %.1f・高さ %.1f)" % [t, _tap_min(), m.x, m.y])
 			var q: PackedVector2Array = b.board.tile_quad(t, b.size)
 			var hit := false
 			for c in taps + b.cards: if not Geometry2D.intersect_polygons(q, _poly(c)).is_empty(): hit = hit or c in taps
@@ -126,7 +143,7 @@ func _battle(ts: String) -> void:
 				_ok(not covered, "手前の列のマス %s のまん中が札に隠れない" % t)
 	var a: Vector2 = b.board.tile_min_size(Vector2i(2, 0), b.size) * _k()
 	var f: Vector2 = b.board.tile_min_size(Vector2i(2, 4), b.size) * _k()
-	print("盤のマス(pt):奥 %.0f×%.0f・手前 %.0f×%.0f" % [a.x, a.y, f.x, f.y])
+	print("盤のマス(%s):奥 %.0f×%.0f・手前 %.0f×%.0f" % ["px" if pc else "pt", a.x, a.y, f.x, f.y])
 	await _shot("battle_pick" + sfx)
 	b.press_undo()
 	await _wait(0.3)
@@ -239,9 +256,109 @@ func _poly_dist(a: PackedVector2Array, b: PackedVector2Array) -> float:
 			d = minf(d, _seg_dist(b[i], a[j], a[(j + 1) % 4]))
 	return d
 
-## Godot の画面の 1 px が何 pt か
+## Godot の画面の 1 px が何 pt か(パソコンは縦 720 の基準の px のまま = 1)
 func _k() -> float:
+	if pc: return 1.0
 	return pt_size.y / get_viewport().get_visible_rect().size.y
+
+## 押せる物のいちばん小さい大きさ(iPhone 44 pt・パソコン 32 px)
+func _tap_min() -> float:
+	return T.PC_TAP_MIN_PX if pc else T.TAP_MIN_PT
+
+## キーを 1 回押して放す(本物の入力と同じ道を通す)
+func _key(k: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new(); e.physical_keycode = k; e.keycode = k; e.pressed = down
+		Input.parse_input_event(e)
+		await _frames(2)
+
+func _mouse(vpos: Vector2, button := MOUSE_BUTTON_NONE) -> void:
+	var pos := get_viewport().get_final_transform() * vpos     # 画面(縦 720 の基準)→ 窓の点
+	var m := InputEventMouseMotion.new(); m.position = pos; m.global_position = pos
+	Input.parse_input_event(m)
+	await _frames(2)
+	if button != MOUSE_BUTTON_NONE:
+		for down in [true, false]:
+			var e := InputEventMouseButton.new(); e.button_index = button; e.pressed = down; e.position = pos; e.global_position = pos
+			Input.parse_input_event(e)
+			await _frames(2)
+
+## パソコン:キーボードだけで 1 ターンを決める・マウスの「乗った」・右クリックで外す・ホイールは何もしない
+## 決定しても相棒が決めない「サーバーのかわり」(決定の取り消しを試す)
+class HoldNet extends "res://scripts/battle/local_net.gd":
+	func send_plays(turn: int, _plays: Array) -> void:
+		_out.append(_wire("decided", {"seat": seat, "turn": turn}))
+	func send_unselect(turn: int) -> void:
+		_out.append(_wire("undecided", {"seat": seat, "turn": turn}))
+
+func _pc_battle() -> void:
+	var net := HoldNet.new(7, 0)
+	var b := BattleScreen.new()
+	add_child(b)
+	b.start(net, 0, net.start_msg())
+	await _wait(0.6)
+	scr = "パソコン・キー"
+	var hand: Array = b.state["players"][0]["hand"]
+	var mi := -1
+	for i in hand.size(): if hand[i] == "aruku": mi = i
+	_ok(mi >= 0, "手札に「歩く」がある")
+	await _key(T.KEYS_CARD[mi])
+	_ok(not b.pending.is_empty() and b.pending["idx"] == mi, "数字キー %d で札を選ぶ" % (mi + 1))
+	var before: Vector2i = b.state["players"][0]["pos"]
+	var dir := Vector2i.ZERO
+	for d in [Vector2i.UP, Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN]:
+		if b._choices().has(before + d): dir = d; break
+	var key: Key = KEY_W if dir == Vector2i.UP else (KEY_D if dir == Vector2i.RIGHT else (KEY_A if dir == Vector2i.LEFT else KEY_S))
+	await _key(key)
+	_ok(b.cursor == before + dir, "WASD でマスの枠が動く(%s)" % b.cursor)
+	await _shot("pc_cursor")
+	await _key(KEY_SPACE)
+	_ok(b.pending.is_empty() and b.plays.size() == 1 and b.plays[0].get("dir", Vector2i.ZERO) == dir, "Space でマスを決める")
+	await _key(KEY_BACKSPACE)
+	_ok(b.plays.is_empty(), "Backspace で 1 つ戻す")
+	# マウス:札に乗ると上がる(乗った見た目)・右クリックで外す・ホイールは何もしない
+	scr = "パソコン・マウス"
+	var c0: Button = b.cards[0]
+	var y0 := c0.position.y
+	await _mouse(c0.get_global_rect().get_center() + Vector2(0, c0.size.y * 0.2))
+	_ok(b._hover_card == 0 and c0.position.y < y0 - 1.0, "札に乗ると少し上がる(%.0f → %.0f)" % [y0, c0.position.y])
+	_ok(c0.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "押せる物に乗ると指の形")
+	await _shot("pc_hover")
+	var gi := -1
+	for i in hand.size(): if hand[i] == "tomosu": gi = i
+	await _key(T.KEYS_CARD[gi])
+	_ok(b.plays.size() == 1, "数字キーで「灯す」を選ぶ")
+	var zoom := b.board.cam.transform
+	await _mouse(get_viewport().get_visible_rect().size * 0.5, MOUSE_BUTTON_WHEEL_UP)
+	_ok(b.plays.size() == 1 and b.board.cam.transform == zoom, "ホイールは何もしない")
+	await _mouse(get_viewport().get_visible_rect().size * 0.5, MOUSE_BUTTON_RIGHT)
+	_ok(b.plays.is_empty(), "右クリックで選びを外す")
+	# Enter で決定 → Backspace で取り消す
+	await _key(T.KEYS_CARD[gi])
+	await _key(KEY_ENTER)
+	_ok(b.decided[0], "Enter で決定")
+	_ok(b.lbl_keys.text.contains("Backspace"), "決めたあとのキーの案内(%s)" % b.lbl_keys.text.replace("\n", " / "))
+	await _key(KEY_BACKSPACE)
+	_ok(not b.decided[0], "Backspace で決定を取り消す")
+	_check_controls(b.tappables()); _check_fonts(b)
+	b.queue_free()
+	await _frames(2)
+
+## 縦に細い窓:「横長にしてください」を出す(ふつうの大きさでは出さない)
+func _narrow() -> void:
+	scr = "縦に細い窓"
+	var nn := NarrowNotice.new()
+	add_child(nn)
+	await _frames(2)
+	_ok(not nn.visible, "横長の画面では「横長にしてください」を出さない")
+	var vs := get_viewport().get_visible_rect().size
+	nn.fit_to(Vector2(vs.y * 0.6, vs.y))       # 縦に細い窓(ブラウザの窓を細くした・縦持ち)の大きさで
+	await _frames(2)
+	_ok(nn.visible, "縦に細い窓では「横長にしてください」を出す")
+	await _shot("narrow")
+	nn.fit_to(vs)
+	_ok(not nn.visible, "横長にもどすと消える")
+	nn.queue_free()
 
 func _ok(cond: bool, what: String) -> void:
 	if cond: ok += 1
@@ -259,9 +376,11 @@ func _check_controls(list: Array) -> void:
 		for p in poly: bb = bb.expand(p)
 		var name := "「%s」" % (c.text.replace("\n", "") if c.text != "" else c.get_class())
 		var sp: Vector2 = c.size * c.get_global_transform().get_scale() * k
-		_ok(sp.x >= T.TAP_MIN_PT - 0.01 and sp.y >= T.TAP_MIN_PT - 0.01, "%s が 44 pt 以上(%.0f×%.0f pt)" % [name, sp.x, sp.y])
-		_ok(bb.position.x * k >= 47.0 and (W - bb.end.x) * k >= 47.0, "%s が左右の安全な場所の内(左 %.0f・右 %.0f pt)" % [name, bb.position.x * k, (W - bb.end.x) * k])
-		_ok((H - bb.end.y) * k >= 21.0 and bb.position.y >= 0.0, "%s が下の安全な場所の内(下 %.0f pt)" % [name, (H - bb.end.y) * k])
+		_ok(sp.x >= _tap_min() - 0.01 and sp.y >= _tap_min() - 0.01, "%s が %.0f 以上(%.0f×%.0f)" % [name, _tap_min(), sp.x, sp.y])
+		var side := 0.0 if pc else 47.0
+		var low := 0.0 if pc else 21.0
+		_ok(bb.position.x * k >= side and (W - bb.end.x) * k >= side, "%s が左右の安全な場所の内(左 %.0f・右 %.0f)" % [name, bb.position.x * k, (W - bb.end.x) * k])
+		_ok((H - bb.end.y) * k >= low and bb.position.y >= 0.0, "%s が下の安全な場所の内(下 %.0f)" % [name, (H - bb.end.y) * k])
 		for o in polys:
 			var dist := _poly_dist(poly, o[0]) * k
 			_ok(dist >= T.TAP_GAP_PT - 0.3, "%s と %s が重ならない(間 8 pt 以上・%.1f pt)" % [name, o[1], dist])
@@ -273,7 +392,8 @@ func _check_fonts(root: Node) -> void:
 		if (n is Label or n is Button) and n.is_visible_in_tree() and n.text != "":
 			var px: int = n.get_theme_font_size("font_size")
 			small = minf(small, px * _k())
-	_ok(small >= T.FS_SMALL_PT - 0.01, "いちばん小さい字が 11 pt 以上(%.1f pt)" % small)
+	var fmin := T.PC_FS_MIN_PX if pc else T.FS_SMALL_PT
+	_ok(small >= fmin - 0.01, "いちばん小さい字が %.0f 以上(%.1f)" % [fmin, small])
 
 func _all(n: Node) -> Array:
 	var out := [n]

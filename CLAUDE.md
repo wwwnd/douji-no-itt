@@ -5,7 +5,8 @@
 ## 読む順
 1. 自分の役の指示:`docs/指示/`(ディレクター・プログラマー・デザイナー)。自分の役の 1 枚だけ読む。
 2. 要る設計図だけ:`docs/設計図/ルール.md`・`章と地図.md`・`カード.md`・`敵.md`(1 回の流れ・札・敵をさわるとき)・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき。パソコンは `画面とボタン_PC.md`・タイトルと部屋と設定は `画面とボタン_タイトル.md`)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
-3. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
+3. 札・敵・章・遺物・できごと・曲・効果音・設定・画面を足すときは `docs/設計図/足し方.md`(さわるファイルと行の形)。
+4. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
 
 ## 文書の決まり
 - 指示・設計図は「いまの姿」だけ。古い行は書きかえる。直した記録と理由は `docs/記録/CHANGELOG.md` に 1 件 1〜3 行。
@@ -21,8 +22,9 @@
 - ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方
-- 新しい絵・GLB・シェーダーが入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
-- ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。game/ の全部の .gd が読めるかも見る)
+- **全部を 1 つで**:`bash tools/test_all.sh`(速い物 → 遅い物・最後に合計の「OK n・NG m」・記録 `/tmp/test_all/`)。ブラウザ版と入口の更新を省く:`--quick`(約 15 分)。下は 1 つずつ。
+- 新しい絵・GLB・シェーダー・`class_name` が入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
+- ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。全部の .gd が読めるか・データの表のつながり `test_data`・保存の版 `test_save` も)
 - 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`
 - 画面の点検(3 つの iPhone の大きさ+パソコン 5 つ(16:9・16:10・21:9)×字の大きさ「小」「大」で押せる物・扇・盤のマス・字・色の差・設定・キーとマウス・縦に細い窓を数字で・画面を撮る):`bash tools/test_ui.sh`(最後に「OK n・NG m」・一覧 `/tmp/ui_sheet.png`・`/tmp/ui_sheet_pc.png`)
 - 2 人の画面を並べて撮る(同じ場面のともし守りと針子・ステージ 1 と 3):`xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 1688x780 res://tests/split_shot.tscn -- --out=/tmp/split`(`/tmp/split/sheet.png`)

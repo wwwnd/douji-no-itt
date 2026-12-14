@@ -53,3 +53,7 @@
 - 2026-12-14 盤:王さま 3 体は x の順に 家来・王冠・家来(右は反転)、しっぽでつながる間は結び目を置く。gears で歯車のマス、winding で鍵が回り印が出る。入口に title_dock(題字を小さく上へよける・部屋の画面用)。
 - 2026-12-15 公開版でタイトルの BGM がほぼ無音だった → BGM を STREAM で鳴らし、途中で足すバスをやめた。手元の Web 版の書き出しで測って -100 → 約 -32 dB・1 周(98.7 秒)のあとも続く・音切れ 0。音は PC 版だけでなくブラウザ版でも測る。
 - 2026-12-14 ボタン・窓・手札の地を HAKO の UI の板 4 種を撮った絵に(UiSkin・9 分割)。撮った絵が暗すぎたのは GLB の色が linear で書き出しが変換しないため → シェーダーで sRGB にもどす。字の差は test_ui_skin が見る。
+- 2026-12-14 コードの整理(振る舞いは変えない):戦いの画面 1798 行 → 616 行 + 役割ごとの 7 つ(battle_layout・hud・events・end・auto・widgets・world_ui)、通しの画面 715 → 366(run_scenes・run_widgets)、盤 744 → 372(board_anim・board_build)。中身は static func f(bs, …) に移し、画面には同じ名前の 1 行の包み。
+- 2026-12-14 名前での分岐をデータへ:はじめの札のうめ(DOLLS の fill)・消せる札(REMOVABLE)・札の候補の種類(CARD_POOL_KINDS)・2 章から始めるときの贈り物(前の章の gift から)・しっぽでつながる敵(ENEMIES の king)。表どうしのつながりを tests/test_data.gd が見る。足し方は 設計図/足し方.md。
+- 2026-12-14 保存の版:設定・見た札・セーブを SaveFile(版つき・古い形の移しかえ・壊れても空で読む)に。見た札のファイルは {"version", "seen"} の形に(前の形は読むと移す)。版ちがいの知らせを「ページを読みこみ直す」に。
+- 2026-12-14 消した:使われていない tile_rects(戦いの画面)・enemy_model(board_config)・set_board_center(盤)。試しのタッチとキーの送り方 3 か所を scripts/fake_input.gd に。テストを 1 つで:tools/test_all.sh(--quick)。

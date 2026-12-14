@@ -25,7 +25,10 @@ const TIERS := {
 			  "shadow": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "ssao": true, "ssao_q": RenderingServer.ENV_SSAO_QUALITY_HIGH, "ssil": true},
 }
 
-static var settings := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en"}   # 言葉ははじめ English(作者)
+## text_size = 字の大きさ(small/mid/large。scripts/ui/battle_theme.gd の TEXT_SIZES)・reduce_motion = 動きを減らす・
+## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)
+const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 30}
+static var settings := DEFAULTS.duplicate()   # 言葉ははじめ English(作者)
 static var no_save := false      # 自動の試し・見本を撮るときは true
 static var _loaded := false
 
@@ -34,9 +37,12 @@ static func ensure_loaded() -> void:
 	_loaded = true
 	if OS.has_feature("web"): settings.fullscreen = false
 	if no_save:
-		settings = {"tier": "low", "fullscreen": false, "vsync": false, "lang": "en"}
-		for s in OS.get_cmdline_user_args():      # 試しで日本語の画面を撮る:--lang=ja
+		settings = DEFAULTS.duplicate()
+		settings.merge({"tier": "low", "fullscreen": false, "vsync": false}, true)
+		for s in OS.get_cmdline_user_args():      # 試しで日本語の画面を撮る:--lang=ja/字の大きさ:--text-size=large/動きを減らす:--reduce-motion
 			if s.begins_with("--lang="): settings.lang = s.substr(7)
+			if s.begins_with("--text-size="): settings.text_size = s.substr(12)
+			if s == "--reduce-motion": settings.reduce_motion = true
 		return
 	if not FileAccess.file_exists(PATH): return
 	var f := FileAccess.open(PATH, FileAccess.READ)

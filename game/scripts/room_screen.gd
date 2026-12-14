@@ -153,7 +153,7 @@ func _set_mode(m: Mode) -> void:
 			sub.text = ""
 		Mode.WAITING:
 			title.text = tr("相棒を待っている…")
-			sub.text = tr("この あいことば を相棒に伝える")
+			sub.text = tr("この あいことば を相棒に伝える") + "\n" + tr("1 ターン %d 秒") % int(Gfx.settings.get("turn_seconds", 30))
 	_refresh_keys()
 	_layout()
 
@@ -225,7 +225,7 @@ func _process(_dt: float) -> void:
 	var msgs: Array = net.poll()
 	if _want != "" and net.is_open():
 		_last_want = _want
-		if _want == "create": net.create_room()
+		if _want == "create": net.create_room(int(Gfx.settings.get("turn_seconds", 0)))
 		else: net.join_room(digits)
 		_want = ""
 	elif _want != "" and (net.is_closed() or Time.get_ticks_msec() / 1000.0 > _open_deadline):

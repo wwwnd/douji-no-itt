@@ -111,10 +111,10 @@ func closed_soon(c: Cl, sec := 3.0) -> bool:
 	return c.net.is_closed()
 
 # 部屋を作って 2 人入るまで。[A, B, start(A), start(B)]
-func pair() -> Array:
+func pair(turn_seconds := 0) -> Array:
 	var a := client("A")
 	var b := client("B")
-	a.net.create_room()
+	a.net.create_room(turn_seconds)
 	var room := wait(a, "room")
 	same(str(room.get("code", "")).length(), NetData.CODE_DIGITS, "あいことばは 4 けた")
 	b.net.join_room(room.get("code", ""))
@@ -227,6 +227,37 @@ func test_timeout_is_pass() -> void:
 	check(not t.is_empty(), "30 秒で時間切れ → ターンが進む")
 	var passed: Array = t.get("events", []).filter(func(e): return e["type"] == "pass" and e["who"] == 1)
 	same(passed.size(), 1, "出さなかった人は「何もしない」")
+
+# 部屋を作る人が 1 ターンの秒(30・45・60)を選ぶ。2 人に同じ秒が届き、その秒で時間切れ
+func test_turn_seconds_choice() -> void:
+	var r := pair(45)
+	same(r[2].get("turn_seconds"), 45, "部屋を作る人が選んだ 1 ターンの秒が届く(作った人)")
+	same(r[3].get("turn_seconds"), 45, "部屋を作る人が選んだ 1 ターンの秒が届く(入った人)")
+	same(r[3].get("seconds_left"), 45.0, "持ち時間も 45 秒")
+	offset += 31
+	check(wait(r[0], "turn", 0.3).is_empty(), "31 秒ではまだ時間切れにならない")
+	offset += 15
+	check(not wait(r[0], "turn").is_empty(), "46 秒で時間切れ → ターンが進む")
+	for c in clients: c.net.close()
+	var r2 := pair(7)
+	same(r2[2].get("turn_seconds"), Data.TURN_SECONDS, "選べない秒(7)ははじめの 30 秒")
+
+# 決定の取り消し(相棒を待つあいだ):2 人に undecided → もう一度決められる
+func test_unselect() -> void:
+	var r := pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	a.net.send_plays(1, [])
+	wait(b, "decided")
+	a.net.send_unselect(1)
+	var u := wait(b, "undecided")
+	same(u.get("seat"), 0, "取り消しが相棒に届く")
+	b.net.send_plays(1, [])
+	check(wait(a, "turn", 0.3).is_empty(), "取り消したので、相棒だけ決めてもターンは進まない")
+	a.net.send_plays(1, [])
+	check(not wait(a, "turn").is_empty(), "決め直すとターンが進む")
+	a.net.send_unselect(1)
+	same(wait(a, "error").get("why"), "wrong_turn", "終わったターンの取り消しは受けない")
 
 func test_preview_relayed() -> void:
 	var r := pair()

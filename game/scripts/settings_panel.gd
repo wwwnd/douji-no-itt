@@ -1,6 +1,6 @@
 extends CanvasLayer
 class_name SettingsPanel
-## メニューの窓。Esc で開く・閉じる。タブ:表示/操作。下に「ゲームに戻る」「タイトルに戻る」「ゲームを終わる」。
+## メニューの窓。Esc で開く・閉じる。タブ:表示/遊びやすさ(字の大きさ・動きを減らす・ターンの時間)/操作。下に「ゲームに戻る」「タイトルに戻る」「ゲームを終わる」。
 ## 「タイトルに戻る」「ゲームを終わる」は 1 回確認してから。どちらも中断セーブしてから動く(保存は main.gd が受け持つ)。
 ## タイトル画面から開いたとき(in_game = false)は、表示と操作のタブ・「閉じる」だけ。
 ## 操作の項目:割り当てを変える(押したキーで決まる・ぶつかったら入れかえ)。色と字は UiTheme(ui_theme.gd)から。
@@ -19,6 +19,9 @@ var _lang_btns := {}         # 言語 → Button
 var _tier_note: Label
 var _full: CheckButton
 var _vsync: CheckButton
+var _text_btns := {}         # 字の大きさ → Button
+var _turn_btns := {}         # ターンの秒 → Button
+var _motion: CheckButton
 var _key_btns := {}          # 操作 → Button
 var _msg: Label
 var _bottom: HBoxContainer
@@ -39,24 +42,30 @@ func _ready() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiTheme.panel_box())
-	panel.set_anchors_preset(Control.PRESET_CENTER)
+	var pb := UiTheme.panel_box()
+	if in_game:     # ゲームの中のメニューは大きなタロットの札の形(太い枠・上に小さな題)
+		pb.set_border_width_all(4); pb.border_color = UiTheme.C_PANEL_BORDER; pb.content_margin_top = 10
+	panel.add_theme_stylebox_override("panel", pb)
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)    # 上に寄せる(下の安全な場所 21 pt に下のボタンを入れない)
 	panel.custom_minimum_size = Vector2(700, 0)
+	panel.offset_top = 12
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_root.add_child(panel)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 8)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4)
 	panel.add_child(v)
-	v.add_child(UiTheme.label("メニュー" if in_game else "設定", UiTheme.FS_HEAD, UiTheme.C_TEXT_ACCENT))
+	var head := UiTheme.label("― メニュー ―" if in_game else "設定", UiTheme.FS_HEAD, UiTheme.C_TEXT_ACCENT)
+	if in_game: head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(head)
 	_tabs = TabContainer.new()
 	UiTheme.style_tabs(_tabs)
 	v.add_child(_tabs)
 	_tabs.add_child(_gfx_tab())
+	_tabs.add_child(_play_tab())
 	_tabs.add_child(_keys_tab())
 	for i in _tabs.get_tab_count():
-		_tabs.set_tab_title(i, {"gfx": "表示", "keys": "操作"}[str(_tabs.get_child(i).name)])
+		_tabs.set_tab_title(i, {"gfx": "表示", "play": "遊びやすさ", "keys": "操作"}[str(_tabs.get_child(i).name)])
 	_msg = UiTheme.label("", UiTheme.FS_BODY, UiTheme.C_TEXT_ACCENT)
-	_msg.custom_minimum_size.y = 24
+	_msg.custom_minimum_size.y = UiTheme.FS_BODY + 6
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_msg)
 	v.add_child(UiTheme.separator())
@@ -64,7 +73,7 @@ func _ready() -> void:
 	_bottom = HBoxContainer.new(); _bottom.add_theme_constant_override("separation", UiTheme.GAP)
 	v.add_child(_bottom)
 	var back := UiTheme.button("ゲームに戻る(Esc)" if in_game else "閉じる(Esc)")
-	back.custom_minimum_size.x = 190
+	back.custom_minimum_size.x = 220
 	back.pressed.connect(toggle)
 	_bottom.add_child(back)
 	for eb in extra_buttons:
@@ -87,10 +96,10 @@ func _ready() -> void:
 	_confirm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm.add_child(_confirm_text)
-	_confirm_yes = UiTheme.button("はい"); _confirm_yes.custom_minimum_size.x = 96   # どちらも自動で保存するので赤くしない
+	_confirm_yes = UiTheme.button("はい"); _confirm_yes.custom_minimum_size.x = 120   # どちらも自動で保存するので赤くしない
 	_confirm_yes.pressed.connect(_confirm_ok)
 	_confirm.add_child(_confirm_yes)
-	_confirm_no = UiTheme.button("いいえ"); _confirm_no.custom_minimum_size.x = 96
+	_confirm_no = UiTheme.button("いいえ"); _confirm_no.custom_minimum_size.x = 120
 	_confirm_no.pressed.connect(_confirm_cancel)
 	_confirm.add_child(_confirm_no)
 	_confirm.visible = false
@@ -126,8 +135,8 @@ func _gfx_tab() -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", UiTheme.GAP)
 	v.name = "gfx"
 	# 言語(いちばん上。はじめは English)
-	var lrow := HBoxContainer.new(); lrow.add_theme_constant_override("separation", 8)
-	var ll := UiTheme.label("言語", UiTheme.FS_CONTROL); ll.custom_minimum_size.x = 170
+	var lrow := HBoxContainer.new(); lrow.add_theme_constant_override("separation", UiTheme.GAP)
+	var ll := UiTheme.label("言語", UiTheme.FS_CONTROL); ll.custom_minimum_size.x = 200
 	lrow.add_child(ll)
 	var lgroup := ButtonGroup.new()
 	for lang in I18n.LANGS:
@@ -139,8 +148,8 @@ func _gfx_tab() -> Control:
 		lrow.add_child(lb)
 		_lang_btns[lang] = lb
 	v.add_child(lrow)
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8)
-	var l := UiTheme.label("画質", UiTheme.FS_CONTROL); l.custom_minimum_size.x = 170
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", UiTheme.GAP)
+	var l := UiTheme.label("画質", UiTheme.FS_CONTROL); l.custom_minimum_size.x = 200
 	row.add_child(l)
 	var group := ButtonGroup.new()
 	for t in Gfx.TIER_ORDER:
@@ -154,14 +163,54 @@ func _gfx_tab() -> Control:
 	_tier_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tier_note.custom_minimum_size = Vector2(600, 22)
 	v.add_child(_tier_note)
-	_full = UiTheme.check("全画面"); v.add_child(_full)
-	_vsync = UiTheme.check("垂直同期"); v.add_child(_vsync)
+	var frow := HBoxContainer.new(); frow.add_theme_constant_override("separation", UiTheme.GAP * 2)
+	_full = UiTheme.check("全画面"); frow.add_child(_full)
+	_vsync = UiTheme.check("垂直同期"); frow.add_child(_vsync)
+	v.add_child(frow)
 	_full.toggled.connect(func(b): Gfx.set_value("fullscreen", b, get_tree()))
 	_vsync.toggled.connect(func(b): Gfx.set_value("vsync", b, get_tree()))
 	if OS.has_feature("web"):
-		_full.visible = false; _vsync.visible = false
+		frow.visible = false
 	_refresh_gfx()
 	return v
+
+## ---- 遊びやすさのタブ:字の大きさ・動きを減らす・ターンの時間(どれも user://graphics.json に覚える) ----
+func _play_tab() -> Control:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", UiTheme.GAP)
+	v.name = "play"
+	var BT := preload("res://scripts/ui/battle_theme.gd")
+	var Data := preload("res://rules/data/battle_data.gd")
+	v.add_child(_choice_row("字の大きさ", BT.TEXT_SIZE_ORDER, BT.TEXT_SIZE_NAMES, "text_size", _text_btns))
+	_motion = UiTheme.check("動きを減らす(ゆれ・画面のふちの赤・数の動きを止める)")
+	_motion.toggled.connect(func(b): Gfx.set_value("reduce_motion", b, get_tree()))
+	v.add_child(_motion)
+	var names := {}
+	for t in Data.TURN_SECONDS_CHOICES: names[t] = tr("%d 秒") % t
+	v.add_child(_choice_row("ターンの時間", Data.TURN_SECONDS_CHOICES, names, "turn_seconds", _turn_btns))
+	v.add_child(_note("ターンの時間は、部屋を作る人の設定を 2 人で使います(相棒にも出ます)。"))
+	_refresh_play()
+	return v
+
+func _choice_row(title: String, keys: Array, names: Dictionary, setting: String, store: Dictionary) -> HBoxContainer:
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", UiTheme.GAP)
+	var l := UiTheme.label(title, UiTheme.FS_CONTROL); l.custom_minimum_size.x = 200
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	var group := ButtonGroup.new()
+	for k in keys:
+		var b := UiTheme.choice(str(names[k]))
+		b.custom_minimum_size.x = 120
+		b.button_group = group
+		b.pressed.connect(func(): Gfx.set_value(setting, k, get_tree()); _refresh_play())
+		row.add_child(b)
+		store[k] = b
+	return row
+
+func _refresh_play() -> void:
+	if _motion == null: return
+	for k in _text_btns.keys(): _text_btns[k].set_pressed_no_signal(k == str(Gfx.settings.get("text_size", "small")))
+	for k in _turn_btns.keys(): _turn_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("turn_seconds", 30)))
+	_motion.set_pressed_no_signal(bool(Gfx.settings.get("reduce_motion", false)))
 
 func _set_tier(t: String) -> void:
 	Gfx.set_value("tier", t, get_tree())
@@ -180,12 +229,12 @@ func _refresh_gfx() -> void:
 func _keys_tab() -> Control:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", UiTheme.GAP)
 	v.name = "keys"
-	var grid := GridContainer.new(); grid.columns = 4
-	grid.add_theme_constant_override("h_separation", 12); grid.add_theme_constant_override("v_separation", 4)
+	var grid := GridContainer.new(); grid.columns = 6
+	grid.add_theme_constant_override("h_separation", UiTheme.GAP); grid.add_theme_constant_override("v_separation", UiTheme.GAP)
 	for a in Keys.ACTIONS:
 		var l := UiTheme.label(a[1], UiTheme.FS_BODY); l.custom_minimum_size.x = 120
 		grid.add_child(l)
-		var b := UiTheme.button(""); b.custom_minimum_size = Vector2(160, 38)
+		var b := UiTheme.button(""); b.custom_minimum_size = Vector2(160, UiTheme.TAP_H)
 		b.pressed.connect(_start_wait.bind(a[0]))
 		grid.add_child(b)
 		_key_btns[a[0]] = b
@@ -239,7 +288,7 @@ func _say(t: String) -> void:
 ## ---- 部品(UiTheme の部品を並べるだけ) ----
 func _slider_row(title: String, lo: float, hi: float, st: float) -> Array:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12)
-	var l := UiTheme.label(title, UiTheme.FS_CONTROL); l.custom_minimum_size.x = 170
+	var l := UiTheme.label(title, UiTheme.FS_CONTROL); l.custom_minimum_size.x = 200
 	row.add_child(l)
 	var sl := UiTheme.slider(lo, hi, st)
 	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -271,6 +320,7 @@ func toggle() -> void:
 	if not _root.visible:
 		_refresh_keys()
 		_refresh_gfx()
+		_refresh_play()
 		_confirm_cancel()
 		_say("")
 		_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED

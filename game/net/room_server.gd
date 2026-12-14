@@ -127,13 +127,15 @@ func _gone(id: int) -> void:
 func _handle(id: int, msg: Dictionary) -> void:
 	match msg["t"]:
 		"create":
-			_create(id)
+			_create(id, msg.get("turn_seconds"))
 		"join":
 			_join(id, msg.get("code"))
 		"rejoin":
 			_rejoin(id, msg.get("code"), msg.get("token"))
 		"select":
 			_select(id, msg)
+		"unselect":
+			_unselect(id, msg)
 		"preview":
 			_preview(id, msg)
 		"again":
@@ -145,7 +147,8 @@ func _handle(id: int, msg: Dictionary) -> void:
 		_:
 			_kick(id, "bad_message")
 
-func _create(id: int) -> void:
+# turn_seconds = 部屋を作る人が選んだ 1 ターンの秒(TURN_SECONDS_CHOICES のどれか。ほかは TURN_SECONDS)
+func _create(id: int, turn_seconds = null) -> void:
 	if peers[id]["room"] != "":
 		_send(id, "error", {"why": "already_in_room"})
 		return
@@ -155,11 +158,12 @@ func _create(id: int) -> void:
 	var code := ""
 	while code == "" or rooms.has(code):
 		code = str(_rng.randi_range(0, 10 ** NetData.CODE_DIGITS - 1)).pad_zeros(NetData.CODE_DIGITS)
-	var room := {"code": code, "state": {}, "picks": [null, null], "deadline": 0.0, "again": [false, false],
+	var ts: int = turn_seconds if turn_seconds is int and Data.TURN_SECONDS_CHOICES.has(turn_seconds) else Data.TURN_SECONDS
+	var room := {"code": code, "state": {}, "picks": [null, null], "deadline": 0.0, "again": [false, false], "turn_seconds": ts,
 		"seats": [_new_seat(id), {"peer": -1, "token": "", "gone_at": -1.0}]}
 	rooms[code] = room
 	_seat_peer(id, room, 0)
-	_log("部屋 %s を作った" % code)
+	_log("部屋 %s を作った(1 ターン %d 秒)" % [code, ts])
 
 func _join(id: int, code) -> void:
 	if peers[id]["room"] != "":
@@ -224,6 +228,19 @@ func _select(id: int, msg: Dictionary) -> void:
 	if room["picks"][0] != null and room["picks"][1] != null:
 		_resolve(room)
 
+# 決定の取り消し(相棒を待っているあいだだけ。2 人そろうとすぐ解決するので、そのあとは来ない)
+func _unselect(id: int, msg: Dictionary) -> void:
+	var room = _room_of(id)
+	if room == null or room["state"].is_empty() or _ended(room):
+		_send(id, "error", {"why": "not_started"})
+		return
+	var seat: int = peers[id]["seat"]
+	if msg.get("turn") != room["state"]["turn"] or room["picks"][seat] == null:
+		_send(id, "error", {"why": "wrong_turn"})
+		return
+	room["picks"][seat] = null
+	_to_room(room, "undecided", {"seat": seat, "turn": room["state"]["turn"]})
+
 # 相棒が選んでいるカードを、うすく見せるために渡すだけ(ルールには使わない)
 func _preview(id: int, msg: Dictionary) -> void:
 	var room = _room_of(id)
@@ -281,7 +298,7 @@ func _ended(room: Dictionary) -> bool:
 
 func _start(room: Dictionary) -> void:
 	room["state"] = Setup.new_battle(_rng.randi())
-	room["deadline"] = now + Data.TURN_SECONDS
+	room["deadline"] = now + room["turn_seconds"]
 	room["picks"] = [null, null]
 	room["again"] = [false, false]
 	_log("部屋 %s:戦いが始まった" % room["code"])
@@ -289,14 +306,14 @@ func _start(room: Dictionary) -> void:
 
 func _state_body(room: Dictionary) -> Dictionary:
 	return {"state": Protocol.public_view(room["state"]), "turn": room["state"]["turn"],
-		"seconds_left": max(0.0, room["deadline"] - now), "decided": room["picks"].map(func(x): return x != null)}
+		"seconds_left": max(0.0, room["deadline"] - now), "turn_seconds": room["turn_seconds"], "decided": room["picks"].map(func(x): return x != null)}
 
 func _resolve(room: Dictionary) -> void:
 	var turn: int = room["state"]["turn"]
 	var r := Rules.resolve_turn(room["state"], room["picks"])
 	room["state"] = r["state"]
 	room["picks"] = [null, null]
-	room["deadline"] = now + Data.TURN_SECONDS
+	room["deadline"] = now + room["turn_seconds"]
 	var body := _state_body(room)
 	body["resolved"] = turn
 	body["events"] = r["events"]

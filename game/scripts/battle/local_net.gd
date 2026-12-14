@@ -14,6 +14,7 @@ var code := "0000"
 var url := ""
 var full := {}          # ルールの本当の状態
 var picks := [null, null]
+var turn_seconds := Data.TURN_SECONDS   # 1 ターンの秒(設定の「ターンの時間」)
 var lose := false       # 相棒の自動の手も「わざと負ける」(--lose の試し)
 var _seed := 7
 var _out := []
@@ -62,7 +63,7 @@ func close() -> void:
 	pass
 
 func _body() -> Dictionary:
-	return {"state": Protocol.public_view(full), "turn": full["turn"], "seconds_left": float(Data.TURN_SECONDS),
+	return {"state": Protocol.public_view(full), "turn": full["turn"], "seconds_left": float(turn_seconds), "turn_seconds": turn_seconds,
 		"decided": [false, false]}
 
 static func _wire(t: String, body: Dictionary) -> Dictionary:

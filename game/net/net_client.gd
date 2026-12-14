@@ -55,8 +55,9 @@ func poll() -> Array:
 func send(t: String, body: Dictionary = {}) -> void:
 	ws.send_text(Protocol.encode(t, body))
 
-func create_room() -> void:
-	send("create")
+# turn_seconds = 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES のどれか)
+func create_room(turn_seconds := 0) -> void:
+	send("create", {"turn_seconds": turn_seconds} if turn_seconds > 0 else {})
 
 func join_room(c: String) -> void:
 	send("join", {"code": c})
@@ -67,6 +68,10 @@ func rejoin() -> void:
 # plays = resolve_turn の選択と同じ形 [{"card": "aruku", "dir": Vector2i.UP}, ...]
 func send_plays(turn: int, plays: Array) -> void:
 	send("select", {"turn": turn, "plays": plays})
+
+# 決定の取り消し(相棒を待っているあいだ)→ 2 人に "undecided"
+func send_unselect(turn: int) -> void:
+	send("unselect", {"turn": turn})
 
 func send_preview(plays: Array) -> void:
 	send("preview", {"plays": plays})

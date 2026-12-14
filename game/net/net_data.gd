@@ -1,7 +1,7 @@
 # 通信の数字はここだけに書く(ルールの数字は rules/data/)。
 extends RefCounted
 
-const VERSION := 2               # メッセージの形の版。変えたら上げる(ちがう版の客は切る)。2 = もう一度(again・leave)
+const VERSION := 3               # メッセージの形の版。変えたら上げる(ちがう版の客は切る)。2 = もう一度(again・leave)・3 = 決定の取り消し(unselect)・ターンの秒(create の turn_seconds)
 const PORT := 8910               # サーバーの WebSocket のポート(手もとの試し)
 const SERVER_URL := "ws://127.0.0.1:8910"  # 画面がつなぐサーバーの既定(変えるのはここだけ。試しは --server=…、ブラウザ版はページの ?server=…)
 const REJOIN_SECONDS := 60.0     # 切れた人が同じあいことばで戻れる時間

@@ -8,14 +8,15 @@ class_name UiTheme
 const Cfg := preload("res://boot/opening_config.gd")
 
 # ---- 字の大きさ(6 段) ----
-const FS_SMALL := 16      # 補足・操作の説明・知らせ
-const FS_BODY := 18       # ふつうの字
-const FS_CONTROL := 18    # ボタン・項目の名前(ふつうの字と同じ大きさ)
-const FS_HEAD := 22       # 窓の見出し
+const FS_SMALL := 22      # 補足・操作の説明・知らせ(スマホの横持ちで 11 pt 以上:720 ÷ 375 × 11 = 21.1)
+const FS_BODY := 22       # ふつうの字
+const FS_CONTROL := 24    # ボタン・項目の名前・タイトルのメニュー(約 12.5 pt)
+const FS_HEAD := 26       # 窓の見出し
 const FS_TITLE := 30      # 題
 const FS_DISPLAY := 64    # 大きな英字
 const FS_DISPLAY_SUB := 40
-const GAP := 10           # 部品のあいだ
+const GAP := 16           # 部品のあいだ(押せる物の間 8 pt 以上:720 ÷ 375 × 8 = 15.4)
+const TAP_H := 86         # 押せる物の高さ(スマホの横持ちで 44 pt 以上:720 ÷ 375 × 44 = 84.5)
 const LINE_W := 1         # 枠の太さ
 const RADIUS := 2
 const DISPLAY_SCALE := 1.0     # 大きな英字の倍率(フォントが小さく見えるときだけ上げる)
@@ -162,7 +163,7 @@ static func button(t: String, danger := false) -> Button:
 
 static func style_button(b: Button, danger := false) -> void:
 	b.add_theme_font_override("font", font()); b.add_theme_font_size_override("font_size", FS_CONTROL)
-	b.custom_minimum_size.y = 40
+	b.custom_minimum_size.y = TAP_H
 	var edge := C_DANGER_BORDER if danger else C_BTN_BORDER
 	b.add_theme_stylebox_override("normal", box(C_BTN, edge))
 	b.add_theme_stylebox_override("hover", box(C_BTN_HOVER, C_BTN_HOVER_BORDER))
@@ -180,7 +181,7 @@ static func style_button(b: Button, danger := false) -> void:
 static func menu_item(t: String, danger := false) -> MenuItem:
 	var b := MenuItem.new(); b.text = t; b.danger = danger
 	b.add_theme_font_override("font", font()); b.add_theme_font_size_override("font_size", FS_CONTROL)
-	b.custom_minimum_size.y = 38
+	b.custom_minimum_size.y = 48
 	var empty := StyleBoxEmpty.new()
 	for k in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]: b.add_theme_stylebox_override(k, empty)
 	b.add_theme_color_override("font_color", C_TEXT_SUB)
@@ -224,7 +225,7 @@ class MenuItem extends Button:
 static func choice(t: String) -> Button:
 	var b := button(t)
 	b.toggle_mode = true
-	b.custom_minimum_size.x = 84
+	b.custom_minimum_size.x = 96
 	b.add_theme_stylebox_override("pressed", box(C_BTN_HOVER, C_ACCENT, 2))
 	b.add_theme_stylebox_override("hover_pressed", box(C_BTN_HOVER, C_ACCENT, 2))
 	return b
@@ -233,7 +234,7 @@ static func choice(t: String) -> Button:
 static func check(t: String) -> CheckButton:
 	var c := CheckButton.new(); c.text = t
 	c.add_theme_font_override("font", font()); c.add_theme_font_size_override("font_size", FS_CONTROL)
-	c.custom_minimum_size.y = 36
+	c.custom_minimum_size.y = TAP_H
 	var empty := StyleBoxEmpty.new()
 	c.add_theme_stylebox_override("normal", empty)
 	c.add_theme_stylebox_override("pressed", empty)
@@ -269,7 +270,8 @@ static func style_tabs(t: TabContainer) -> void:
 	t.add_theme_font_override("font", font_head()); t.add_theme_font_size_override("font_size", FS_CONTROL)
 	var sel := StyleBoxFlat.new(); sel.bg_color = Color(1, 1, 1, 0.05)
 	sel.border_color = C_ACCENT; sel.border_width_bottom = 2
-	sel.content_margin_left = 18; sel.content_margin_right = 18; sel.content_margin_top = 6; sel.content_margin_bottom = 6
+	sel.content_margin_left = 24; sel.content_margin_right = 24
+	sel.content_margin_top = (TAP_H - FS_CONTROL * 1.4) * 0.5; sel.content_margin_bottom = sel.content_margin_top   # タブも 44 pt
 	var un := sel.duplicate(); un.bg_color = Color(0, 0, 0, 0); un.border_color = Color(0, 0, 0, 0)
 	var hov := sel.duplicate(); hov.bg_color = Color(1, 1, 1, 0.04); hov.border_color = C_BTN_HOVER_BORDER; hov.border_width_bottom = 1
 	t.add_theme_stylebox_override("tab_selected", sel)
@@ -278,7 +280,7 @@ static func style_tabs(t: TabContainer) -> void:
 	t.add_theme_stylebox_override("tab_focus", box(Color(0, 0, 0, 0), C_ACCENT, 1))
 	var pn := StyleBoxFlat.new(); pn.bg_color = Color(0, 0, 0, 0)
 	pn.border_color = C_RULE; pn.border_width_top = 1
-	pn.content_margin_top = 16; pn.content_margin_bottom = 8
+	pn.content_margin_top = 10; pn.content_margin_bottom = 4
 	t.add_theme_stylebox_override("panel", pn)
 	t.add_theme_color_override("font_selected_color", C_TEXT_HI)
 	t.add_theme_color_override("font_unselected_color", C_TEXT_SUB)

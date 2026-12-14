@@ -3,7 +3,8 @@ extends RefCounted
 
 const BOARD_W := 5
 const BOARD_H := 5
-const TURN_SECONDS := 30      # 1 ターンの時間(画面とサーバーが使う)
+const TURN_SECONDS := 30      # 1 ターンの時間のはじめの値(画面とサーバーが使う)
+const TURN_SECONDS_CHOICES := [30, 45, 60]   # 部屋を作る人が選べる 1 ターンの時間(設定の「ターンの時間」)
 const HAND_SIZE := 5          # 毎ターン引く枚数
 const ENERGY := 3             # 毎ターンの力(カードに使う量。画面の呼び方は battle_theme.gd の WORD_POWER)
 const COMBO_RATE := 1.5       # 2 人で同じ敵を攻撃したときの倍率(切り捨て)

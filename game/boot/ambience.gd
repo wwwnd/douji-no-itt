@@ -29,6 +29,8 @@ var _play_on_ready := false
 var _ft := false            # 試し用:--frametimes で、重いコマ(34 ms より長い)を書き出す
 var _ft_t := 0.0
 var _big_age := -1.0         # タイトルが浮かぶときの大きな波紋(0 から数える。-1 = なし)
+var _title_uv := Vector2(0.5, 0.35)   # 題字の ふだんの 場所(big_ripple で決まる)
+var _title_uv_set := false
 var _world: SubViewport      # BG_MODE = "world" のときの 3D の世界(ドット絵の大きさで描く)
 var _view: TextureRect       # その世界を拡大して出す所
 
@@ -139,10 +141,26 @@ func big_ripple(uv: Vector2 = Vector2(0.5, 0.4)) -> void:
 	if _world and _world.has_title():         # 題名のまわりにも色(& に灯がともるのと同時に)
 		const WC := preload("res://boot/title_world_config.gd")
 		_mat.set_shader_parameter("title_c", uv)
+		_mat.set_shader_parameter("title_box", WC.TITLE_BOX)
+		_title_uv = uv; _title_uv_set = true
 		_mat.set_shader_parameter("title_on", 0.0)
 		var tw := create_tween()
 		tw.tween_interval(WC.TITLE_LIGHT_AT)
 		tw.tween_method(func(v): _mat.set_shader_parameter("title_on", v), 0.0, 1.0, WC.TITLE_ON_SEC).set_trans(Tween.TRANS_SINE)
+
+## 題字を 小さく 上へ よける(部屋の画面など)/もどす。色の楕円も いっしょに 動く。本体から 名前で call する
+func title_dock(on: bool, sec: float = 0.6) -> void:
+	const WC := preload("res://boot/title_world_config.gd")
+	if _world == null or not _world.has_title(): return
+	if not _title_uv_set: return
+	var to: Vector2 = WC.TITLE_DOCK_UV if on else _title_uv
+	var k: float = WC.TITLE_DOCK_SCALE if on else 1.0
+	_world.dock_title(on, to, WC.TITLE_DOCK_SCALE, sec)
+	var from: Vector2 = _mat.get_shader_parameter("title_c")
+	var from_box: Vector2 = _mat.get_shader_parameter("title_box")
+	var tw := create_tween().set_parallel(true)
+	tw.tween_method(func(v): _mat.set_shader_parameter("title_c", v), from, to, sec).set_trans(Tween.TRANS_SINE)
+	tw.tween_method(func(v): _mat.set_shader_parameter("title_box", v), from_box, WC.TITLE_BOX * k, sec).set_trans(Tween.TRANS_SINE)
 
 ## 題名を 3D の世界の字(HAKO の題字)で出すか。出すなら本体は 2D の題名を見えなくする(場所と波紋はそのまま)
 func has_world_title() -> bool:

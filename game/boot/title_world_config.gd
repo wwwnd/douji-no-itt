@@ -22,6 +22,8 @@ const WAVE_W := 0.2               # 波の はば
 const WAVE_K := 0.85              # 波の所で 色が もどる強さ(0〜1)
 const TITLE_BOX := Vector2(0.44, 0.12)   # 題名のまわりの 色の 楕円(画面の はば・高さに対する 半分)
 const TITLE_ON_SEC := 1.5         # 題名のまわりに 色が 入る長さ(& に灯が ともるのと同時に)
+const TITLE_DOCK_UV := Vector2(0.5, 0.1)   # 部屋の画面などで 題字を よける先(画面の 0〜1。上の まん中)
+const TITLE_DOCK_SCALE := 0.5             # よけたときの 大きさ
 const TITLE_WAVE_SEC := 6.0       # 題字の 色の波:左から右へ 1 回 通る秒
 const TITLE_WAVE_LOW := 0.45      # 波の 谷で 字の あざやかさが ここまで 下がる(1 = 下がらない)
 const SHADE_BANDS := 4.0         # 陰の段(HAKO の 4 段の陰)

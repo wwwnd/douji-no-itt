@@ -55,15 +55,18 @@ static func has_card(id) -> bool:
 	return not card(id).is_empty()
 
 # 人形 2 体。deck = はじめの山札 10 枚(1 章のはじめは歩く・灯す・縫うだけ。照らすは 1 章の 2 戦目でもらう = chapter_data)
+# fill = ごほうび・店の札が足りないときにうめる札(前から順に。1 つ目は候補が 0 枚のときの 1 枚)
 const DOLLS := {
 	"tomoshi": {"name": "ともし守り", "hp": 30, "start": Vector2i(1, 4),
 		"deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "tomosu", "tomosu",
 			"terasu", "nuu", "nuu"],
-		"first_deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "tomosu", "tomosu", "nuu", "nuu", "nuu"]},
+		"first_deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "tomosu", "tomosu", "nuu", "nuu", "nuu"],
+		"fill": ["tomosu", "aruku", "terasu"]},
 	"hariko": {"name": "針子", "hp": 30, "start": Vector2i(3, 4),
 		"deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu",
 			"nuu", "nuu", "nuu", "nuu", "nuu"],
-		"first_deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "nuu", "nuu", "nuu", "nuu", "nuu"]},
+		"first_deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "nuu", "nuu", "nuu", "nuu", "nuu"],
+		"fill": ["nuu", "aruku", "tomosu"]},
 }
 
 # 敵。intent = 予告の形(row 横 1 列 / rows2 横 2 列 / cross 十字 / cross2 十字 2 つ / x ななめ × / box 3×3 / col 縦 1 列 / cols2 縦 2 列 / ring 自分のまわり 8 マス)

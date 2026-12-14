@@ -23,8 +23,10 @@ static func new_run(seed_value: int, chapter := 1) -> Dictionary:
 		var d: Dictionary = Data.DOLLS[doll]
 		run["players"].append({"doll": doll, "hp": d["hp"], "max_hp": d["hp"], "gold": 0,
 			"deck": (d["first_deck"] if chapter == 1 else d["deck"]).duplicate(), "next_block": 0})
-	if chapter > 1:   # 2 章から始める(テスト・釣り合いの試し):1 章でもらうはずの札も
-		run["gifted"] = ["c1_second"]
+	if chapter > 1:   # 2 章から始める(テスト・釣り合いの試し):前の章でもらうはずの札も(山札は deck に入っている)
+		for ch in chapter - 1:
+			for step in CD.CHAPTERS[ch].get("fixed", []):
+				if CD.BATTLES.get(step[1], {}).has("gift"): run["gifted"].append(step[1])
 	_start_chapter(run, chapter)
 	return run
 
@@ -296,7 +298,7 @@ static func _apply_fx(run: Dictionary, i: int, fx: Dictionary, rng: RandomNumber
 					var c: String = ups[rng.randi_range(0, ups.size() - 1)]
 					p["deck"][p["deck"].find(c)] = c + Data.UP_MARK; out["up"] = c + Data.UP_MARK
 			"remove":
-				for c in ["aruku", "tomosu", "nuu"]:
+				for c in CD.REMOVABLE:
 					if p["deck"].has(c) and p["deck"].size() > Data.HAND_SIZE:
 						p["deck"].erase(c); out["removed"] = c; break
 			"relic":
@@ -316,13 +318,12 @@ static func card_pool(run: Dictionary, seat: int, kind: String = "pool") -> Arra
 		if c["rare"] == "start": continue
 		if not all and not run["unlocked"].has(id): continue
 		match kind:
-			"attack": if c["kind"] != "attack" and c["kind"] != "move": continue
-			"guard": if not c["kind"] in ["guard", "shift", "clear", "guard_all", "heal"]: continue
+			"attack", "guard": if not c["kind"] in CD.CARD_POOL_KINDS[kind]: continue
 			"rare": if c["rare"] != "rare": continue
 			_: if c["rare"] == "rare" and not all: continue
 		out.append(id)
 	if out.is_empty():
-		out.append("nuu" if doll == "hariko" else "tomosu")
+		out.append(Data.DOLLS[doll]["fill"][0])
 	return out
 
 ## 札を n 枚(重ならない・宝は RARE_WEIGHT の重さ)。候補が足りなければ はじめの札でうめる
@@ -338,7 +339,7 @@ static func roll_cards(run: Dictionary, seat: int, n: int, rng: RandomNumberGene
 		if from.is_empty(): break
 		out.append(from[rng.randi_range(0, from.size() - 1)])
 	var doll: String = run["players"][seat]["doll"]
-	for c in (["tomosu", "aruku", "terasu"] if doll == "tomoshi" else ["nuu", "aruku", "tomosu"]):
+	for c in Data.DOLLS[doll]["fill"]:
 		if out.size() >= n: break
 		if not out.has(c): out.append(c)
 	return out

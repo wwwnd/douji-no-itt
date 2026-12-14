@@ -188,20 +188,25 @@ func set_state(s: Dictionary) -> void:
 		for g in s["gears"]: cells.append(g["pos"])
 		set_gear_tiles(cells)
 
-## ねずみの王さま 3 体:x の順に 左 = 家来・まん中 = 王冠の王さま・右 = 家来(左右反転。しっぽが王さまの方へ)。{敵の番号: GLB の kind}
+## しっぽでつながる敵(ENEMIES の king。ねずみの王さま 3 体):x の順に 左 = 家来・まん中 = 王冠の王さま・右 = 家来
+## (家来は GLB の kind + "_side"・左右反転。しっぽが王さまの方へ)。{敵の番号: GLB の kind}
 func _king_roles(es: Array) -> Dictionary:
 	_king_mirror.clear()
 	var ks := []
 	for k in es.size():
-		if es[k]["kind"] == "rat_king": ks.append(k)
+		if _is_king(es[k]): ks.append(k)
 	if ks.size() < 2: return {}
 	ks.sort_custom(func(a, b): return es[a]["pos"].x < es[b]["pos"].x)
 	var out := {}
 	for j in ks.size():
 		var mid := ks.size() % 2 == 1 and j == ks.size() / 2
-		out[ks[j]] = "rat_king" if mid else "rat_king_side"
+		var kind: String = es[ks[j]]["kind"]
+		out[ks[j]] = kind if mid else kind + "_side"
 		if not mid and j > ks.size() / 2: _king_mirror[ks[j]] = true
 	return out
+
+static func _is_king(e: Dictionary) -> bool:
+	return Data.ENEMIES.get(e["kind"], {}).get("king", false)
 
 var _king_mirror := {}
 var _knots: Array[Node3D] = []
@@ -212,7 +217,7 @@ func _set_king_knots(s: Dictionary) -> void:
 	var ps := []
 	for k in s["enemies"].size():
 		var e: Dictionary = s["enemies"][k]
-		if e["kind"] == "rat_king" and e["hp"] > 0: ps.append(enemy_world(e))
+		if _is_king(e) and e["hp"] > 0: ps.append(enemy_world(e))
 	ps.sort_custom(func(a, b): return a.x < b.x)
 	var want := ps.size() - 1 if tied else 0
 	while _knots.size() > maxi(want, 0): _knots.pop_back().queue_free()

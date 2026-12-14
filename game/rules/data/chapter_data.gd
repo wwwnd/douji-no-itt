@@ -89,6 +89,9 @@ const GOLD := {"battle": 10, "elite": 18, "boss": 25}   # 勝ったときの糸�
 const REST_HEAL := 12                 # 休む:HP をもどす量
 const CHAPTER_HEAL := 1.0             # 章をこえたとき HP をもどす割合(最大に対して)
 const SHOP_CARDS := 3                 # 店:席ごとの札の数
+const REMOVABLE := ["aruku", "tomosu", "nuu"]   # ふしぎの remove で消せる はじめの札(前から順にさがす)
+## ごほうび・できごとの card の種類 → 入る札の kind(battle_data の CARDS の kind)。pool / rare は kind で分けない
+const CARD_POOL_KINDS := {"attack": ["attack", "move"], "guard": ["guard", "shift", "clear", "guard_all", "heal"]}
 const PRICE := {"common": 14, "rare": 32, "relic": 30, "remove": 20}
 
 # ---- ふしぎ(できごと)----

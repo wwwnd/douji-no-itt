@@ -89,6 +89,8 @@ const EN := {
 	# 設定:遊びやすさ
 	"遊びやすさ": "Accessibility", "字の大きさ": "Text Size", "小": "Small", "大": "Large",
 	"動きを減らす(ゆれ・画面のふちの赤・数の動きを止める)": "Reduce Motion (no shake, red edge or moving numbers)",
+	"動きを減らす": "Reduce Motion", "ゆれ・画面のふちの赤・数の動きを止める": "No shake, red edge or moving numbers",
+	"予告の模様を濃く": "Strong Warning Patterns", "敵の予告のしま・格子をはっきり": "Bolder stripes and grids on enemy warnings",
 	"ターンの時間": "Turn Time", "%d 秒": "%d s",
 	"ターンの時間は、部屋を作る人の設定を 2 人で使います(相棒にも出ます)。": "Turn time follows the room creator's setting (your partner sees it too).",
 	"― メニュー ―": "— Menu —",

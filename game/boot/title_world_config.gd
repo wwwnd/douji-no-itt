@@ -15,16 +15,16 @@ const SATURATION := 0.82         # 色あせ(1 = そのまま)
 const SHADE_BANDS := 4.0         # 陰の段(HAKO の 4 段の陰)
 
 # ---- 空(色だけ)・霧・光 ----
-const SKY_TOP := Color(0.035, 0.045, 0.085)     # 空の上(夜に近い青)
-const SKY_MID := Color(0.13, 0.11, 0.19)        # 空のまん中(灰紫)
-const SKY_LOW := Color(0.40, 0.27, 0.22)        # 地平の近く(あせた夕焼け)
+const SKY_TOP := Color(0.07, 0.08, 0.15)     # 空の上(夜に近い青)
+const SKY_MID := Color(0.20, 0.16, 0.27)        # 空のまん中(灰紫)
+const SKY_LOW := Color(0.62, 0.38, 0.27)        # 地平の近く(あせた夕焼け)
 const SKY_HORIZON_Y := 0.40                     # 地平のだいたいの高さ(画面の上 0 〜 下 1)
-const FOG_COLOR := Color(0.10, 0.08, 0.12)      # 霧(遠い物が地平の色にとける)
+const FOG_COLOR := Color(0.24, 0.21, 0.32)      # 霧(遠い物が地平の色にとける)
 const FOG_DENSITY := 0.03
 const AMBIENT := Color(0.30, 0.34, 0.52)        # 空からの光(影は青寄り)
-const AMBIENT_ENERGY := 0.55
+const AMBIENT_ENERGY := 1.6
 const SUN_COLOR := Color(0.85, 0.55, 0.45)      # 沈みかけの日(奥の左から・弱い)
-const SUN_ENERGY := 0.55
+const SUN_ENERGY := 1.5
 const SUN_ROT := Vector3(-14.0, -150.0, 0.0)    # 日の向き(度)
 const LANTERN_COLOR := Color(1.0, 0.62, 0.28)   # ともし守りのランタンの光(画面でただ 1 つの暖かい光)
 const LANTERN_ENERGY := 2.2
@@ -35,8 +35,8 @@ const HALO_COLOR := Color(1.0, 0.60, 0.25)      # ランタンのまわりのに
 const HALO_SIZE := 0.05                          # にじみの大きさ(画面の高さに対して)
 const HALO_STRENGTH := 0.55
 const GLOW_GAIN := 2.6                           # 光る所(ランタンの火・ねずみの目)の明るさ
-const VIGNETTE := 0.55                           # 四すみの暗さ
-const CENTER_DARK := 0.45                        # 題名とメニューの所(まん中の上から下)を暗く空ける強さ
+const VIGNETTE := 0.42                           # 四すみの暗さ
+const CENTER_DARK := 0.40                        # 題名とメニューの所(まん中の上から下)を暗く空ける強さ
 
 # ---- カメラ(ゆっくり横にパン) ----
 const CAM_POS := Vector3(0.0, 2.5, 8.4)

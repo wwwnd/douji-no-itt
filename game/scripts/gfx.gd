@@ -26,8 +26,9 @@ const TIERS := {
 }
 
 ## text_size = 字の大きさ(small/mid/large。scripts/ui/battle_theme.gd の TEXT_SIZES)・reduce_motion = 動きを減らす・
-## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)
-const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 30}
+## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)・strong_marks = 予告の模様を濃く(盤が読む)
+const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 30,
+	"strong_marks": false}
 static var settings := DEFAULTS.duplicate()   # 言葉ははじめ English(作者)
 static var no_save := false      # 自動の試し・見本を撮るときは true
 static var _loaded := false

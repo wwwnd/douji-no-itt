@@ -51,6 +51,7 @@ var _timeout_note := 0.0   # 「時間切れ」を出している残り秒
 var _hit_times: Array[float] = []   # 画面のふちを出した時刻(1 秒 2 回まで)
 var _fan_k := 0.0          # 扇の下げ具合(0 = ふつう・1 = マスを選ぶあいだ)
 var _text_scale := -1.0
+var _strong_marks := false
 
 # 部品
 var board: BoardView
@@ -87,6 +88,7 @@ func _ready() -> void:
 	mat.set_shader_parameter("dither", BC.DITHER); mat.set_shader_parameter("saturation", BC.SATURATION)
 	mat.set_shader_parameter("vignette", BC.VIGNETTE)
 	view.material = mat
+	board.set_post(mat)      # 演出(色がもどる・ゆれ)は盤が仕上げに入れる
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
 	view.gui_input.connect(_on_view_input)
 	add_child(view)
@@ -106,6 +108,7 @@ func start(n, my_seat: int, msg: Dictionary) -> void:
 	net = n; seat = my_seat
 	_queue = msg.get("_queue", [])
 	_apply_state_msg(msg)
+	board.intro()            # マスが下から上がる・人形が立つ
 	_log("戦いが始まった。あなたは %s" % _doll_name(seat))
 	_show_banner(tr("ターン %d") % turn)
 
@@ -381,6 +384,8 @@ func tile_rects() -> Array:
 func _process(dt: float) -> void:
 	if not is_equal_approx(_text_scale, T.TEXT_SIZES.get(str(Gfx.settings.get("text_size", "small")), 1.0)):
 		_use_text_size(); T.refont(self); _layout(); _refresh()
+	if _strong_marks != bool(Gfx.settings.get("strong_marks", false)):      # 設定「予告の模様を濃く」はすぐ盤に
+		_strong_marks = not _strong_marks; _refresh()
 	var want := 1.0 if not pending.is_empty() and can_choose() else 0.0
 	if not is_equal_approx(_fan_k, want):
 		_fan_k = want if reduce_motion() else move_toward(_fan_k, want, dt / 0.15)
@@ -912,7 +917,12 @@ func _play_event(ev: Dictionary) -> float:
 
 # ---- 勝ち負け・切れた(大きなタロットの札) ----
 func _show_result(r: String) -> void:
+	var first := result_action == ""
 	result_action = r
+	var show_after := 0.0
+	if first: show_after = board.restore_colors() if r == "win" else (board.night_falls() if r == "lose" else 0.0)
+	if show_after > 0.0: await get_tree().create_timer(show_after).timeout   # 色がもどる所を窓で隠さない
+	if not is_inside_tree(): return
 	result_layer.visible = true
 	wait_layer.visible = false
 	deck_card.visible = false
@@ -1260,14 +1270,21 @@ class WorldUi extends Control:
 		if s.partner_plays.size() > n:
 			draw_string(f, Vector2(x0 + n * step, head.y - cs.y * 0.4), "+%d" % (s.partner_plays.size() - n), HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, BattleTheme.C_TEXT)
 
-	## 敵の形の印:0 = 丸・1 = 四角(予告の色+黒い縁)
+	## 敵の形の印:0 = 丸にしま「/」・1 = 四角に格子「#」(予告の色+黒い縁。中の線は盤の予告の模様と同じ)
 	func _shape(p: Vector2, d: float, k: int) -> void:
 		var c: Color = BattleTheme.C_INTENT[k].lightened(0.25)
+		var ink := BattleTheme.C_INK
+		var lw := maxf(1.5, d * 0.1)
 		if BattleTheme.INTENT_SHAPE[k] == "circle":
-			draw_circle(p, d * 0.5 + 2, BattleTheme.C_INK); draw_circle(p, d * 0.5 - 1, c)
+			draw_circle(p, d * 0.5 + 2, ink); draw_circle(p, d * 0.5 - 1, c)
+			var o := Vector2(d, -d) * 0.2
+			draw_line(p - o, p + o, ink, lw)
 		else:
 			var r := Rect2(p - Vector2(d, d) * 0.45, Vector2(d, d) * 0.9)
-			draw_rect(r.grow(2), BattleTheme.C_INK); draw_rect(r.grow(-1), c)
+			draw_rect(r.grow(2), ink); draw_rect(r.grow(-1), c)
+			for f in [1.0 / 3.0, 2.0 / 3.0]:
+				draw_line(Vector2(r.position.x + r.size.x * f, r.position.y + 1), Vector2(r.position.x + r.size.x * f, r.end.y - 1), ink, lw)
+				draw_line(Vector2(r.position.x + 1, r.position.y + r.size.y * f), Vector2(r.end.x - 1, r.position.y + r.size.y * f), ink, lw)
 
 	## 人形から、出す札のねらう先へ点線(歩く → 動く先・縫う → 敵・照らす → ずらす予告)
 	func _threads(from: Vector3, who: int, ps: Array, c: Color) -> void:

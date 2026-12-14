@@ -22,6 +22,7 @@ var _vsync: CheckButton
 var _text_btns := {}         # 字の大きさ → Button
 var _turn_btns := {}         # ターンの秒 → Button
 var _motion: CheckButton
+var _marks: CheckButton
 var _key_btns := {}          # 操作 → Button
 var _msg: Label
 var _bottom: HBoxContainer
@@ -181,9 +182,16 @@ func _play_tab() -> Control:
 	var BT := preload("res://scripts/ui/battle_theme.gd")
 	var Data := preload("res://rules/data/battle_data.gd")
 	v.add_child(_choice_row("字の大きさ", BT.TEXT_SIZE_ORDER, BT.TEXT_SIZE_NAMES, "text_size", _text_btns))
-	_motion = UiTheme.check("動きを減らす(ゆれ・画面のふちの赤・数の動きを止める)")
+	var crow := HBoxContainer.new(); crow.add_theme_constant_override("separation", UiTheme.GAP * 2)
+	_motion = UiTheme.check("動きを減らす")
+	_motion.tooltip_text = tr("ゆれ・画面のふちの赤・数の動きを止める")
 	_motion.toggled.connect(func(b): Gfx.set_value("reduce_motion", b, get_tree()))
-	v.add_child(_motion)
+	crow.add_child(_motion)
+	_marks = UiTheme.check("予告の模様を濃く")
+	_marks.tooltip_text = tr("敵の予告のしま・格子をはっきり")
+	_marks.toggled.connect(func(b): Gfx.set_value("strong_marks", b, get_tree()))
+	crow.add_child(_marks)
+	v.add_child(crow)
 	var names := {}
 	for t in Data.TURN_SECONDS_CHOICES: names[t] = tr("%d 秒") % t
 	v.add_child(_choice_row("ターンの時間", Data.TURN_SECONDS_CHOICES, names, "turn_seconds", _turn_btns))
@@ -211,6 +219,7 @@ func _refresh_play() -> void:
 	for k in _text_btns.keys(): _text_btns[k].set_pressed_no_signal(k == str(Gfx.settings.get("text_size", "small")))
 	for k in _turn_btns.keys(): _turn_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("turn_seconds", 30)))
 	_motion.set_pressed_no_signal(bool(Gfx.settings.get("reduce_motion", false)))
+	_marks.set_pressed_no_signal(bool(Gfx.settings.get("strong_marks", false)))
 
 func _set_tier(t: String) -> void:
 	Gfx.set_value("tier", t, get_tree())

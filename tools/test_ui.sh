@@ -9,7 +9,7 @@ GODOT=${GODOT:-~/.tools/godot/godot}
 GAME="$(cd "$(dirname "$0")/../game" && pwd)"
 OUT=${OUT:-/tmp}
 TOK=0; TNG=0; CODE=0
-for S in 844x390 812x375 926x428; do
+for S in ${SIZES:-844x390 812x375 926x428}; do
   W=${S%x*}; H=${S#*x}
   LOG=/tmp/ui_check_$S.log
   timeout 120 xvfb-run -a -s "-screen 0 2000x1000x24" $GODOT --path "$GAME" --rendering-driver opengl3 \

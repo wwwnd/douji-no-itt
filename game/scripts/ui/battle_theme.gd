@@ -45,7 +45,7 @@ const CARD_GAP_PT := 8.0         # 扇の札どうしの間(押せる物の間 8
 const CARD_TILT_DEG := 2.0       # 扇:1 枚ずつ傾ける角度
 const CARD_ARC_PT := 1.5         # 扇:まん中から 1 枚はなれるごとに下げる
 const CARD_LIFT_PT := 14.0       # 選んだ札を上げる
-const FAN_PICK_DROP_PT := 38.0   # マスを選ぶあいだ扇を下げる(手前の列を押しやすく。札は押せない・↶ でやめる)
+const FAN_PICK_DROP_PT := 46.0   # マスを選ぶあいだ扇を下げる(手前の列を押しやすく。札は押せない・↶ でやめる)
 const FAN_PICK_ALPHA := 0.6      # そのときの扇のうすさ
 const FAN_WAIT_ALPHA := 0.45     # 決定のあと残りの手札のうすさ(押せない)
 const KIND_ICON_PT := 14.0       # 札の種類の印(足あと・ランタン・光の線・針)
@@ -177,9 +177,10 @@ const C_SKY_LOW := Color(0.33, 0.23, 0.21)
 
 ## 札の種類の印(色だけで分けない):move = 足あと・guard = ランタン・shift = 光の線・attack = 針(battle_screen.gd の KindIcon が描く)
 const KIND_ICON := {"move": "foot", "guard": "lantern", "shift": "rays", "attack": "needle"}
-## 予告のマスの敵ごとの形の印(色覚の 3 型でも分かる):敵 0 = 丸(影ねずみ)・敵 1 = 四角(錆びた兵隊)
-const INTENT_SHAPE := ["circle", "square"]
-const INTENT_SHAPE_NAME := ["●", "■"]
+## 予告のマスの敵ごとの形の印(色覚の 3 型でも分かる):敵 0 = 丸にしま「/」(影ねずみ)・敵 1 = 四角に格子「#」(錆びた兵隊)。
+## 中の模様は盤の予告の模様(board_view の しま/格子)と同じ
+const INTENT_SHAPE := ["circle", "grid"]
+const INTENT_SHAPE_NAME := ["●/", "#"]
 
 # ---- 色:タロットの大きな札(勝ち負け・つながらない・山札の窓) ----
 const C_PAPER := Color(0.90, 0.86, 0.76)      # 札の紙

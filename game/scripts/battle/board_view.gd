@@ -310,7 +310,7 @@ func anim_bump(who: int, dur: float) -> float:
 	return dur
 
 ## 攻撃:予兆(しゃがむ)→ ヒット(前へ 0.4 マス)+ 止め → 余韻(もどる)(見直し #14)
-func anim_attack(who: int, enemy: int, _dur: float = 0.0) -> float:
+func anim_attack(who: int, enemy: int, _dur: float = 0.0, combo := false) -> float:
 	var a := dolls[who]; var base := a.position; var b := _body(a)
 	var target := enemies[enemy]
 	var toward := base + (target.position - base).normalized() * C.ATK_REACH
@@ -319,7 +319,7 @@ func anim_attack(who: int, enemy: int, _dur: float = 0.0) -> float:
 	tw.tween_property(b, "scale", Vector3(1.06, C.ATK_SQUAT, 1.06) * C.ACTOR_SCALE, C.ATK_WIND).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(a, "position", toward + Vector3(0, C.HOP_H * 0.5, 0), C.ATK_HIT).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(b, "scale", Vector3(0.94, 1.08, 0.94) * C.ACTOR_SCALE, C.ATK_HIT)
-	tw.tween_callback(func(): flash_hit(target); anim_shake(target, C.ATK_BACK); kick(0.12))
+	tw.tween_callback(func(): flash_hit(target); anim_shake(target, C.ATK_BACK); kick(0.12); vfx("combo" if combo else "sew", target.position, target.position - base))
 	tw.tween_interval(C.ATK_STOP)
 	tw.tween_property(a, "position", base, C.ATK_BACK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	tw.parallel().tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, C.ATK_BACK)
@@ -415,6 +415,7 @@ func restore_colors(from: Vector2i = Vector2i(-1, -1)) -> float:
 	else:
 		tw.tween_method(func(v): post.set_shader_parameter("restore_r", v), 0.01, far_board, t_board)
 		tw.tween_method(func(v): post.set_shader_parameter("restore_r", v), far_board, far_all * 1.05, maxf(0.1, C.RESTORE_SEC - t_board))
+	vfx("restore", tile_world(from))
 	if _altar_mat:
 		create_tween().tween_method(func(v): _altar_mat.set_shader_parameter("tint", v), Color.WHITE, C.ALTAR_GOLD, 0.01 if quiet else C.RESTORE_SEC)
 	_lamp_k = 1.25
@@ -429,8 +430,16 @@ func night_falls() -> float:
 	return sec
 
 ## 技の光(SKILLVFXFORGE の書き出し)を出す。無ければ何もしない。秒を返す
-func vfx(name: String, at: Vector3) -> float:
-	return BoardFx.play(self, name, at)
+func vfx(name: String, at: Vector3, dir := Vector3.RIGHT) -> float:
+	return BoardFx.play(self, name, at, dir)
+
+## 灯す:人形の足もとに
+func fx_doll(name: String, who: int) -> void:
+	if who < dolls.size(): vfx(name, dolls[who].position)
+
+## 照らす・敵の一撃:マスの上に(予告のマス)
+func fx_tiles(name: String, tiles: Array) -> void:
+	for t in tiles: vfx(name, tile_world(t))
 
 # ---- 作る ----
 func _tile_mat(tint: Color) -> ShaderMaterial:

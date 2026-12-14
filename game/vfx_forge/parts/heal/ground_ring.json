@@ -1,0 +1,10 @@
+{
+  "label": "足元の光の輪",
+  "category": "回復",
+  "emitters": [],
+  "shapes": [
+    { "kind": "rings", "count": 2, "ground": "always", "radius": 0.42, "step": 0.12, "interval": 0.35,
+      "dur": 1.1, "dur_step": 0.2, "thick": 0.05, "intensity": 2.0 },
+    { "kind": "light", "lift": 0.03, "radius": 0.5, "color": "mid", "intensity": 1.6, "envelope": "in_out" }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "label": "当たった所から広がる輪",
+  "category": "ヒット",
+  "emitters": [],
+  "shapes": [
+    {
+      "kind": "rings",
+      "count": 1,
+      "radius": 0.32,
+      "step": 0.12,
+      "interval": 0.05,
+      "dur": 0.22,
+      "dur_step": 0.08,
+      "intensity": 1.2,
+      "thick": 0.03,
+      "ground": "never"
+    }
+  ]
+}

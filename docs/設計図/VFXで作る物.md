@@ -1,6 +1,6 @@
 # SKILLVFXFORGE で作る物 v0.1 — 2026-12-14
 
-決まり:数字は skill-vfx-forge の `effects/*.json`。Godot に書き出して、ゲームの `game/assets/vfx/<名前>.tscn` に置く(置けば `scripts/battle/board_fx.gd` がそのまま出す。出す場所は board_config.gd の VFX_SPOTS:sew・light・shine・enemy_hit・combo)。色はパレットの「エフェクト 16 色」と「もどった色」から。光る物はランタンと味方の技だけ(敵は暗い色)。
+決まり:数字は skill-vfx-forge の `effects/tomoshi/*.json`(ゲーム専用の部品は `parts/tomoshi/`)。`skill_vfx_forge --export-godot effects/tomoshi <douji-no-itt>/game` で `game/vfx_forge/` に書き出す(中の .gd・シェーダーは forge の物。直さない)。出すのは `scripts/battle/board_fx.gd`、場所と大きさは board_config.gd の VFX_SCALE・VFX_SPOTS。色はパレットの「エフェクト 16 色」と「もどった色」から。光る物はランタンと味方の技だけ(敵は暗い色)。
 時間は 予兆 → ヒット → 余韻 の 3 つに分ける。ターンの解決は速く見せたいので、1 つ 0.6 秒以内。
 
 | 順 | エフェクト | いつ | ねらい |
@@ -12,3 +12,13 @@
 | 5 | 敵の一撃(ねずみ・兵隊) | 敵の行動 | 暗い色。予告のマスにだけ落ちる |
 | 6 | 色がもどる | 戦いに勝った | 勝ったマスから外へ、色が 1 段ずつ広がる(色の広がりは盤の仕上げで済み。粒や光を足すなら forge で) |
 | 7 | 予告のマス | ずっと | マスの色が ゆっくり息をする(記号は使わない)(盤の印のシェーダーで済み) |
+
+## できた物(2026-12-14・forge のブランチ claude/project-thread-jphek9。書き出しの仕組みは forge の claude/project-thread-bit63n)
+| 名前 | 中身(forge の部品) | 出る所 |
+|---|---|---|
+| sew | 糸の縫い目 3 本(tomoshi/thread/stitch)・当たりの火花・光の星・輪 | 攻撃が当たった敵(攻撃の向きに) |
+| combo | 切り上げ + 縫い目 + 大きな星と輪 | 連携の攻撃 |
+| light | 足もとの光の輪・光の幕・のぼる火の粉・またたく星(ランタンの色) | 灯すの人形 |
+| shine | 広がる輪・のぼる光の線(紙の黄) | ずらした後の予告のマス |
+| enemy_hit | 暗いむらさきの輪 2 つと影の煙(tomoshi/enemy/drop) | 敵の一撃の予告のマス |
+| restore | 金の輪・はじける光・星 | 色がもどる始まり(最後にたおした敵のマス) |

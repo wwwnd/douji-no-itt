@@ -1,0 +1,10 @@
+{
+  "label": "のぼる光の線",
+  "category": "回復",
+  "emitters": [
+    { "rate": 55, "envelope": "in_out", "shape": "ring", "axis": "up", "radius": 0.15, "dir": "up", "spread": 0.05,
+      "speed": [0.9, 1.6], "life": [0.35, 0.7], "size": [0.004, 0.003], "type": "spark",
+      "heat": 1.4, "drag": 0.4, "stretch": 0.12, "keep_size": true }
+  ],
+  "shapes": []
+}

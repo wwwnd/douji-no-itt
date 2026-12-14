@@ -1,0 +1,51 @@
+{
+  "label": "斬撃の軌跡(左下から右上へ切り上げ)",
+  "category": "斬撃",
+  "emitters": [],
+  "shapes": [
+    {
+      "kind": "slash",
+      "lift": 0.32,
+      "radius": 0.42,
+      "width": 0.2,
+      "from": 240,
+      "to": 60,
+      "roll": 10,
+      "lean": 20,
+      "yaw": 15,
+      "swing": 0.11,
+      "fade": 0.1,
+      "peak": 0.72,
+      "intensity": 1.6,
+      "core": 1.4,
+      "streaks": 0.7,
+      "seed": 1.0
+    },
+    {
+      "kind": "slash",
+      "lift": 0.32,
+      "radius": 0.425,
+      "width": 0.06,
+      "from": 240,
+      "to": 60,
+      "lean": 20,
+      "yaw": 15,
+      "swing": 0.11,
+      "fade": 0.05,
+      "peak": 0.85,
+      "intensity": 1.2,
+      "core": 2.5,
+      "streaks": 0.2,
+      "seed": 4.0,
+      "roll": 10
+    },
+    {
+      "kind": "light",
+      "lift": 0.3,
+      "radius": 0.6,
+      "intensity": 1.5,
+      "color": "hot",
+      "envelope": "burst"
+    }
+  ]
+}

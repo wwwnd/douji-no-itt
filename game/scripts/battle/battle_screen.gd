@@ -1026,12 +1026,14 @@ func _play_event(ev: Dictionary) -> float:
 		"guard":
 			ps[ev["who"]]["block"] = ev["block"]
 			Sfx.play(self, "kindle")
+			board.fx_doll("light", ev["who"])
 			_float(board.dolls[ev["who"]].position, tr("守り %d") % ev["block"], T.C_TEXT_GOOD)
 			_refresh()
 			return T.EV_SHORT
 		"shift":
 			es[ev["enemy"]]["intent"] = ev["intent"]
 			Sfx.play(self, "shine")
+			board.fx_tiles("shine", ev["intent"])
 			_log(tr("%s が予告をずらした") % tr(_doll_name(ev["who"])))
 			_refresh()
 			return T.EV_SHORT
@@ -1039,7 +1041,7 @@ func _play_event(ev: Dictionary) -> float:
 			var e: Dictionary = es[ev["enemy"]]
 			e["hp"] = maxi(0, e["hp"] - ev["damage"])
 			var s := "-%d" % ev["damage"]
-			board.anim_attack(ev["who"], ev["enemy"], T.EV_HIT)
+			board.anim_attack(ev["who"], ev["enemy"], T.EV_HIT, ev["combo"])
 			Sfx.play(self, "combo" if ev["combo"] else "sew")
 			_float(board.enemies[ev["enemy"]].position, s, T.C_TEXT_WARM, tr("連携") if ev["combo"] else "")
 			_refresh()
@@ -1050,6 +1052,7 @@ func _play_event(ev: Dictionary) -> float:
 			return board.anim_enemy_down(ev["enemy"], T.EV_HIT)
 		"enemy_attack":
 			board.anim_enemy_strike(ev["enemy"], T.EV_HIT)
+			board.fx_tiles("enemy_hit", es[ev["enemy"]]["intent"])
 			Sfx.play(self, "enemy_attack")
 			var hurt_me := false; var blocked_me := false
 			for h in ev["hits"]:

@@ -1,0 +1,37 @@
+{
+  "label": "攻撃の向きに飛び散る火花",
+  "category": "ヒット",
+  "emitters": [
+    {
+      "burst": true,
+      "count": 70,
+      "radius": 0.02,
+      "dir": "cast",
+      "spread": 0.9,
+      "speed": [1.2, 3.4],
+      "life": [0.15, 0.45],
+      "size": [0.005, 0.002],
+      "type": "spark",
+      "heat": 1.9,
+      "drag": 3.5,
+      "gravity": 2.5,
+      "stretch": 0.05,
+      "keep_size": true
+    },
+    {
+      "burst": true,
+      "count": 40,
+      "radius": 0.02,
+      "spread": 3.14,
+      "speed": [0.5, 1.6],
+      "life": [0.1, 0.3],
+      "size": [0.004, 0.002],
+      "type": "spark",
+      "heat": 1.7,
+      "drag": 4.0,
+      "gravity": 1.5,
+      "keep_size": true
+    }
+  ],
+  "shapes": []
+}

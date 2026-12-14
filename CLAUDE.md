@@ -28,6 +28,7 @@
 - クロスプレイの試し(Web 版=スマホ 844×390・タッチ ⇄ サーバー ⇄ ネイティブ=PC 1920×1080・キーボードで 1 戦):`bash tools/test_crossplay.sh`(最後に「OK n・NG m」・絵 `/tmp/cross/phone_*.png`・`pc_*.png`)
 - 画面つきの通し(サーバー + 窓つきの客 2 つが自動で部屋 → 勝ち負け → もう一度で 2 戦目、通信なしでわざと負ける `--lose` → /tmp/lose.png):`bash tools/test_play2.sh`/ブラウザ版も:`bash tools/test_web.sh`(書き出し → 頭なしの Chrome ⇄ サーバー ⇄ Godot)
 - 盤の見た目と演出を撮る(入り・攻撃・色がもどる・夜・切り替わり・敵とマスの明るさの差):`xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 1688x780 res://tests/board_shot.tscn -- --out=/tmp/fx`
+- 技の光を作り直す:skill-vfx-forge で `effects/tomoshi/*.json` を直し、`xvfb-run -a build/bin/skill_vfx_forge --export-godot effects/tomoshi <このリポジトリ>/game`(ログ `godot export result: OK`)→ `--import`
 - 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒)
 - 釣り合いの試し(敵の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd 2>&1 | grep ターン`(平均ターン・2 人の HP の減り)
 - 効果音を作り直す(合成・`game/assets/sfx/*.ogg`):`python3 tools/make_sfx.py`(試聴用の wav も:`--wav /tmp/sfx`)。一覧は `docs/設計図/効果音.md`

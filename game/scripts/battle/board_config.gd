@@ -5,8 +5,8 @@ extends RefCounted
 
 const MODEL_DIR := "res://assets/3d/"
 const PIX_H := 360               # 縦のドット数(横は画面の形で広げる)
-const COLOR_LEVELS := 7.0        # 1 色あたりの段(盤の印が読めるよう、タイトルより 1 段多い)
-const DITHER := 0.6
+const COLOR_LEVELS := 12.0        # 1 色あたりの段(タイトルと同じ。点々のざらつきを減らす)
+const DITHER := 0.0
 const SATURATION := 0.88
 const VIGNETTE := 0.45
 const SHADE_BANDS := 4.0
@@ -55,7 +55,7 @@ const EDGE_W := 0.028            # 縁の太さ(m。縦 360 ドットで約 1 �
 ## 地平の夕日のにじみ(盤のうしろの空)
 const HORIZON_GLOW := Color(0.20, 0.09, 0.06)
 ## ランタンのゆらぎ(火の明るさが ゆっくり ゆれる。「おさえる」の設定では止める)
-const LANTERN_FLICKER := 0.10                   # ±10 %
+const LANTERN_FLICKER := 0.04                   # ±4 %(ディザの点がちかちかしないよう小さく)
 const LANTERN_FLICKER_SEC := Vector2(0.8, 1.3)  # 波の長さ(点滅でなく、ゆるい波)
 const HALO_SIZE := 0.9                           # ランタンのまわりの光の輪(世界の大きさ)
 const HALO_A := 0.55
@@ -114,14 +114,16 @@ const INTRO_TILE_SEC := 0.28
 const INTRO_STAGGER := 0.045     # まん中からの 1 マスごとの おくれ
 const INTRO_DROP := 1.6          # どれだけ下から
 
-# ---- 技の光(SKILLVFXFORGE の Godot 書き出し)を出す場所(見直し #15)。書き出しは res://assets/vfx/<名前>.tscn ----
-const VFX_DIR := "res://assets/vfx/"
-const VFX_SPOTS := {
-	"sew": {"at": "enemy", "y": 0.5},        # 縫う:敵の胸の高さに糸の線
-	"light": {"at": "doll", "y": 0.02},      # 灯す:人形の足もとの輪(半径 0.6 マス)
-	"shine": {"at": "tile", "y": 0.16},      # 照らす:予告のマスの面
-	"enemy_hit": {"at": "tile", "y": 0.16},  # 敵の一撃:予告のマスの上の面だけ
-	"combo": {"at": "enemy", "y": 1.0},      # 連携:2 本の糸が敵の上 1.0 m で交わる
+# ---- 技の光(SKILLVFXFORGE の Godot 書き出し。res://vfx_forge/ に丸ごと置く。元の数字は skill-vfx-forge の effects/tomoshi/*.json) ----
+const VFX_DIR := "res://vfx_forge/tomoshi/"
+const VFX_SCALE := 0.85          # forge は人 1.8 m・ここは人形 1.2 m(1.0 × ACTOR_SCALE)
+const VFX_SPOTS := {             # 出す場所(どれも足もと = マスの上の面。forge の中で高さが決まっている)
+	"sew": {"y": 0.0},           # 縫う:敵に縫い目
+	"combo": {"y": 0.0, "s": 1.15},   # 連携:一段大きく
+	"light": {"y": 0.0},         # 灯す:人形の足もとの輪
+	"shine": {"y": 0.0, "s": 0.8},    # 照らす:予告のマス
+	"enemy_hit": {"y": 0.0, "s": 0.75}, # 敵の一撃:予告のマスの上だけ
+	"restore": {"y": 0.0, "s": 1.3},  # 色がもどる:最後にたおした敵のマス
 }
 
 # ---- 盤のまわりの景色(HAKO の物だけ) ----

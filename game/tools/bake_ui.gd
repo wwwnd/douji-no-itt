@@ -9,6 +9,7 @@ const ITEMS := [   # key・絵の大きさ(ドット)・板の大きさ(m)
 	{"key": "ui_panel", "px": Vector2i(256, 256), "size": Vector2(1.0, 1.0)},
 	{"key": "ui_card", "px": Vector2i(126, 180), "size": Vector2(0.7, 1.0)},
 ]
+const SCALE := 3      # 3 倍の細かさで撮る(スマホの画面は 1 pt = 3 ドット。ゲームでは UiSkin.SCALE で もとの大きさとして使う)
 const STATES := {   # 状態 → 色(tint・gain・あざやかさ・縫い目の色)
 	"normal": {"tint": Color(1, 1, 1), "gain": 1.0, "sat": 1.0, "stitch": Color(-1, -1, -1)},
 	"hover": {"tint": Color(1.08, 1.05, 1.0), "gain": 1.3, "sat": 1.0, "stitch": Color(0.95, 0.88, 0.7)},
@@ -28,7 +29,7 @@ func _ready() -> void:
 
 func _bake(it: Dictionary, st: String, s: Dictionary) -> void:
 	var vp := SubViewport.new()
-	vp.size = it["px"]; vp.transparent_bg = true; vp.own_world_3d = true
+	vp.size = it["px"] * SCALE; vp.transparent_bg = true; vp.own_world_3d = true
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)

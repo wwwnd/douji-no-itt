@@ -39,9 +39,14 @@ func _init() -> void:
 	_place_cam()
 	_build_title()
 
-## 画面の形に合わせてドットの数を決める(縦は PIX_H で固定、横だけ広げる)
-func fit(aspect: float) -> void:
-	size = Vector2i(maxi(16, int(round(W.PIX_H * aspect))), W.PIX_H)
+## 画面の形に合わせてドットの数を決める。real_h = 窓の本当の縦のドット数(スマホは 1 pt = 3 ドット)。
+## 1 ドットが画面の 整数 k ドットになるよう、縦を PIX_H に近い real_h / k にする(3.25 倍などの半端だと、ドットの大きさが ふぞろいで 粗く見える)
+func fit(aspect: float, real_h: int = 0) -> void:
+	var h := W.PIX_H
+	if real_h > 0:
+		var k := maxi(W.DOT_MIN, int(round(float(real_h) / W.PIX_H)))
+		h = int(ceil(float(real_h) / k))
+	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 
 ## 描くのを止める・始める(ゲームの間は描かない)
 func set_running(on: bool) -> void:

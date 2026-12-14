@@ -19,7 +19,7 @@ func test_text_contrast(t) -> void:
 			var img := tex.get_image()
 			var fg: Color = TEXT[st][0]
 			if key == "ui_plate_main" and st == "normal": fg = BattleTheme.C_TEXT_HI   # 決定のボタンは明るい字
-			var lit := _brightest(img, UiSkin.MARGIN[key])
+			var lit := _brightest(img, UiSkin.MARGIN[key] * UiSkin.SCALE)
 			var c := BattleTheme.contrast(fg, lit)
 			t.check(c >= TEXT[st][1], "字が読みにくい %s_%s:%.2f(ほしい %.1f 以上)" % [key, st, c, TEXT[st][1]])
 
@@ -33,8 +33,14 @@ func test_margin_fits(t) -> void:
 
 func _brightest(img: Image, m: int) -> Color:
 	var best := Color.BLACK
-	for y in range(m, img.get_height() - m, 2):
-		for x in range(m, img.get_width() - m, 2):
+	for y in range(m, img.get_height() - m, 3):
+		for x in range(m, img.get_width() - m, 3):
 			var c := img.get_pixel(x, y)
 			if c.get_luminance() > best.get_luminance(): best = c
 	return best
+
+## 絵は SCALE 倍の細かさで撮ってある(高い解像度の画面で ぼやけない)
+func test_hires(t) -> void:
+	var tex := UiSkin.texture("ui_plate", "normal")
+	if tex == null: return
+	t.check(tex.get_image().get_width() == tex.get_width() * UiSkin.SCALE, "板の絵が %d 倍の細かさ" % UiSkin.SCALE)

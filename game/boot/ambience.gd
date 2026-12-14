@@ -191,7 +191,7 @@ func _fit() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var va := s.x / maxf(1.0, s.y)
 	_mat.set_shader_parameter("aspect", va)
-	if _world: _world.fit(va)
+	if _world: _world.fit(va, get_window().size.y)
 	if _tex.is_empty(): return
 	var ta := float(_tex[0].get_width()) / maxf(1.0, float(_tex[0].get_height()))
 	# 0.94:ゆがみと息づかいで端の外を読まないよう、少しだけ寄る

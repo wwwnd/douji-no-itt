@@ -29,7 +29,7 @@ static func resolve_turn(state: Dictionary, selections: Array) -> Dictionary:
 	s["rng_state"] = rng.state
 	return {"state": s, "events": events}
 
-# 出せるカードだけ残す(手札にある・エネルギーが足りる・形が正しい)
+# 出せるカードだけ残す(手札にある・力が足りる・形が正しい)
 static func accept_plays(s: Dictionary, selections: Array, events: Array) -> Array:
 	var out := []
 	for i in s["players"].size():
@@ -67,7 +67,7 @@ static func _why_not(s: Dictionary, p: Dictionary, play) -> String:
 			return "bad_target"
 	return ""
 
-# ターンの終わり:守りを消し、手札を捨てて 5 枚引き、エネルギーを戻す
+# ターンの終わり:守りを消し、手札を捨てて 5 枚引き、力を戻す
 static func _end_turn(s: Dictionary, rng: RandomNumberGenerator, events: Array) -> void:
 	for i in s["players"].size():
 		var p: Dictionary = s["players"][i]

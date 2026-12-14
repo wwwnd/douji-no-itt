@@ -157,28 +157,44 @@ func test_full_battle() -> void:
 	check(not sa["state"]["players"][0].has("draw") and sa["state"]["players"][0].has("draw_count"), "山札の並びは送らない(枚数だけ)")
 	check(sa["state"]["players"][0]["pos"] is Vector2i, "場所は Vector2i に戻る")
 	same(sa["seconds_left"], float(Data.TURN_SECONDS), "持ち時間")
-	var state: Dictionary = sa["state"]
+	var state := play_to_end(a, b, sa["state"], true)
+	check(state["result"] in ["win", "lose"], "勝ち負けまで行く(%s)" % state["result"])
+	if server != null:
+		same(server.rooms.size(), 1, "終わった部屋は「もう一度」のために残る")
+
+# 勝ち負けまで 2 人で出しつづける。終わりの状態を返す(届かなければ {"result": ""})
+func play_to_end(a: Cl, b: Cl, state: Dictionary, careful := false) -> Dictionary:
 	var turns := 0
 	while state["result"] == "" and turns < 30:
 		turns += 1
 		a.net.send_plays(state["turn"], pick(state, 0))
-		check(not wait(b, "decided").is_empty(), "相棒が決めたことが届く(%d)" % turns)
+		var d := wait(b, "decided")
+		if careful: check(not d.is_empty(), "相棒が決めたことが届く(%d)" % turns)
 		b.net.send_plays(state["turn"], pick(state, 1))
 		var ta := wait(a, "turn")
 		var tb := wait(b, "turn")
 		if ta.is_empty() or tb.is_empty():
 			check(false, "ターン %d の結果が届かない" % turns)
-			return
-		same(var_to_str(ta), var_to_str(tb), "2 人に同じ結果(%d)" % turns)
-		same(ta["resolved"], state["turn"], "解決したターンの番号")
-		check(ta["events"].size() > 0, "できごとがある(%d)" % turns)
-		if turns <= 3:
-			check(ta["state"]["turn"] == state["turn"] + 1 or ta["state"]["result"] != "", "ターンが進む(%d)" % turns)
+			return {"result": ""}
+		if careful:
+			same(var_to_str(ta), var_to_str(tb), "2 人に同じ結果(%d)" % turns)
+			same(ta["resolved"], state["turn"], "解決したターンの番号")
+			check(ta["events"].size() > 0, "できごとがある(%d)" % turns)
+			if turns <= 3:
+				check(ta["state"]["turn"] == state["turn"] + 1 or ta["state"]["result"] != "", "ターンが進む(%d)" % turns)
 		state = ta["state"]
-	check(turns >= 3, "3 ターン以上つづいた(%d)" % turns)
-	check(state["result"] in ["win", "lose"], "勝ち負けまで行く(%s)" % state["result"])
-	if server != null:
-		same(server.rooms.size(), 0, "終わった部屋は消える")
+	if careful: check(turns >= 3, "3 ターン以上つづいた(%d)" % turns)
+	for c in [a, b]: c.inbox = c.inbox.filter(func(m): return m["t"] != "decided")
+	return state
+
+# 部屋を作って 2 人で 1 戦を終えるまで。[A, B, 終わりの状態]
+func ended_pair() -> Array:
+	var r := pair()
+	if r[2].is_empty():
+		return [r[0], r[1], {"result": ""}]
+	var st := play_to_end(r[0], r[1], r[2]["state"])
+	check(st["result"] in ["win", "lose"], "1 戦目が勝ち負けまで行く")
+	return [r[0], r[1], st]
 
 func test_join_bad_code() -> void:
 	var a := client("A")
@@ -282,3 +298,75 @@ func test_flood_kicked() -> void:
 	b.net.ws.send_text("x".repeat(NetData.MAX_MSG_BYTES + 10))
 	same(wait(b, "error").get("why"), "too_big", "大きすぎ")
 	check(closed_soon(b), "大きすぎで切る")
+
+# ---- もう一度(同じ相棒ともう 1 戦) ----
+
+func test_rematch_both_press() -> void:
+	var r := ended_pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	var code: String = a.net.code
+	var old_seed = server.rooms[code]["state"]["seed"] if server.rooms.has(code) else null
+	a.net.send_again()
+	var ga := wait(a, "again")
+	var gb := wait(b, "again")
+	same(gb.get("seat"), 0, "相棒が「もう一度」を押したと届く")
+	same(ga.get("ready"), [true, false], "押した人がわかる(自分にも届く)")
+	check(wait(a, "start", 0.3).is_empty(), "片方だけでは始まらない")
+	b.net.send_again()
+	var sa := wait(a, "start")
+	var sb := wait(b, "start")
+	check(not sa.is_empty() and not sb.is_empty(), "2 人とも押すと 2 人に start が届く")
+	if sa.is_empty() or sb.is_empty():
+		return
+	same(var_to_str(sa["state"]), var_to_str(sb["state"]), "2 戦目も 2 人に同じ状態")
+	same(sa["state"]["turn"], 1, "2 戦目はターン 1 から")
+	same(sa["state"]["result"], "", "2 戦目はまだ勝ち負けなし")
+	same(server.rooms.size(), 1, "同じ部屋のまま")
+	check(server.rooms.has(code) and server.rooms[code]["state"]["seed"] != old_seed, "新しい種で始まる")
+	same(a.net.seat, 0, "席はそのまま")
+	a.net.send_plays(1, pick(sa["state"], 0))
+	b.net.send_plays(1, pick(sb["state"], 1))
+	same(wait(a, "turn").get("resolved"), 1, "2 戦目のターンが進む")
+
+func test_rematch_partner_leaves() -> void:
+	var r := ended_pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	a.net.send_again()
+	wait(b, "again")
+	b.net.leave()
+	same(wait(a, "closed").get("why"), "partner_left", "相棒が「タイトルへ」で出たと知らせる")
+	same(server.rooms.size(), 0, "相棒が出たら部屋は消える")
+
+func test_rematch_partner_disconnects() -> void:
+	var r := ended_pair()
+	r[1].net.close()
+	same(wait(r[0], "closed").get("why"), "partner_left", "終わったあとに相棒が切れても知らせる")
+
+func test_rematch_room_expires() -> void:
+	var r := ended_pair()
+	var a: Cl = r[0]
+	offset += NetData.REMATCH_SECONDS - 5
+	pump_for(0.1)
+	same(server.rooms.size(), 1, "%d 秒までは部屋が残る" % int(NetData.REMATCH_SECONDS))
+	a.net.send_again()
+	offset += 10
+	same(wait(a, "closed").get("why"), "rematch_timeout", "%d 秒で部屋が消えると知らせる" % int(NetData.REMATCH_SECONDS))
+	same(server.rooms.size(), 0, "%d 秒で部屋が消える" % int(NetData.REMATCH_SECONDS))
+
+func test_again_only_after_end() -> void:
+	var r := pair()
+	r[0].net.send_again()
+	same(wait(r[0], "error").get("why"), "not_ended", "戦いの途中の「もう一度」は受けない")
+
+func test_select_after_end() -> void:
+	var r := ended_pair()
+	r[0].net.send_plays(r[2].get("turn", 1), [])
+	same(wait(r[0], "error").get("why"), "ended", "終わったあとの決定は受けない")
+
+func test_old_version_refused() -> void:
+	var a := client("A")
+	a.net.ws.send_text(JSON.stringify({"v": NetData.VERSION - 1, "t": "create"}))
+	same(wait(a, "error").get("why"), "version", "古い版の客は断る")
+	check(closed_soon(a), "古い版の客は切る")

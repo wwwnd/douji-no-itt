@@ -114,6 +114,9 @@ func _gone(id: int) -> void:
 	var seat: Dictionary = room["seats"][p["seat"]]
 	if seat["peer"] != id:
 		return
+	if _ended(room):   # 勝ち負けのあとに切れた = 部屋を出た
+		_leave_room(room, p["seat"])
+		return
 	seat["peer"] = -1
 	seat["gone_at"] = now
 	_log("部屋 %s:席 %d が切れた" % [room["code"], p["seat"]])
@@ -133,6 +136,10 @@ func _handle(id: int, msg: Dictionary) -> void:
 			_select(id, msg)
 		"preview":
 			_preview(id, msg)
+		"again":
+			_again(id)
+		"leave":
+			_leave(id)
 		"ping":
 			_send(id, "pong")
 		_:
@@ -148,7 +155,7 @@ func _create(id: int) -> void:
 	var code := ""
 	while code == "" or rooms.has(code):
 		code = str(_rng.randi_range(0, 10 ** NetData.CODE_DIGITS - 1)).pad_zeros(NetData.CODE_DIGITS)
-	var room := {"code": code, "state": {}, "picks": [null, null], "deadline": 0.0,
+	var room := {"code": code, "state": {}, "picks": [null, null], "deadline": 0.0, "again": [false, false],
 		"seats": [_new_seat(id), {"peer": -1, "token": "", "gone_at": -1.0}]}
 	rooms[code] = room
 	_seat_peer(id, room, 0)
@@ -187,6 +194,8 @@ func _rejoin(id: int, code, token) -> void:
 			_send(id, "room", {"code": code, "seat": i, "token": token})
 			if not room["state"].is_empty():
 				_send(id, "state", _state_body(room))
+			if _ended(room) and room["again"].has(true):
+				_send(id, "again", {"seat": room["again"].find(true), "ready": room["again"]})
 			_to_room(room, "partner", {"seat": i, "status": "back"}, id)
 			return
 	_send(id, "error", {"why": "bad_token"})
@@ -199,6 +208,9 @@ func _select(id: int, msg: Dictionary) -> void:
 	var room = _room_of(id)
 	if room == null or room["state"].is_empty():
 		_send(id, "error", {"why": "not_started"})
+		return
+	if _ended(room):
+		_send(id, "error", {"why": "ended"})
 		return
 	var seat: int = peers[id]["seat"]
 	if msg.get("turn") != room["state"]["turn"]:
@@ -222,6 +234,34 @@ func _preview(id: int, msg: Dictionary) -> void:
 	if room != null:
 		_to_room(room, "preview", {"seat": peers[id]["seat"], "plays": plays}, id)
 
+# 勝ち負けのあとの「もう一度」。2 人とも押したら同じ部屋・同じ席で新しい種の 2 戦目
+func _again(id: int) -> void:
+	var room = _room_of(id)
+	if room == null or not _ended(room):
+		_send(id, "error", {"why": "not_ended"})
+		return
+	var seat: int = peers[id]["seat"]
+	room["again"][seat] = true
+	_to_room(room, "again", {"seat": seat, "ready": room["again"]})
+	if room["again"][0] and room["again"][1]:
+		_start(room)
+
+# 部屋を出る(勝ち負けのあとの「タイトルへ」)。残った人に知らせて部屋を消す
+func _leave(id: int) -> void:
+	var room = _room_of(id)
+	if room == null:
+		return
+	_leave_room(room, peers[id]["seat"])
+
+func _leave_room(room: Dictionary, seat: int) -> void:
+	_log("部屋 %s:席 %d が出た" % [room["code"], seat])
+	var s: Dictionary = room["seats"][seat]
+	if peers.has(s["peer"]):
+		peers[s["peer"]]["room"] = ""
+		peers[s["peer"]]["seat"] = -1
+	s["peer"] = -1
+	_close_room(room, "partner_left")
+
 # ---- 部屋 ----
 
 func _new_seat(id: int) -> Dictionary:
@@ -236,9 +276,14 @@ func _room_of(id: int):
 	var code: String = peers[id]["room"]
 	return rooms.get(code)
 
+func _ended(room: Dictionary) -> bool:
+	return not room["state"].is_empty() and room["state"]["result"] != ""
+
 func _start(room: Dictionary) -> void:
 	room["state"] = Setup.new_battle(_rng.randi())
 	room["deadline"] = now + Data.TURN_SECONDS
+	room["picks"] = [null, null]
+	room["again"] = [false, false]
 	_log("部屋 %s:戦いが始まった" % room["code"])
 	_to_room(room, "start", _state_body(room))
 
@@ -256,9 +301,9 @@ func _resolve(room: Dictionary) -> void:
 	body["resolved"] = turn
 	body["events"] = r["events"]
 	_to_room(room, "turn", body)
-	if room["state"]["result"] != "":
+	if room["state"]["result"] != "":   # 終わり:部屋は REMATCH_SECONDS 残す(もう一度を待つ)
 		_log("部屋 %s:%s" % [room["code"], room["state"]["result"]])
-		_close_room(room, "")
+		room["deadline"] = now + NetData.REMATCH_SECONDS
 
 func _tick_room(code: String) -> void:
 	var room: Dictionary = rooms[code]
@@ -267,7 +312,11 @@ func _tick_room(code: String) -> void:
 		if seat["peer"] == -1 and seat["gone_at"] >= 0.0 and now - seat["gone_at"] > NetData.REJOIN_SECONDS:
 			_close_room(room, "partner_timeout")
 			return
-	if not room["state"].is_empty() and now >= room["deadline"]:
+	if _ended(room):
+		if now >= room["deadline"]:
+			_log("部屋 %s:もう一度が来なかった" % code)
+			_close_room(room, "rematch_timeout")
+	elif not room["state"].is_empty() and now >= room["deadline"]:
 		_resolve(room)  # 時間切れ:出していない人は「出さない」
 
 func _close_room(room: Dictionary, why: String) -> void:

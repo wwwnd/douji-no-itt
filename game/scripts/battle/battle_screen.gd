@@ -1,11 +1,12 @@
 extends Control
 class_name BattleScreen
 ## 戦いの画面(docs/設計図/画面とボタン.md の置き方)。サーバーが正:選んだカードを送り、届いた {state, events} を見せるだけ。
-##  左:3D の盤(マスをタップしてねらう)/下:手札 5 枚/右下:決定/左下:取り消し・山札/上の帯:HP・エネルギー・残り秒・相棒の選んでいる札。
+##  左:3D の盤(マスをタップしてねらう)/下:手札 5 枚/右下:決定/左下:取り消し・山札/上の帯:HP・力・残り秒・相棒の選んでいる札。
 ## net は net/net_client.gd(本番)か scripts/battle/local_net.gd(通信なしの試し)。どちらも poll()・send_plays()・send_preview()・seat を持つ。
 ## 色・大きさ・置き方の数字は scripts/ui/battle_theme.gd(T)、盤の 3D は scripts/battle/board_config.gd。
 
-signal finished(action: String)     # "again"(もう一度)/"title"(タイトルへ)
+signal finished(action: String)     # "title"(タイトルへ)/"room"(相棒が出た・部屋が閉じた → 部屋の画面。わけは leave_note)
+signal rematch(net, seat: int, msg: Dictionary)   # 2 人とも「もう一度」→ 同じ部屋の 2 戦目の "start"
 signal menu_requested
 
 const T := preload("res://scripts/ui/battle_theme.gd")
@@ -30,6 +31,10 @@ var plays := []            # 選んだカード [{card, dir?, target?, idx}](idx
 var pending := {}          # 向き・ねらいを待っているカード {card, idx, need: "dir"/"target"/"shift_dir", target?}
 var partner_plays := []
 var auto := false          # 自動の手(試し)
+var auto_lose := false     # 自動の手を「わざと負ける」に(--lose)
+var leave_note := ""       # 部屋の画面に出す知らせ(相棒が出た など)
+var again_sent := false
+var _rematch_msg := {}
 var auto_delay := 0.25
 var log_lines: Array[String] = []
 var result_action := ""    # 試し用:勝ち負けの画面が出たら "win"/"lose"
@@ -81,6 +86,7 @@ func _ready() -> void:
 ## 戦いを始める。msg = サーバーの "start" か "state"
 func start(n, my_seat: int, msg: Dictionary) -> void:
 	net = n; seat = my_seat
+	_queue = msg.get("_queue", [])
 	_apply_state_msg(msg)
 	_log("戦いが始まった。あなたは %s" % _doll_name(seat))
 	_show_banner(tr("ターン %d") % turn)
@@ -230,9 +236,9 @@ func _build_result() -> void:
 	lbl_result_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(lbl_result); col.add_child(lbl_result_sub)
 	btn_again = T.button("もう一度", Vector2(140, T.TAP_PT), true)
-	btn_again.pressed.connect(func(): finished.emit("again"))
+	btn_again.pressed.connect(press_again)
 	btn_title = T.button("タイトルへ", Vector2(140, T.TAP_PT))
-	btn_title.pressed.connect(func(): finished.emit("title"))
+	btn_title.pressed.connect(press_title)
 	result_layer.add_child(btn_again); result_layer.add_child(btn_title)
 
 # ---- 押せる物の一覧(点検のテストが使う) ----
@@ -259,10 +265,17 @@ func _process(dt: float) -> void:
 		seconds_left = maxf(0.0, seconds_left - dt)
 		lbl_timer.text = tr("ターン %d・残り %d 秒") % [turn, ceili(seconds_left)]
 	for msg in net.poll():
-		if busy and msg["t"] in ["turn", "state", "start"]: _queue.append(msg)
-		else: _handle(msg)
-	if not busy and not _queue.is_empty():
+		if _rematch_msg.is_empty() and not (busy and msg["t"] in ["turn", "state", "start"]): _handle(msg)
+		else: _queue.append(msg)
+	if not busy and not _queue.is_empty() and _rematch_msg.is_empty():
 		_handle(_queue.pop_front())
+	if not _rematch_msg.is_empty():     # 2 戦目:あとに届いた分は次の画面へ渡す
+		var m := _rematch_msg
+		m["_queue"] = _queue.duplicate()
+		var n = net
+		net = null; _queue.clear(); _rematch_msg = {}
+		rematch.emit(n, seat, m)
+		return
 	if net.has_method("is_closed") and net.is_closed() and state.get("result", "") == "" and _closed_why == "":
 		_lost_connection()
 	if auto and not busy and not _auto_busy: _auto_step()
@@ -270,7 +283,14 @@ func _process(dt: float) -> void:
 func _handle(msg: Dictionary) -> void:
 	match msg["t"]:
 		"start", "state":
+			if msg["t"] == "start" and result_action != "":   # もう一度:同じ部屋の 2 戦目(_process で次の画面へ)
+				_rematch_msg = msg
+				return
 			_apply_state_msg(msg)
+		"again":
+			if msg["seat"] != seat and result_action != "":
+				lbl_result_sub.text = tr("相棒は「もう一度」を押した")
+				_log("相棒は「もう一度」を押した")
 		"turn":
 			_play_turn(msg)
 		"decided":
@@ -283,7 +303,8 @@ func _handle(msg: Dictionary) -> void:
 			_show_banner(tr("相棒の通信が切れた(%d 秒まで待つ)") % 60 if msg["status"] == "left" else tr("相棒がもどった"))
 		"closed":
 			_closed_why = str(msg.get("why", ""))
-			_show_result("closed")
+			if result_action in ["win", "lose"]: _partner_gone()
+			else: _show_result("closed")
 		"room":
 			pass
 		"error":
@@ -457,7 +478,7 @@ func _refresh() -> void:
 	var pa: Dictionary = state["players"][1 - seat]
 	lbl_me.text = tr("%s(あなた)HP %d/%d 守り %d") % [tr(_doll_name(seat)), me["hp"], Data.DOLLS[me["doll"]]["hp"], me["block"]]
 	var el := _energy_left()
-	lbl_energy.text = tr("エネルギー %d/%d") % [maxi(el, 0), Data.ENERGY]
+	lbl_energy.text = "%s %d/%d" % [tr(T.WORD_POWER), maxi(el, 0), Data.ENERGY]
 	lbl_timer.text = tr("ターン %d・残り %d 秒") % [turn, ceili(seconds_left)]
 	var pp := []
 	for p in partner_plays: pp.append(_play_text(p))
@@ -498,7 +519,7 @@ func _refresh() -> void:
 		(col.get_child(1) as Label).text = tr(KIND_NAME[card["kind"]])
 		(col.get_child(2) as Label).text = tr(card["name"])
 		(col.get_child(3) as Label).text = _card_desc(card)
-		(col.get_child(4) as Label).text = (tr("%d 番め") % order[i]) if sel else tr("力 %d") % card["cost"]
+		(col.get_child(4) as Label).text = (tr("%d 番め") % order[i]) if sel else "%s %d" % [tr(T.WORD_POWER), card["cost"]]
 		T.set_selected(b, sel)
 		b.disabled = not can_choose() or (not sel and el < card["cost"])
 		for l in [col.get_child(1), col.get_child(2), col.get_child(3)]:
@@ -682,6 +703,34 @@ func _show_result(r: String) -> void:
 	print("[battle %d] RESULT %s" % [seat, r])
 	_refresh()
 
+## 勝ち負けのあと:もう一度(相棒も押すと同じ部屋で 2 戦目)
+func press_again() -> void:
+	if again_sent: return
+	if net == null or not net.has_method("send_again") or _closed_why != "":
+		finished.emit("room"); return
+	again_sent = true
+	net.send_again()
+	btn_again.disabled = true
+	lbl_result_sub.text = tr("相棒を待っている")
+	_log("もう一度を押した")
+
+func press_title() -> void:
+	if net != null and net.has_method("leave") and net.is_open():
+		net.leave(); net.close()
+	net = null
+	finished.emit("title")
+
+## 勝ち負けのあとに相棒が出た・部屋が閉じた → 知らせて部屋の画面へ
+func _partner_gone() -> void:
+	leave_note = tr("相棒がタイトルへもどった") if _closed_why == "partner_left" else tr("時間が過ぎて部屋が閉じた")
+	lbl_result_sub.text = leave_note
+	btn_again.disabled = true
+	_log(leave_note)
+	if net: net.close()
+	net = null
+	await get_tree().create_timer(T.NOTE_SEC).timeout
+	if is_inside_tree(): finished.emit("room")
+
 var _reconnect_at := 0.0
 var _reconnect_until := -1.0
 
@@ -710,7 +759,7 @@ func _wait_open_rejoin() -> void:
 func _auto_step() -> void:
 	if not can_choose(): return
 	_auto_busy = true
-	var plan := AutoPlayer.plan(state, seat)
+	var plan := AutoPlayer.plan(state, seat, auto_lose)
 	for p in plan:
 		await get_tree().create_timer(auto_delay).timeout
 		if not can_choose(): break

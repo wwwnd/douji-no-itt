@@ -70,3 +70,11 @@ func send_plays(turn: int, plays: Array) -> void:
 
 func send_preview(plays: Array) -> void:
 	send("preview", {"plays": plays})
+
+# 勝ち負けのあと:「もう一度」(2 人とも送ると同じ部屋で 2 戦目の "start")
+func send_again() -> void:
+	send("again")
+
+# 勝ち負けのあと:部屋を出る(相棒に "closed" partner_left)
+func leave() -> void:
+	send("leave")

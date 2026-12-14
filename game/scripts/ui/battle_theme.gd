@@ -30,7 +30,7 @@ const FS_BIG_PT := 26.0          # 大きな数字(あいことば・残り秒)
 const FS_RESULT_PT := 40.0       # 勝ち負け
 
 # ---- 戦いの画面の置き方(pt) ----
-const BAND_H_PT := 26.0          # 上の帯(HP・エネルギー・残り秒・相棒)
+const BAND_H_PT := 26.0          # 上の帯(HP・力・残り秒・相棒)
 const CARD_PT := Vector2(60, 84) # 手札 1 枚
 const DECIDE_PT := Vector2(72, 56)
 const SIDE_BTN_PT := 48.0        # 左下(取り消し・山札)
@@ -49,6 +49,10 @@ const EV_HIT := 0.45
 const EV_SHORT := 0.25
 const EV_MAX := 0.6              # 1 つのできごとの見せる時間の上限
 const FLOAT_SEC := 0.55
+const NOTE_SEC := 2.5            # 勝ち負けのあと「相棒が出た」を見せてから部屋の画面へ
+
+# ---- 呼び方(英語は i18n.gd) ----
+const WORD_POWER := "力"         # カードに使う量。上の帯「力 3/3」と札の「力 1」の両方がこれ(英語 Power)
 
 # ---- 色:字 ----
 const C_TEXT := Color(0.93, 0.89, 0.80)        # ふつうの字(古い紙の色。純白は使わない)

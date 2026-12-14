@@ -25,7 +25,7 @@
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。game/ の全部の .gd が読めるかも見る)
 - 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`
 - 画面の点検(3 つの iPhone の大きさで押せる物・字・色の差を数字で・画面を撮る):`bash tools/test_ui.sh`(最後に「OK n・NG m」・一覧 `/tmp/ui_sheet.png`)
-- 画面つきの通し(サーバー + 窓つきの客 2 つが自動で部屋 → 勝ち負け):`bash tools/test_play2.sh`/ブラウザ版も:`bash tools/test_web.sh`(書き出し → 頭なしの Chrome ⇄ サーバー ⇄ Godot)
+- 画面つきの通し(サーバー + 窓つきの客 2 つが自動で部屋 → 勝ち負け → もう一度で 2 戦目、通信なしでわざと負ける `--lose` → /tmp/lose.png):`bash tools/test_play2.sh`/ブラウザ版も:`bash tools/test_web.sh`(書き出し → 頭なしの Chrome ⇄ サーバー ⇄ Godot)
 - 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒)
 - 釣り合いの試し(敵の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd 2>&1 | grep ターン`(平均ターン・2 人の HP の減り)
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)

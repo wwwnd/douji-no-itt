@@ -22,6 +22,7 @@ var _want := ""            # つながったら送る:"create" / "join"
 var _open_deadline := 0.0
 var auto := ""             # 試し:"create" / "join"
 var auto_code_file := ""   # 試し:作った人があいことばを書く・入る人が読むファイル
+var first_notice := ""     # はじめに出す知らせ(勝ち負けのあと相棒が出た など)
 
 var title: Label
 var notice: Label
@@ -85,6 +86,7 @@ func _ready() -> void:
 	add_child(lbl_server)
 	get_viewport().size_changed.connect(_layout)
 	_set_mode(Mode.MENU)
+	notice.text = first_notice
 	if auto == "create": press_create.call_deferred()
 	elif auto == "join": _auto_join.call_deferred()
 

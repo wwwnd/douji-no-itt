@@ -1,19 +1,21 @@
 extends Control
 ## ゲームの本体の入口(タイトルの「ゲーム開始」で来る)。部屋の画面(scripts/room_screen.gd)→ 戦いの画面(scripts/battle/battle_screen.gd)
-## → 勝ち負け →「もう一度」で部屋の画面・「タイトルへ」でタイトル。
+## → 勝ち負け →「もう一度」(2 人とも押すと同じ部屋で 2 戦目)・「タイトルへ」でタイトル。相棒が出たら知らせて部屋の画面。
 ## オープニングとのつなぎで、することは 4 つ(テンプレートの決まり):
 ##  1. Keys.ensure() を最初に呼ぶ(操作の割り当て)。
 ##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)を stop_now() で止める。
 ##  3. SaveGame.start_mode("new" / "continue")を見て、始め方を決める(いまは 1 戦だけなので、どちらも部屋の画面から)。
 ##  4. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で保存して終わる。
 ## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join と --auto-code=ファイル(自動で部屋を作る・入る・カードを出す)/
-##   --auto-quit(勝ち負けが出たら終わる)/--local(通信なしで、手もとのルールと自動の相棒で 1 戦)/--shot=ファイル(勝ち負けで画面を撮る)/--shot-battle=ファイル(戦いの途中の画面)
+##   --auto-quit(勝ち負けが出たら終わる)/--local(通信なしで、手もとのルールと自動の相棒で 1 戦)/--shot=ファイル(勝ち負けで画面を撮る)/--shot-battle=ファイル(戦いの途中の画面)/
+##   --auto-again(勝ち負けのあと「もう一度」を押し、2 戦目が始まったら --shot-again=ファイル を撮って終わる)/--lose(自動の手がわざと負ける。--local なら相棒も)
 
 var settings: SettingsPanel
 var _fade: ColorRect
 var room: RoomScreen
 var battle: BattleScreen
 var _args := {}
+var _round := 0
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -43,8 +45,9 @@ func _ready() -> void:
 		if arg.begins_with("--game-title="):
 			get_tree().create_timer(float(arg.substr(13))).timeout.connect(_to_title)
 
-func _open_room() -> void:
+func _open_room(note := "") -> void:
 	room = RoomScreen.new()
+	room.first_notice = note
 	room.auto = _args.get("auto", "")
 	room.auto_code_file = _args.get("auto-code", "")
 	room.started.connect(_start_battle)
@@ -53,13 +56,18 @@ func _open_room() -> void:
 
 func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	if room: room.queue_free(); room = null
+	if battle: battle.queue_free(); battle = null
+	_round += 1
 	battle = BattleScreen.new()
 	battle.auto = _args.has("auto") or _args.has("local")
+	battle.auto_lose = _args.has("lose")
 	battle.finished.connect(_battle_done)
+	battle.rematch.connect(_start_battle)
 	battle.menu_requested.connect(settings.toggle)
 	add_child(battle); move_child(battle, 0)
 	battle.start(net, seat, msg)
-	if _args.has("auto-quit") or _args.has("shot"): _watch_result()
+	if _round >= 2 and _args.has("auto-again"): _watch_rematch()
+	elif _args.has("auto-quit") or _args.has("shot"): _watch_result()
 	if _args.has("shot-battle"):      # 試し:戦いが始まって少しあとの画面
 		await get_tree().create_timer(float(_args.get("shot-battle-sec", "2.0"))).timeout
 		if battle: get_viewport().get_texture().get_image().save_png(_args["shot-battle"])
@@ -67,6 +75,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 func _start_local() -> void:
 	var LocalNet := load("res://scripts/battle/local_net.gd")
 	var n = LocalNet.new(int(_args.get("seed", "7")), 0)
+	n.lose = _args.has("lose")
 	_start_battle(n, 0, n.start_msg())
 
 func _watch_result() -> void:
@@ -76,12 +85,23 @@ func _watch_result() -> void:
 	if _args.has("shot"):
 		get_viewport().get_texture().get_image().save_png(_args["shot"])
 	print("AUTO RESULT ", battle.result_action if battle else "none")
+	if _args.has("auto-again") and battle and battle.result_action in ["win", "lose"]:
+		battle.press_again()     # 2 人とも押すと 2 戦目(_watch_rematch)
+		return
 	if _args.has("auto-quit"): get_tree().quit(0 if battle and battle.result_action in ["win", "lose"] else 1)
 
+## 試し:2 戦目が始まったら少し待って撮り、終わる
+func _watch_rematch() -> void:
+	await get_tree().create_timer(2.5).timeout
+	if _args.has("shot-again") and battle: get_viewport().get_texture().get_image().save_png(_args["shot-again"])
+	print("AUTO REMATCH START round %d turn %d" % [_round, battle.turn if battle else -1])
+	if _args.has("auto-quit"): get_tree().quit(0 if battle and battle.result_action == "" else 1)
+
 func _battle_done(action: String) -> void:
+	var note := battle.leave_note if battle else ""
 	if battle: battle.queue_free(); battle = null
 	if action == "title": _to_title()
-	else: _open_room()
+	else: _open_room(note)
 
 func _save() -> void:
 	SaveGame.write({"version": 1})     # いまは 1 戦だけ(持ちこす物はまだ無い)

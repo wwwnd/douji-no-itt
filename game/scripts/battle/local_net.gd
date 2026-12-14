@@ -14,10 +14,13 @@ var code := "0000"
 var url := ""
 var full := {}          # ルールの本当の状態
 var picks := [null, null]
+var lose := false       # 相棒の自動の手も「わざと負ける」(--lose の試し)
+var _seed := 7
 var _out := []
 
 func _init(seed_value := 7, my_seat := 0) -> void:
 	seat = my_seat
+	_seed = seed_value
 	full = Setup.new_battle(seed_value)
 
 func start_msg() -> Dictionary:
@@ -37,12 +40,26 @@ func send_plays(turn: int, plays: Array) -> void:
 	if turn != full["turn"]: return
 	picks[seat] = Protocol.check_plays(Protocol.from_wire(Protocol.to_wire(plays)))
 	_out.append(_wire("decided", {"seat": seat, "turn": turn}))
-	picks[1 - seat] = AutoPlayer.plan(Protocol.public_view(full), 1 - seat)
+	picks[1 - seat] = AutoPlayer.plan(Protocol.public_view(full), 1 - seat, lose)
 	_out.append(_wire("decided", {"seat": 1 - seat, "turn": turn}))
 	var r := Rules.resolve_turn(full, picks)
 	full = r["state"]; picks = [null, null]
 	var b := _body(); b["resolved"] = turn; b["events"] = r["events"]
 	_out.append(_wire("turn", b))
+
+# もう一度:相棒(自動)もすぐ押す → 新しい種の 2 戦目
+func send_again() -> void:
+	if full["result"] == "": return
+	_out.append(_wire("again", {"seat": seat, "ready": [true, true]}))
+	_seed += 1
+	full = Setup.new_battle(_seed)
+	_out.append(start_msg())
+
+func leave() -> void:
+	pass
+
+func close() -> void:
+	pass
 
 func _body() -> Dictionary:
 	return {"state": Protocol.public_view(full), "turn": full["turn"], "seconds_left": float(Data.TURN_SECONDS),

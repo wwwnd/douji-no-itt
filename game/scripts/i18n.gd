@@ -59,14 +59,14 @@ const EN := {
 	# ---- 戦いの画面(scripts/battle/battle_screen.gd) ----
 	"決定": "Go", "待つ…": "Wait…", "取り消し": "Undo", "山札": "Deck", "もう一度": "Again",
 	"ターン %d": "Turn %d", "ターン %d・残り %d 秒": "Turn %d · %d s left",
-	"%s(あなた)HP %d/%d 守り %d": "%s (you) HP %d/%d Block %d", "エネルギー %d/%d": "Energy %d/%d",
+	"%s(あなた)HP %d/%d 守り %d": "%s (you) HP %d/%d Block %d", "力": "Power",
 	"相棒 %s HP %d": "Partner %s HP %d", "・決めた": " · ready",
 	"移動": "Move", "守り": "Guard", "ずらす": "Shift", "攻撃": "Attack",
 	"歩く": "Step", "灯す": "Kindle", "照らす": "Shine", "縫う": "Stitch",
 	"ともし守り": "Lampkeeper", "針子": "Seamstress", "影ねずみ": "Shadow Rat", "錆びた兵隊": "Rusty Soldier",
 	"上": "up", "下": "down", "左": "left", "右": "right",
 	"%d マス動く": "Move %d", "守り %d": "Block %d", "予告を\nずらす %d": "Shift\nwarning %d", "%d ダメージ": "%d damage",
-	"%d 番め": "#%d", "力 %d": "Cost %d",
+	"%d 番め": "#%d",
 	"%s HP %d/%d": "%s HP %d/%d", "・次 %d ダメージ": " · hits for %d", "・たおした": " · defeated",
 	"みんなが動いている…": "Resolving…", "倒れている。相棒を見守る": "You are down. Watch your partner.",
 	"相棒を待っている": "Waiting for your partner", "動く先:光るマスをタップ": "Tap a glowing tile to move",
@@ -79,6 +79,8 @@ const EN := {
 	"相棒がもどらなかった": "Your partner did not come back",
 	"相棒の通信が切れた(%d 秒まで待つ)": "Partner disconnected (waiting up to %d s)", "相棒がもどった": "Partner is back",
 	"通信が切れた。つなぎ直している…": "Connection lost. Reconnecting…",
+	"相棒は「もう一度」を押した": "Your partner wants a rematch",
+	"相棒がタイトルへもどった": "Your partner left for the title screen", "時間が過ぎて部屋が閉じた": "Time ran out. The room was closed.",
 }
 
 static var _ready_done := false

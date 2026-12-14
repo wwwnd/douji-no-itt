@@ -8,6 +8,7 @@ class_name I18n
 ## 新しい字を足したら、ここに英語を 1 行足す(足し忘れは日本語のまま出る)。
 
 const Cfg := preload("res://boot/opening_config.gd")
+const Run := preload("res://scripts/i18n_run.gd")     # 章・札・敵などの英語
 const LANGS := ["en", "ja"]
 const LANG_NAMES := {"en": "English", "ja": "日本語"}
 
@@ -82,13 +83,13 @@ const EN := {
 	"よければ右下の「決定」": "Then press Go (bottom right)", "札を出した・%s を待っている": "Cards set · waiting for %s",
 	"あと %d 秒": "%d s left", "時間切れ:決めた札で動く": "Time up: acting with chosen cards", "連携": "Combo", "次 %d": "Next %d", "たおした敵 %d / %d": "Enemies down %d / %d",
 	"― ターン %d ―": "— Turn %d —", "夜が きた": "Night Falls",
-	# ---- ステージ・見える情報を 2 人で分ける ----
-	"ステージ %d/%d": "Stage %d/%d", "― ステージ %d/%d ―": "— Stage %d/%d —", "練習:時間なし": "Practice: no timer",
+	# ---- 章・見える情報を 2 人で分ける ----
+	"練習:時間なし": "Practice: no timer",
 	"話してみよう:%s": "Talk: %s", "相棒に聞こう": "Ask your partner",
 	"見える:光るマス": "You see: glowing tiles", "? ダメージ・ねらう人・ほつれ": "? Damage, target, fray", "? ダメージ・ねらう人": "? Damage, target",
 	"見える:ダメージ・ねらう人・ほつれ": "You see: damage, target, fray", "見える:ダメージ・ねらう人": "You see: damage, target", "? 光るマス": "? Glowing tiles",
 	"次 ?": "Next ?", "次 %d→%s": "Next %d→%s", "どこか": "anywhere", "あなた": "you", "相棒": "partner", "ほつれ ×%d": "Fray ×%d",
-	"全部 クリア": "All Clear", "次へ:HP が %d もどる": "Next: HP +%d", "もう一度:ステージ 1 から": "Again: from Stage 1",
+	"全部 クリア": "All Clear", "次へ:HP が %d もどる": "Next: HP +%d",
 	"次へ": "Next", "相棒は「%s」を押した": "Your partner pressed \"%s\"", "Enter %s": "Enter  %s",
 	"光るマスを針子に伝えよう": "Tell the Seamstress the glowing tiles", "ダメージの数とねらう人を伝えよう": "Tell the damage and who is targeted",
 	"どちらを照らすか相談しよう": "Decide together which light to shift", "ほつれた敵を 2 人で縫おうと伝えよう": "Call the frayed enemy and sew it together",
@@ -97,7 +98,7 @@ const EN := {
 	"やめて戻る": "Leave", "まつ": "Wait",
 	"%s との つながりが切れました。\nつなぎ直すのを待っています…": "Lost the link with %s.\nWaiting for them to reconnect…",
 	"サーバーとの つながりが切れました。\nつなぎ直しています…": "Lost the link to the server.\nReconnecting…",
-	"あと %d 秒 待ちます。": "Waiting %d more seconds.", "1 ターン %d 秒": "%d s per turn", "1 ターン %d 秒(ステージ 3 から)": "%d s per turn (from Stage 3)",
+	"あと %d 秒 待ちます。": "Waiting %d more seconds.", "1 ターン %d 秒": "%d s per turn", "1 ターン %d 秒(2 章から)": "%d s per turn (from Chapter 2)",
 	# 設定:遊びやすさ
 	"遊びやすさ": "Accessibility", "字の大きさ": "Text Size", "小": "Small", "大": "Large",
 	"動きを減らす(ゆれ・画面のふちの赤・数の動きを止める)": "Reduce Motion (no shake, red edge or moving numbers)",
@@ -106,7 +107,7 @@ const EN := {
 	"動きを減らす": "Reduce Motion", "ゆれ・画面のふちの赤・数の動きを止める": "No shake, red edge or moving numbers",
 	"予告の模様を濃く": "Strong Warning Patterns", "敵の予告のしま・格子をはっきり": "Bolder stripes and grids on enemy warnings",
 	"ターンの時間": "Turn Time", "%d 秒": "%d s",
-	"ターンの時間は、部屋を作る人の設定を 2 人で使います(ステージ 3 から。1・2 は練習で時間なし)。": "Turn time follows the room creator's setting (from Stage 3; Stages 1-2 are untimed practice).",
+	"ターンの時間は、部屋を作る人の設定を 2 人で使います(2 章から。1 章は練習で時間なし)。": "Turn time follows the room creator's setting (from Chapter 2; Chapter 1 is untimed practice).",
 	"― メニュー ―": "— Menu —",
 	"相棒がタイトルへもどった": "Your partner left for the title screen", "時間が過ぎて部屋が閉じた": "Time ran out. The room was closed.",
 	# パソコン(マウスとキーボード)
@@ -132,8 +133,9 @@ static func setup() -> void:
 	var t := Translation.new(); t.locale = "en"
 	# 日本語は見出しそのまま。表が無いと Godot が英語(予備の言葉)へ逃げるので、同じ字の表を入れておく
 	var j := Translation.new(); j.locale = "ja"
-	for k in EN.keys():
-		t.add_message(k, EN[k]); j.add_message(k, k)
+	for d in [EN, Run.EN]:
+		for k in d.keys():
+			t.add_message(k, d[k]); j.add_message(k, k)
 	for k in Cfg.TEXT.keys():       # オープニングの字(見出し = 日本語)
 		t.add_message(Cfg.TEXT[k][1], Cfg.TEXT[k][0]); j.add_message(Cfg.TEXT[k][1], Cfg.TEXT[k][1])
 	TranslationServer.add_translation(t)
@@ -155,4 +157,4 @@ static func set_lang(lang: String) -> void:
 static func en(key: String) -> String:
 	for k in Cfg.TEXT.keys():
 		if Cfg.TEXT[k][1] == key: return Cfg.TEXT[k][0]
-	return EN.get(key, key)
+	return EN.get(key, Run.EN.get(key, key))

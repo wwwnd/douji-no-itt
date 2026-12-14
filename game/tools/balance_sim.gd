@@ -1,109 +1,97 @@
-# 釣り合いの試し:ルールの芯を 簡単な 2 人の AI で 300 回ずつ戦わせ、平均を出す。
-# 動かし方:~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd
-# AI:予告のマスにいたら 歩くで安全なマスへ 1 歩 → 縫うを全部 ほつれの敵(2 人で話して分かる)か HP のいちばん少ない敵へ → 余りで灯す。
-# 2 人は話して全部を知っている形(全部見える状態)で動かす。ステージを 1 から通しで遊ぶ試しも出す。
-# 敵の予告は本物のルール(data の aim_rate)のまま。元は docs/設計図/構想/釣り合いの試し.md の道具。
+# 釣り合いの試し:章の通しを 自動の 2 人(scripts/battle/auto_player.gd・全部見える = 2 人で話して全部知っている形)で RUNS 回ずつ遊ばせ、
+# 1 章(筋書きどおり)・2 章のボスまでの通し の クリアの割合・戦いごとの平均ターン・HP の減り・1 回の合計ターンを出す。
+# 動かし方:~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd(-- --runs=300)
+# 道の選び:2 章の分かれ道は 種で半々。ごほうびは 1 枚目・休むは HP が半分より下なら HP(ほかは札を強く)・店は買える 1 枚目・ふしぎは a。
 extends SceneTree
 
-const Setup = preload("res://rules/battle_setup.gd")
+const Run = preload("res://rules/run.gd")
 const Rules = preload("res://rules/battle_rules.gd")
-const EnemyAI = preload("res://rules/enemy_ai.gd")
-const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-const RUNS := 300
-const MAX_TURNS := 30
+const AutoPlayer = preload("res://scripts/battle/auto_player.gd")
+const LocalNet = preload("res://scripts/battle/local_net.gd")
+const MAX_TURNS := 40
+## 聞きもらし:1 人が 1 ターン、相棒の声を聞きもらして「予告のマスを知らない」まま決める割合(章ごと。1 章は案内つき・時間なし、2 章は秒あり)。
+## 自動の 2 人は全部見えるので、そのままだと 人より ずっと強い(試しの道具の数。ルールの数ではない)
+const SLIP := {1: 0.1, 2: 0.3}
+var _rng := RandomNumberGenerator.new()
 
-static func _danger(s: Dictionary, t: Vector2i) -> bool:
-	for e in s["enemies"]:
-		if e["hp"] > 0 and e["intent"].has(t):
-			return true
-	return false
+var runs := 300
+var per := {}      # 戦いの名前 → [回数, ターン, HP の減り, 勝ち]
 
-static func _blocked(s: Dictionary, t: Vector2i) -> bool:
-	for e in s["enemies"]:
-		if e["hp"] > 0 and e["pos"] == t:
-			return true
-	return false
-
-static func pick(s: Dictionary, i: int, target: int) -> Array:
-	var p: Dictionary = s["players"][i]
-	var hand: Array = p["hand"].duplicate()
-	var en: int = p["energy"]
-	var out := []
-	if p["hp"] <= 0:
-		return out
-	if _danger(s, p["pos"]) and hand.has("aruku"):
-		for d in DIRS:
-			var t: Vector2i = p["pos"] + d
-			if EnemyAI.inside(t) and not _blocked(s, t) and not _danger(s, t):
-				out.append({"card": "aruku", "dir": d})
-				hand.erase("aruku")
-				en -= 1
-				break
-	while en > 0 and hand.has("nuu"):
-		out.append({"card": "nuu", "target": target})
-		hand.erase("nuu")
-		en -= 1
-	while en > 0 and hand.has("tomosu"):
-		out.append({"card": "tomosu"})
-		hand.erase("tomosu")
-		en -= 1
-	return out
-
-static func play(s: Dictionary) -> Array:
+func _battle(run: Dictionary) -> String:
+	var s: Dictionary = run["battle"]
+	var key: String = s["key"]
+	if OS.has_environment("SIM_DEBUG"): print("BATTLE ", key, " seed ", s["seed"])
 	var hp0: int = s["players"][0]["hp"] + s["players"][1]["hp"]
+	while s["result"] == "" and s["turn"] <= MAX_TURNS:
+		var plans := []
+		for i in 2:
+			var seen := s
+			if _rng.randf() < float(SLIP.get(int(s.get("chapter", 1)), 0.0)):
+				seen = s.duplicate(true)
+				for e in seen["enemies"]: e["intent"] = []
+			plans.append(AutoPlayer.plan(seen, i))
+		s = Rules.resolve_turn(s, plans)["state"]
+	if s["result"] == "": s["result"] = "lose"
+	var a: Array = per.get(key, [0, 0, 0, 0])
+	per[key] = [a[0] + 1, a[1] + s["turn"], a[2] + hp0 - s["players"][0]["hp"] - s["players"][1]["hp"], a[3] + (1 if s["result"] == "win" else 0)]
+	run["battle"] = s
+	return s["result"]
+
+## 1 回を chapter のはじめから、その章のボスまで(負けたら止める)。返す値 [勝ったか, 合計ターン]
+func play_chapter(seed_value: int, chapter: int, run: Dictionary = {}) -> Array:
+	if run.is_empty(): run = Run.new_run(seed_value, chapter)
+	var rng := RandomNumberGenerator.new(); rng.seed = seed_value
 	var turns := 0
-	while s["result"] == "" and turns < MAX_TURNS:
-		turns += 1
-		var target := 0
-		var best := 999
-		for k in s["enemies"].size():
-			var e: Dictionary = s["enemies"][k]
-			if e["hp"] > 0 and e["hp"] < best:
-				best = e["hp"]
-				target = k
-		var f: int = s.get("fray", -1)
-		if f >= 0 and s["enemies"][f]["hp"] > 0:
-			target = f
-		s = Rules.resolve_turn(s, [pick(s, 0, target), pick(s, 1, target)])["state"]
-	return [turns, hp0 - s["players"][0]["hp"] - s["players"][1]["hp"], s["result"], s]
-
-static func run_one(seed_value: int, lineup: Array) -> Array:
-	return play(Setup.new_battle(seed_value, lineup))
-
-# ステージ 1 から通しで(勝てば次へ)。どこまで行けたかの分かれ
-static func report_run() -> void:
-	var reach := {}
-	var per := {}
-	for k in RUNS:
-		var s := Setup.new_stage(k + 1, 1)
-		while true:
-			var r := play(s)
-			var n: int = s["stage"]
-			var a: Array = per.get(n, [0, 0, 0])
-			per[n] = [a[0] + r[0], a[1] + r[1], a[2] + 1]
-			if r[2] != "win" or not Setup.has_next(r[3]):
-				reach[n if r[2] != "win" else n + 1] = reach.get(n if r[2] != "win" else n + 1, 0) + 1
-				break
-			s = Setup.next_stage(r[3], k * 31 + n)
-	for n in per:
-		print("通し ステージ %d:平均 %.1f ターン・2 人の HP の減り 平均 %.1f(%d 回)" % [n, float(per[n][0]) / per[n][2], float(per[n][1]) / per[n][2], per[n][2]])
-	print("通し:負けたステージ(6 = 全部クリア)%s" % str(reach))
-
-static func report(name: String, lineup: Array) -> void:
-	var tt := 0
-	var ll := 0
-	var wins := 0
-	for k in RUNS:
-		var r := run_one(k + 1, lineup)
-		tt += r[0]
-		ll += r[1]
-		if r[2] == "win":
-			wins += 1
-	print("%s:平均 %.1f ターン・2 人の HP の減り 平均 %.1f・勝ち %d/%d" % [name, float(tt) / RUNS, float(ll) / RUNS, wins, RUNS])
+	var guard := 0
+	while guard < 200:
+		guard += 1
+		match run["phase"]:
+			"battle":
+				var r := _battle(run)
+				turns += int(run["battle"]["turn"])
+				if r != "win": return [false, turns, run]
+				Run.finish_battle(run)
+			"map":
+				var ch: Array = Run.choices(run)
+				var pick := str(ch[rng.randi_range(0, ch.size() - 1)])
+				Run.choose(run, 0, pick); Run.choose(run, 1, pick)
+			"chapter_clear", "clear":
+				return [true, turns, run]
+			"shop":
+				for i in 2:
+					var v := Run.view_for(run, i)
+					var offers: Array = v["offers"][i]
+					for k in offers.size():
+						if not offers[k]["sold"] and v["players"][i]["gold"] >= offers[k]["price"]:
+							Run.choose(run, i, "card:%d" % k); break
+					Run.choose(run, i, "done")
+			_:
+				for i in 2:
+					var p := LocalNet.auto_pick(Run.view_for(run, i), i, "a" if run["phase"] == "event" else "")
+					if p != "": Run.choose(run, i, p)
+	return [false, turns, run]
 
 func _init() -> void:
-	report("1-a はじめの戦い", [{"kind": "kage_nezumi", "pos": Vector2i(1, 0)}, {"kind": "sabi_heitai", "pos": Vector2i(3, 0)}])
-	report("1-b ねずみ×3", [{"kind": "kage_nezumi", "pos": Vector2i(0, 0)}, {"kind": "kage_nezumi", "pos": Vector2i(2, 0)}, {"kind": "kage_nezumi", "pos": Vector2i(4, 0)}])
-	report("兵隊×3", [{"kind": "sabi_heitai", "pos": Vector2i(0, 0)}, {"kind": "sabi_heitai", "pos": Vector2i(2, 0)}, {"kind": "sabi_heitai", "pos": Vector2i(4, 0)}])
-	report_run()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--runs="): runs = int(a.substr(7))
+	_rng.seed = 12345
+	var c1 := [0, 0]
+	var c2 := [0, 0]
+	var both := [0, 0]
+	for k in runs:
+		var r1 := play_chapter(k + 1, 1)
+		c1[0] += 1 if r1[0] else 0; c1[1] += r1[1]
+		var r2 := play_chapter(k + 1001, 2)
+		c2[0] += 1 if r2[0] else 0; c2[1] += r2[1]
+		if r1[0]:   # 1 章 → 2 章 の通し(1 章の終わりの山札・遺物のまま)
+			Run.choose(r1[2], 0, "ok"); Run.choose(r1[2], 1, "ok")
+			var r3 := play_chapter(k + 1, 2, r1[2])
+			both[0] += 1 if r3[0] else 0; both[1] += r1[1] + r3[1]
+	var keys := per.keys(); keys.sort()
+	for key in keys:
+		var a: Array = per[key]
+		print("戦い %s:平均 %.1f ターン・2 人の HP の減り 平均 %.1f・勝ち %d/%d" % [key, float(a[1]) / a[0], float(a[2]) / a[0], a[3], a[0]])
+	print("1 章(筋書き)クリア:%d/%d(%.0f %%)・平均 %.1f ターン" % [c1[0], runs, 100.0 * c1[0] / runs, float(c1[1]) / runs])
+	print("2 章だけ(2 章のはじめの山札)クリア:%d/%d(%.0f %%)・平均 %.1f ターン" % [c2[0], runs, 100.0 * c2[0] / runs, float(c2[1]) / runs])
+	print("1 章 → 2 章のボスまで 通しのクリア:%d/%d(%.0f %%)・平均 %.1f ターン" % [both[0], runs, 100.0 * both[0] / runs, float(both[1]) / runs])
 	quit()

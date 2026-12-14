@@ -4,7 +4,7 @@
 
 ## 読む順
 1. 自分の役の指示:`docs/指示/`(ディレクター・プログラマー・デザイナー)。自分の役の 1 枚だけ読む。
-2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき。パソコンは `画面とボタン_PC.md`)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
+2. 要る設計図だけ:`docs/設計図/ルール.md`・`章と地図.md`・`カード.md`・`敵.md`(1 回の流れ・札・敵をさわるとき)・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき。パソコンは `画面とボタン_PC.md`)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
 3. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
 
 ## 文書の決まり
@@ -30,8 +30,8 @@
 - 画面つきの通し(サーバー + 窓つきの客 2 つが自動で部屋 → 勝ち負け → 次へでステージ 3 まで、通信なしでわざと負ける `--lose` → /tmp/lose.png):`bash tools/test_play2.sh`/ブラウザ版も:`bash tools/test_web.sh`(書き出し → 頭なしの Chrome ⇄ サーバー ⇄ Godot)
 - 盤の見た目と演出を撮る(入り・攻撃・色がもどる・夜・切り替わり・敵とマスの明るさの差):`xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 1688x780 res://tests/board_shot.tscn -- --out=/tmp/fx`
 - 技の光を作り直す:skill-vfx-forge で `effects/tomoshi/*.json` を直し、`xvfb-run -a build/bin/skill_vfx_forge --export-godot effects/tomoshi <このリポジトリ>/game`(ログ `godot export result: OK`)→ `--import`
-- 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒)
-- 釣り合いの試し(敵の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd 2>&1 | grep ターン`(平均ターン・2 人の HP の減り)
+- 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒。1 章の地図から。`--stage=c1_boss` などでその戦いから・`--stage=map2` で 2 章の地図・`--fresh-cards` で はじめての札の窓をもう一度)
+- 釣り合いの試し(敵・札・章の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd -- --runs=300 2>&1 | grep -E "ターン|クリア"`(戦いごとの平均ターン・HP の減り・1 章と 2 章のボスまでの通しのクリアの割合。目安は `docs/設計図/章と地図.md`)
 - 効果音を作り直す(合成・`game/assets/sfx/*.ogg`):`python3 tools/make_sfx.py`(試聴用の wav も:`--wav /tmp/sfx`)。一覧は `docs/設計図/効果音.md`
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)
 - オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)

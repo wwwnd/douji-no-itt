@@ -179,6 +179,10 @@ const C_KIND := {
 	"guard": Color(0.72, 0.56, 0.30),   # 守り:ランタン
 	"shift": Color(0.56, 0.62, 0.70),   # 予告をずらす:うすい青灰(守りのランタンと分ける。印もそえる)
 	"attack": Color(0.66, 0.30, 0.30),  # 攻撃:錆びた赤
+	"swap": Color(0.36, 0.48, 0.62),    # 入れかわり:動くと同じ
+	"heal": Color(0.40, 0.58, 0.44),    # ひと休み:くすんだ緑
+	"guard_all": Color(0.72, 0.56, 0.30),
+	"clear": Color(0.56, 0.62, 0.70),   # 灯台:予告をいじる(ずらすと同じ)
 }
 
 # ---- 色:盤のマスの印(3D の盤の上。色 + 模様 + 縁) ----
@@ -198,11 +202,27 @@ const C_SKY_MID := Color(0.12, 0.10, 0.18)
 const C_SKY_LOW := Color(0.33, 0.23, 0.21)
 
 ## 札の種類の印(色だけで分けない):move = 足あと・guard = ランタン・shift = 光の線・attack = 針(battle_screen.gd の KindIcon が描く)
-const KIND_ICON := {"move": "foot", "guard": "lantern", "shift": "rays", "attack": "needle"}
+const KIND_ICON := {"move": "foot", "guard": "lantern", "shift": "rays", "attack": "needle", "swap": "foot", "heal": "lantern",
+	"guard_all": "lantern", "clear": "rays"}
 ## 予告のマスの敵ごとの形の印(色覚の 3 型でも分かる):敵 0 = 丸にしま「/」(影ねずみ)・敵 1 = 四角に格子「#」(錆びた兵隊)。
 ## 中の模様は盤の予告の模様(board_view の しま/格子)と同じ
 const INTENT_SHAPE := ["circle", "grid"]
+## 敵の種類ごとの形の印(rules/data の ENEMIES の shape):丸・四角・三角・ひし形・星・六角。中の線は mark(しま/格子)
+const SHAPES := ["circle", "square", "triangle", "diamond", "star", "hex"]
 const INTENT_SHAPE_NAME := ["●/", "#"]
+
+# ---- 地図・ごほうび・休む・店・ふしぎの画面(scripts/run_screen.gd) ----
+const MAP_NODE_PT := Vector2(64, 70)      # 地図のマス(タロットの小さな札。押せる物 44 pt 以上)
+const MAP_GAP_PT := 22.0                  # 地図の列のすき間(線を引く所)
+const OFFER_CARD_PT := Vector2(132, 176)  # ごほうび・店の札
+const OFFER_GAP_PT := 14.0
+const RUN_BTN_PT := Vector2(150, 48)      # 下のボタン(飛ばす・OK・出る など)
+const LIST_BTN_PT := Vector2(124, 44)     # 札の名前のボタン(休む・店でけす)
+const C_MAP_LINE := Color(0.62, 0.56, 0.50)        # 地図のマスをつなぐ線
+const C_MAP_DONE := Color(0.32, 0.30, 0.36)        # 通ったマスの線
+const C_TAG_ME := Color(1.0, 0.80, 0.50)           # 「あなた」の札(地図の選び)
+const C_TAG_MATE := Color(0.62, 0.86, 0.88)        # 「相棒」の札
+const NEW_CARD_PT := Vector2(250, 300)    # はじめての札の説明の窓
 
 # ---- 色:タロットの大きな札(勝ち負け・つながらない・山札の窓) ----
 const C_PAPER := Color(0.90, 0.86, 0.76)      # 札の紙

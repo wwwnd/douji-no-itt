@@ -10,6 +10,8 @@ extends Node
 const T := preload("res://scripts/ui/battle_theme.gd")
 const LocalNet := preload("res://scripts/battle/local_net.gd")
 const Cfg := preload("res://boot/opening_config.gd")
+const Run := preload("res://rules/run.gd")
+const Data := preload("res://rules/data/battle_data.gd")
 
 var ok := 0
 var ng := 0
@@ -72,8 +74,15 @@ func _ready() -> void:
 	await _shot("room_error")
 	room.queue_free()
 	# ---- 戦いの画面(案 2:扇・決定・相棒の札)。字の大きさ「小」と「大」の 2 回 ----
+	_seen_all()
 	for ts in ["small", "large"]:
 		await _battle(ts)
+	# ---- 章の画面(地図・ごほうび・宝・休む・店・ふしぎ・章の終わり・全部クリア)と はじめての札の窓 ----
+	for ts in ["small", "large"]:
+		await _run_screens(ts)
+		await _new_card(ts)
+	Gfx.settings.text_size = "small"
+	_seen_all()
 	# ---- 設定の画面(メニュー:表示・遊びやすさ・音・操作)。字の大きさの設定はゲームの画面だけにかかる ----
 	await _settings()
 	if pc: await _pc_battle()
@@ -93,13 +102,13 @@ func _ready() -> void:
 func _battle(ts: String) -> void:
 	Gfx.settings.text_size = ts
 	var sfx := "" if ts == "small" else "_large"
-	var net := LocalNet.new(7, 0, 3)     # ステージ 3(秒あり・敵 3 体)
+	var net := LocalNet.new(7, 0, "c2_march")     # 2 章の戦い(秒あり・敵 3 体)
 	var b := BattleScreen.new()
 	add_child(b)
 	b.start(net, 0, net.start_msg())
 	await _frames(3)
-	_ok(b.lbl_stage.text.contains("3/5"), "上に「ステージ 3/5」(%s)" % b.lbl_stage.text)
-	_ok(b.timed() and b.timer_bar.visible, "ステージ 3 は残り秒の数と棒")
+	_ok(b.lbl_stage.text.begins_with("2 章"), "上に「2 章 n/m」(%s)" % b.lbl_stage.text)
+	_ok(b.timed() and b.timer_bar.visible, "2 章は残り秒の数と棒")
 	_ok(b.lbl_see.text.contains("光るマス") and b.lbl_unknown.text.begins_with("?") and b.lbl_ask.text == "相棒に聞こう", "ともし守り:見える物と「? … 相棒に聞こう」(%s / %s)" % [b.lbl_see.text, b.lbl_unknown.text])
 	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1] == "次 ?"), "ともし守り:敵の次のダメージは「次 ?」(%s)" % [b.world.tag_texts])
 	_ok(b.state["enemies"].all(func(e): return not e.has("dmg") and not e.has("aim")) and not b.state.has("fray"), "ともし守りの画面に数・ねらう人・ほつれが届いていない")
@@ -228,7 +237,7 @@ func _battle(ts: String) -> void:
 
 ## 針子の画面:予告のマスは見えない(盤に印なし)。敵の頭に「次 n→だれ」とほつれ。相棒の札は見えない
 func _battle_hariko(sfx: String) -> void:
-	var net := LocalNet.new(7, 1, 3)
+	var net := LocalNet.new(7, 1, "c2_march")
 	var b := BattleScreen.new()
 	add_child(b)
 	b.start(net, 1, net.start_msg())
@@ -237,30 +246,129 @@ func _battle_hariko(sfx: String) -> void:
 	_ok(b.state["enemies"].all(func(e): return e["intent"].is_empty()), "針子の画面に予告のマスが届いていない")
 	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1].begins_with("次 ") and l[1].contains("→") and not l[1].contains("?")), "針子:敵の頭に次のダメージとねらう人(%s)" % [b.world.tag_texts])
 	_ok(b.world.tag_texts.filter(func(l): return l.size() == 3 and l[2].begins_with("ほつれ")).size() == 1, "針子:ほつれの敵が 1 体(字で)")
-	_ok(b.lbl_unknown.text == "? 光るマス" and b.lbl_see.text.contains("ダメージ"), "針子:見える物と「? 光るマス」(%s)" % b.lbl_unknown.text)
+	_ok(b.lbl_unknown.text.begins_with("? 光るマス") and b.lbl_see.text.contains("ダメージ"), "針子:見える物と「? 光るマス」(%s)" % b.lbl_unknown.text)
 	_ok(b.world.dmg_text == "", "針子:自分のマスのダメージは出さない(マスが見えない)")
 	_check_controls(b.tappables()); _check_fonts(b)
 	await _shot("battle_hariko" + sfx)
 	b.queue_free()
 	await _frames(2)
 
-## 練習のステージ(1):残り秒の数と棒を出さず「練習:時間なし」。時間がたっても減らない。上に「話してみよう」
+## 1 章(練習):残り秒の数と棒を出さず「練習:時間なし」。時間がたっても減らない。上に「話してみよう」
 func _battle_practice(sfx: String) -> void:
-	var net := LocalNet.new(7, 0, 1)
+	var net := LocalNet.new(7, 0, "c1_first")
 	var b := BattleScreen.new()
 	add_child(b)
 	b.start(net, 0, net.start_msg())
 	await _frames(3)
 	scr = "戦い・練習" + sfx
-	_ok(not b.timed() and not b.timer_bar.visible and b.lbl_timer.text == "練習:時間なし", "ステージ 1 は「練習:時間なし」(%s)" % b.lbl_timer.text)
-	_ok(b.lbl_stage.text.contains("1/5"), "上に「ステージ 1/5」")
-	_ok(b.lbl_talk.visible and b.lbl_talk.text.begins_with("話してみよう"), "練習のステージは「話してみよう」(%s)" % b.lbl_talk.text)
+	_ok(not b.timed() and not b.timer_bar.visible and b.lbl_timer.text == "練習:時間なし", "1 章は「練習:時間なし」(%s)" % b.lbl_timer.text)
+	_ok(b.lbl_stage.text.begins_with("1 章 1/"), "上に「1 章 1/n」(%s)" % b.lbl_stage.text)
+	_ok(b.lbl_talk.visible and b.lbl_talk.text.begins_with("話してみよう"), "1 章は「話してみよう」(%s)" % b.lbl_talk.text)
 	await _wait(0.5)
 	_ok(b.lbl_timer_note.text == "", "時間なしでは残り秒の知らせが出ない")
 	_check_controls(b.tappables()); _check_fonts(b)
 	await _shot("battle_practice" + sfx)
 	b.queue_free()
 	await _frames(2)
+
+## 札を全部「見た」にする(はじめての札の窓を出さない)
+func _seen_all() -> void:
+	CardBook.forget()
+	for c in Data.CARDS: CardBook.mark(c)
+
+## 章の画面:手もとの run を場面ごとに作って、押せる物・字・撮る
+func _run_screens(ts: String) -> void:
+	Gfx.settings.text_size = ts
+	var sfx := "" if ts == "small" else "_large"
+	for ch in [1, 2]:
+		var net := LocalNet.new(7, 0, "" if ch == 1 else "map2")
+		var rs := RunScreen.new()
+		add_child(rs)
+		rs.start(net, 0, net.start_msg())
+		await _frames(3)
+		scr = "地図 %d 章" % ch + sfx
+		_ok(rs.run["phase"] == "map" and rs.choice_buttons().size() >= 1, "地図:押せるマスがある(%d)" % rs.choice_buttons().size())
+		_ok(rs.lbl_title.text.contains("%d 章" % ch), "地図の上に「%d 章」(%s)" % [ch, rs.lbl_title.text])
+		_check_controls(rs.tappables()); _check_fonts(rs)
+		await _shot("map%d%s" % [ch, sfx])
+		# 相棒が先に選んだ:相棒の札「相棒」が出る(色だけにしない)
+		var c0 = Run.choices(net.run)[0]
+		Run.choose(net.run, 1, str(c0))
+		rs._apply(net._run_msg()); await _frames(2)
+		_ok(rs.content.get_children().any(func(n): return n is Label and n.text.contains("相棒")), "地図:相棒の選びを字「相棒」で出す")
+		await _shot("map%d_mate%s" % [ch, sfx])
+		net.run["picks"] = [null, null]
+		var scenes := [["treasure", ""], ["rest", ""], ["rest", "up"]]
+		if ch == 2: scenes += [["shop", ""], ["shop", "remove"], ["event", ""], ["event_done", ""]]
+		scenes += [["reward", ""], ["chapter_clear" if ch == 1 else "clear", ""]]
+		for sc in scenes:
+			_make_phase(net, sc[0])
+			rs._apply(net._run_msg())
+			if sc[1] != "": rs.sub_mode = sc[1]; rs._rebuild()
+			await _frames(3)
+			scr = "%s %s %d 章%s" % [sc[0], sc[1], ch, sfx]
+			_ok(rs.run["phase"] == sc[0].trim_suffix("_done"), "場面 %s(%s)" % [sc[0], rs.run["phase"]])
+			_ok(rs.lbl_phase.text != "", "場面の名前を字で出す(%s)" % rs.lbl_phase.text)
+			_ok(rs.choice_buttons().size() >= 1, "押せる物がある(%d)" % rs.choice_buttons().size())
+			_check_controls(rs.tappables()); _check_fonts(rs)
+			await _shot("run_%s%s_%d%s" % [sc[0], sc[1], ch, sfx])
+		rs.queue_free()
+		await _frames(2)
+
+## 手もとの run をその場面にする(試し用)
+func _make_phase(net, phase: String) -> void:
+	var run: Dictionary = net.run
+	run["picks"] = [null, null]
+	match phase:
+		"reward":
+			Run.jump_to(run, "c1_second" if run["chapter"] == 1 else "c2_patrol")
+			run["battle"]["result"] = "win"
+			Run.finish_battle(run)
+		"chapter_clear", "clear":
+			run["phase"] = phase
+		"event_done":
+			_make_phase(net, "event")
+			Run.choose(run, 0, "a"); Run.choose(run, 1, "a")
+		_:
+			var n: Dictionary = run["map"]["nodes"][0]
+			var was := [n["kind"], n.get("event", "")]
+			n["kind"] = phase
+			if phase == "event": n["event"] = "two_doors"
+			for p in run["players"]: p["gold"] = 200
+			Run._enter(run, n["id"])
+			n["kind"] = was[0]; n["event"] = was[1]
+
+## はじめて手札に出た札の説明の窓:1 章のはじめの戦いで出る → OK で閉じる → 次の札 → 全部見たら出ない
+func _new_card(ts: String) -> void:
+	Gfx.settings.text_size = ts
+	var sfx := "" if ts == "small" else "_large"
+	CardBook.forget()
+	var net := LocalNet.new(7, 0, "c1_first")
+	var b := BattleScreen.new()
+	add_child(b)
+	b.start(net, 0, net.start_msg())
+	await _wait(0.6)
+	scr = "はじめての札" + sfx
+	_ok(b.new_layer.visible and b.new_shown.size() == 1, "はじめての札の窓が出る(%s)" % [b.new_shown])
+	_ok(not b.can_choose(), "窓のあいだは札を選べない")
+	_ok(b.tappables() == [b.btn_new_ok], "窓のあいだ押せるのは OK だけ")
+	_check_controls(b.tappables()); _check_fonts(b.new_layer)
+	await _shot("new_card" + sfx)
+	for i in 10:
+		if not b.new_layer.visible: break
+		b.press_new_ok(); await _frames(2)
+	_ok(not b.new_layer.visible and b.can_choose(), "OK を押していくと窓が閉じて選べる")
+	var kinds := {}
+	for c in b.state["players"][0]["hand"]: kinds[Data.card(c)["base"]] = true
+	_ok(b.new_shown.size() == kinds.size(), "手札の札の種類ごとに 1 回ずつ(%d / %d)" % [b.new_shown.size(), kinds.size()])
+	b.queue_free(); await _frames(2)
+	var b2 := BattleScreen.new()
+	add_child(b2)
+	var net2 := LocalNet.new(7, 0, "c1_first")
+	b2.start(net2, 0, net2.start_msg())
+	await _wait(0.4)
+	_ok(not b2.new_layer.visible and b2.new_shown.is_empty(), "一度見た札は次から窓を出さない")
+	b2.queue_free(); await _frames(2)
 
 func _settings() -> void:
 	var sp := SettingsPanel.new(); sp.in_game = true

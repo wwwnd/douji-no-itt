@@ -15,7 +15,7 @@ func _ready() -> void:
 		if a.begins_with("--out="): out = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
 	var shots := []
-	for stage in [1, 3]:
+	for stage in ["c1_first", "c2_march"]:
 		for seat in [0, 1]:
 			var net := LocalNet.new(11, seat, stage)
 			var b := BattleScreen.new()
@@ -25,7 +25,7 @@ func _ready() -> void:
 			b._handle({"t": "preview", "seat": 1 - seat, "n": 1})   # 相棒が選んでいる(札は見えない)
 			for i in 10: await get_tree().process_frame
 			var img := get_viewport().get_texture().get_image()
-			var path := "%s/split_s%d_%d.png" % [out, stage, seat]
+			var path := "%s/split_%s_%d.png" % [out, stage, seat]
 			img.save_png(path)
 			shots.append(img)
 			print("撮った ", path)

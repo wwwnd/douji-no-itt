@@ -90,6 +90,10 @@ func send_preview(n: int) -> void:
 func send_again() -> void:
 	send("again")
 
+# 地図・ごほうび・休む・宝・店・ふしぎの選び(step = 届いた run の step。pick の形は rules/run.gd の choose)
+func send_choose(step: int, pick: String) -> void:
+	send("choose", {"step": step, "pick": pick})
+
 # 勝ち負けのあと:部屋を出る(相棒に "closed" partner_left)
 func leave() -> void:
 	send("leave")

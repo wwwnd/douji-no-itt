@@ -198,7 +198,7 @@ func _play_tab() -> Control:
 	var names := {}
 	for t in Data.TURN_SECONDS_CHOICES: names[t] = tr("%d 秒") % t
 	v.add_child(_choice_row("ターンの時間", Data.TURN_SECONDS_CHOICES, names, "turn_seconds", _turn_btns))
-	v.add_child(_note("ターンの時間は、部屋を作る人の設定を 2 人で使います(ステージ 3 から。1・2 は練習で時間なし)。"))
+	v.add_child(_note("ターンの時間は、部屋を作る人の設定を 2 人で使います(2 章から。1 章は練習で時間なし)。"))
 	_refresh_play()
 	return v
 

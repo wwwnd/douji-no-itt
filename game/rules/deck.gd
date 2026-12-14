@@ -29,3 +29,22 @@ static func draw(p: Dictionary, n: int, rng: RandomNumberGenerator, events: Arra
 static func discard_hand(p: Dictionary) -> void:
 	p["discard"].append_array(p["hand"])
 	p["hand"] = []
+
+# 決めた札を引く(筋書きの戦い)。山札 → 捨て札の順に探す。無い札は ふつうに引く。足りなければ n 枚までふつうに引く
+static func draw_fixed(p: Dictionary, cards: Array, n: int, rng: RandomNumberGenerator, events: Array, who: int) -> void:
+	var got := []
+	for c in cards:
+		if p["draw"].has(c):
+			p["draw"].erase(c)
+		elif p["discard"].has(c):
+			p["discard"].erase(c)
+		else:
+			continue
+		p["hand"].append(c)
+		got.append(c)
+	var rest := []
+	draw(p, n - got.size(), rng, rest, who)
+	for e in rest:
+		if e["type"] == "draw": got.append_array(e["cards"])
+		else: events.append(e)
+	events.append({"type": "draw", "who": who, "cards": got})

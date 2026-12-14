@@ -86,7 +86,32 @@ const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段�
 
 # ---- 人形と敵 ----
 const DOLL_KEYS := {"tomoshi": "tomoshi_mori", "hariko": "hariko"}
-const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier"}
+const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier", "shimi_moth": "shimi_moth", "ink_hand": "ink_hand",
+	"big_shadow_rat": "big_shadow_rat", "rat_king": "rat_king", "wind_dog": "wind_dog", "music_dancer": "music_dancer",
+	"tin_cannon": "tin_cannon", "wind_general": "wind_general"}
+## GLB がまだ無い敵の代わり(HAKO で作る物が届いたら assets/3d/<名前>.glb を置くだけで、そちらが出る)。
+## key = 代わりに出す GLB・tint = 色をかける・scale = 大きさ(2×2 の敵は ENEMY_BIG_SCALE も)
+const ENEMY_STAND_IN := {
+	"shimi_moth": {"key": "shadow_rat", "tint": Color(0.80, 0.74, 1.10), "scale": 0.7},
+	"ink_hand": {"key": "rust_soldier", "tint": Color(0.45, 0.45, 0.70), "scale": 1.0},
+	"big_shadow_rat": {"key": "shadow_rat", "tint": Color(0.85, 0.80, 0.95), "scale": 1.35},
+	"rat_king": {"key": "shadow_rat", "tint": Color(1.25, 1.05, 0.70), "scale": 1.15},
+	"wind_dog": {"key": "shadow_rat", "tint": Color(1.20, 0.85, 0.65), "scale": 0.95},
+	"music_dancer": {"key": "rust_soldier", "tint": Color(1.15, 0.85, 1.05), "scale": 0.9},
+	"tin_cannon": {"key": "rust_soldier", "tint": Color(0.85, 0.95, 1.10), "scale": 1.3},
+	"wind_general": {"key": "rust_soldier", "tint": Color(1.25, 0.95, 0.70), "scale": 1.0},
+}
+const ENEMY_BIG_SCALE := 1.7     # 2×2 の敵(ぜんまい将軍)の大きさ
+const GEAR_TILE_KEY := "gear_tile"   # 歯車のマスの GLB(まだ無ければ 2D の印だけ)
+
+## 敵の見た目:{key, tint, scale}。GLB があればそれ(色はそのまま)、無ければ ENEMY_STAND_IN
+static func enemy_look(kind: String, size: int = 1) -> Dictionary:
+	var key: String = ENEMY_KEYS.get(kind, "shadow_rat")
+	var big := ENEMY_BIG_SCALE if size >= 2 else 1.0
+	if ResourceLoader.exists(MODEL_DIR + key + ".glb"):
+		return {"key": key, "tint": Color.WHITE, "scale": big}
+	var si: Dictionary = ENEMY_STAND_IN.get(kind, {"key": "shadow_rat", "tint": Color.WHITE, "scale": 1.0})
+	return {"key": si["key"], "tint": si["tint"], "scale": si["scale"] * big}
 const DOLL_ROT := 20.0           # 人形の向き(度。0 = 手前(カメラ)を向く。顔が見えるよう手前向き)
 const ENEMY_ROT := 0.0           # 敵の向き(手前を向く)
 const HOP_H := 0.35              # 攻撃のときの跳ねる高さ

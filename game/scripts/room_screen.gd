@@ -1,7 +1,7 @@
 extends Control
 class_name RoomScreen
 ## 部屋の画面(メニューの「ゲーム開始」のあと)。「部屋を作る」/「あいことばで入る」(4 けたを大きな数字ボタンで打つ)、
-## 待っている間の表示、つながらないときの知らせ。2 人そろって "start" が来たら started を出す。
+## 待っている間の表示、つながらないときの知らせ。2 人そろって "run"(地図)か "start"(戦い)が来たら started を出す。
 ## つなぐ先は net/net_client.gd の server_url()(--server=… > ページの ?server=… > net_data.gd の SERVER_URL)。
 ## 色・大きさは scripts/ui/battle_theme.gd(T)。
 
@@ -159,7 +159,7 @@ func _set_mode(m: Mode) -> void:
 			sub.text = ""
 		Mode.WAITING:
 			title.text = tr("相棒を待っている…")
-			sub.text = tr("この あいことば を相棒に伝える") + "\n" + tr("1 ターン %d 秒(ステージ 3 から)") % turn_seconds()
+			sub.text = tr("この あいことば を相棒に伝える") + "\n" + tr("1 ターン %d 秒(2 章から)") % turn_seconds()
 	_refresh_keys()
 	_layout()
 
@@ -289,7 +289,7 @@ func _process(_dt: float) -> void:
 				if auto_code_file != "" and _last_want == "create":
 					var f := FileAccess.open(auto_code_file, FileAccess.WRITE)
 					if f: f.store_string(net.code); f.close()
-			"start":
+			"start", "run":     # 2 人そろった(1 章の地図から)
 				Sfx.play(self, "partner_decide")     # 相棒が来た(字の「相棒を待っている…」は画面が変わって分かる)
 				var n = net
 				net = null

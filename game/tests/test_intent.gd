@@ -32,6 +32,7 @@ func test_rate_one_hits_a_player(t) -> void:
 	for seed_value in 50:
 		var pl := _players(Vector2i(0, 4), Vector2i(4, 1))
 		for kind in Data.ENEMIES:
+			if Data.ENEMIES[kind]["intent"] == "ring": continue   # まわり 8 マスは敵のまわり(近づいてから当たる)
 			var tiles := EnemyAI.choose_intent({"kind": kind}, _rng(seed_value), pl, 0, 1.0)
 			if not (tiles.has(pl[0]["pos"]) or tiles.has(pl[1]["pos"])):
 				miss += 1
@@ -55,7 +56,7 @@ func test_rate_one_skips_down_player(t) -> void:
 func test_rate_zero_same_as_before(t) -> void:
 	var diff := 0
 	for seed_value in 30:
-		for kind in Data.ENEMIES:
+		for kind in ["kage_nezumi", "sabi_heitai"]:   # 前からいる 2 種
 			var a := _rng(seed_value)
 			var b := _rng(seed_value)
 			var got := EnemyAI.choose_intent({"kind": kind}, a, _players(Vector2i(1, 1), Vector2i(3, 3)), 0, 0.0)

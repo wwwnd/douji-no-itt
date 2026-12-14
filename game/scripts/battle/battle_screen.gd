@@ -11,7 +11,7 @@ class_name BattleScreen
 ## 色・大きさ・置き方の数字は scripts/ui/battle_theme.gd(T)。盤の 3D は board_view.gd(公開の関数だけ使う)。
 
 signal finished(action: String)     # "title"(タイトルへ)/"room"(相棒が出た・部屋が閉じた → 部屋の画面。わけは leave_note)
-signal rematch(net, seat: int, msg: Dictionary)   # 2 人とも「次へ」/「もう一度」→ 同じ部屋の次のステージ(1 から)の "start"
+signal rematch(net, seat: int, msg: Dictionary)   # 2 人とも「次へ」/「もう一度」→ 同じ部屋の次の "run"(ごほうび・地図)
 signal menu_requested
 
 const T := preload("res://scripts/ui/battle_theme.gd")
@@ -23,7 +23,6 @@ const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 const PIXEL_SHADER := preload("res://shaders/battle_pixel.gdshader")
 const BC := preload("res://scripts/battle/board_config.gd")
 
-const KIND_NAME := {"move": "移動", "guard": "守り", "shift": "ずらす", "attack": "攻撃"}
 const DIR_NAME := {Vector2i.UP: "上", Vector2i.DOWN: "下", Vector2i.LEFT: "左", Vector2i.RIGHT: "右"}
 const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
@@ -84,6 +83,9 @@ var result_layer: Control; var result_card: TarotCard; var lbl_result: Label; va
 var btn_again: Button; var btn_title: Button
 var wait_layer: Control; var wait_card: TarotCard; var btn_wait_leave: Button; var btn_wait_ok: Button
 var _wait_until := -1.0
+var new_layer: Control; var new_card: TarotCard; var btn_new_ok: Button   # はじめて手札に出た札の説明の窓
+var _new_queue: Array = []
+var new_shown: Array = []   # 試し用:出した説明の窓(札の名前)
 
 func _ready() -> void:
 	_use_text_size()
@@ -112,6 +114,7 @@ func _ready() -> void:
 	_build_deck()
 	_build_wait()
 	_build_result()
+	_build_new()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -222,12 +225,14 @@ func _layout() -> void:
 		L.position = Vector2.ZERO; L.size = Vector2(W, H)
 	var ch := minf(T.px(T.BIG_CARD_PT.y), bottom - rb.y - gap - T.px(16))
 	var cw := minf(T.px(T.BIG_CARD_PT.x), W * 0.4)
-	for c in [result_card, wait_card, deck_card]:
+	new_layer.position = Vector2.ZERO; new_layer.size = Vector2(W, H)
+	for c in [result_card, wait_card, deck_card, new_card]:
 		c.size = Vector2(cw, ch); c.position = Vector2(W * 0.5 - cw * 0.5, T.px(12)); c.pivot_offset = c.size * 0.5
 	deck_card.position.x = side_px
 	deck_card.size.y = minf(ch, btn_deck.position.y - gap - T.px(12))
 	btn_title.size = rb; btn_title.position = Vector2(side_px, bottom - rb.y)
 	btn_again.size = rb; btn_again.position = Vector2(R - rb.x, bottom - rb.y)
+	btn_new_ok.size = rb; btn_new_ok.position = btn_again.position
 	btn_wait_leave.size = rb; btn_wait_leave.position = btn_title.position
 	btn_wait_ok.size = rb; btn_wait_ok.position = btn_again.position
 	# パソコン:キーの案内は右下(決定の上)に小さく
@@ -406,8 +411,52 @@ func _build_result() -> void:
 	btn_title.pressed.connect(press_title)
 	result_layer.add_child(btn_again); result_layer.add_child(btn_title)
 
+## はじめて手札に出た札の説明(大きな札の窓。見たら次からは出ない:scripts/ui/card_book.gd)
+func _build_new() -> void:
+	new_layer = Control.new(); new_layer.visible = false
+	add_child(new_layer)
+	var dim := ColorRect.new(); dim.color = T.C_DIM; dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	new_layer.add_child(dim)
+	new_card = TarotCard.make(self, "― あたらしい札 ―", "")
+	new_layer.add_child(new_card)
+	btn_new_ok = T.button("わかった", Vector2(140, T.TAP_PT), true)
+	btn_new_ok.pressed.connect(press_new_ok)
+	new_layer.add_child(btn_new_ok)
+
+func _check_new_cards() -> void:
+	if state.is_empty() or state.get("result", "") != "": return
+	for c in _me()["hand"]:
+		var cd := Data.card(c)
+		if cd.is_empty(): continue
+		var base: String = cd["base"]
+		if not CardBook.seen(base) and not _new_queue.has(base) and not (new_layer.visible and new_card.get_meta("base", "") == base):
+			_new_queue.append(base)
+	if not new_layer.visible and not _new_queue.is_empty(): _show_new()
+
+func _show_new() -> void:
+	var base: String = _new_queue.pop_front()
+	var cd := Data.card(base)
+	new_card.set_meta("base", base)
+	new_card.band.text = tr(cd["name"])
+	new_card.body.text = tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
+	new_layer.visible = true
+	new_shown.append(base)
+	Sfx.play(self, "page_turn")
+	_log("あたらしい札:%s" % cd["name"])
+	_refresh()
+
+func press_new_ok() -> void:
+	if not new_layer.visible: return
+	CardBook.mark(str(new_card.get_meta("base", "")))
+	new_layer.visible = false
+	Sfx.play(self, "ui_tap")
+	if not _new_queue.is_empty(): _show_new()
+	else: _refresh()
+
 # ---- 押せる物の一覧(点検のテストが使う) ----
 func tappables() -> Array:
+	if new_layer.visible:
+		return [btn_new_ok]
 	if result_layer.visible:
 		return [btn_again, btn_title]
 	if wait_layer.visible:
@@ -456,7 +505,7 @@ func _process(dt: float) -> void:
 	if note_plate.visible != (lbl_timer_note.text != "") or note_plate.get_meta("t", "") != lbl_timer_note.text:
 		_hug_plate(lbl_timer_note, note_plate)
 	for msg in net.poll():
-		if _rematch_msg.is_empty() and not (busy and msg["t"] in ["turn", "state", "start"]): _handle(msg)
+		if _rematch_msg.is_empty() and not (busy and msg["t"] in ["turn", "state", "start", "run"]): _handle(msg)
 		else: _queue.append(msg)
 	if not busy and not _queue.is_empty() and _rematch_msg.is_empty():
 		_handle(_queue.pop_front())
@@ -473,10 +522,11 @@ func _process(dt: float) -> void:
 
 func _handle(msg: Dictionary) -> void:
 	match msg["t"]:
-		"start", "state":
-			if msg["t"] == "start" and result_action != "":   # もう一度:同じ部屋の 2 戦目(_process で次の画面へ)
+		"start", "state", "run":
+			if msg["t"] in ["start", "run"] and result_action != "":   # もう一度:同じ部屋の 2 戦目(_process で次の画面へ)
 				_rematch_msg = msg
 				return
+			if msg["t"] == "run": return
 			_apply_state_msg(msg)
 		"again":
 			if msg["seat"] != seat and result_action != "":
@@ -523,18 +573,19 @@ func _apply_state_msg(msg: Dictionary) -> void:
 	board.set_state(state)
 	_refresh()
 	if state.get("result", "") != "": _show_result(state["result"])
+	else: _check_new_cards()
 
 # ---- 選ぶ(タップ) ----
 func _me() -> Dictionary:
 	return state["players"][seat]
 
 func can_choose() -> bool:
-	return net != null and not busy and state.get("result", "") == "" and not decided[seat] and _me()["hp"] > 0
+	return net != null and not busy and not (new_layer != null and new_layer.visible) and state.get("result", "") == "" and not decided[seat] and _me()["hp"] > 0
 
 func _energy_left() -> int:
 	var e: int = _me()["energy"]
-	for p in plays: e -= Data.CARDS[p["card"]]["cost"]
-	if not pending.is_empty(): e -= Data.CARDS[pending["card"]]["cost"]
+	for p in plays: e -= Data.card(p["card"])["cost"]
+	if not pending.is_empty(): e -= Data.card(pending["card"])["cost"]
 	return e
 
 func _used(i: int) -> bool:
@@ -563,8 +614,8 @@ func tap_card(i: int) -> void:
 	else:
 		pending.clear()                     # ほかのカードの向き待ちはやめる
 		var card: String = hand[i]
-		if _energy_left() < Data.CARDS[card]["cost"]: return
-		var kind: String = Data.CARDS[card]["kind"]
+		if _energy_left() < Data.card(card)["cost"]: return
+		var kind: String = Data.card(card)["kind"]
 		var p := {"card": card, "idx": i}
 		match kind:
 			"move": pending = {"card": card, "idx": i, "need": "dir"}
@@ -590,7 +641,7 @@ func tap_tile(t: Vector2i) -> void:
 			pending.clear()
 		"target":
 			var k := _enemy_at(t)
-			if Data.CARDS[pending["card"]]["kind"] == "shift":
+			if Data.card(pending["card"])["kind"] == "shift":
 				pending["need"] = "shift_dir"; pending["target"] = k
 			else:
 				plays.append({"card": pending["card"], "idx": pending["idx"], "target": k})
@@ -668,10 +719,7 @@ func _alive_enemies() -> Array:
 	return out
 
 func _enemy_at(t: Vector2i) -> int:
-	for k in state["enemies"].size():
-		var e: Dictionary = state["enemies"][k]
-		if e["hp"] > 0 and e["pos"] == t: return k
-	return -1
+	return EnemyAI.enemy_at(state, t) if not state.is_empty() else -1
 
 func _intent_center(k: int) -> Vector2i:
 	var tiles: Array = state["enemies"][k]["intent"]
@@ -685,8 +733,8 @@ func _intent_center(k: int) -> Vector2i:
 func _planned_pos(who: int, ps: Array) -> Vector2i:
 	var pos: Vector2i = state["players"][who]["pos"]
 	for p in ps:
-		if Data.CARDS[p["card"]]["kind"] != "move" or not p.has("dir"): continue
-		for k in Data.CARDS[p["card"]]["steps"]:
+		if Data.card(p["card"])["kind"] != "move" or not p.has("dir"): continue
+		for k in Data.card(p["card"])["steps"]:
 			var n: Vector2i = pos + p["dir"]
 			if EnemyAI.inside(n) and _enemy_at(n) < 0: pos = n
 	return pos
@@ -700,24 +748,34 @@ func intent_damage_at(t: Vector2i) -> int:
 			dmg += int(e["dmg"])
 	return dmg
 
-## 敵の頭の札の 2 行目:針子は「次 8→あなた」(ねらいなし は「→どこか」)/ともし守り(数が見えない)は「次 ?」
+## 敵の頭の札の 2 行目:針子は「次 8→あなた」(ねらいなし は「→どこか」・ためている「ため あと 1」・将軍「ねじを巻く」)/ともし守り(数が見えない)は「次 ?」
 func next_text(e: Dictionary) -> String:
 	if not e.has("dmg"): return tr("次 ?")
+	if e.get("winding", false): return tr("ねじを巻く")
+	if int(e.get("wait", 0)) > 0: return tr("ため あと %d") % int(e["wait"])
 	var aim: int = e.get("aim", -1)
 	var who := tr("どこか") if aim < 0 else (tr("あなた") if aim == seat else tr("相棒"))
 	return tr("次 %d→%s") % [int(e["dmg"]), who]
 
-## 敵の形の印(予告の模様と頭の札):横 1 列の敵 = 0(丸・しま)/ほか = 1(四角・格子)。種類で決める(番号ではない)
+## 敵の予告の模様(盤の しま 0 / 格子 1)と形の印(rules/data の ENEMIES の mark・shape)。種類で決める(番号ではない)
 static func mark_of(e: Dictionary) -> int:
-	return 0 if Data.ENEMIES[e["kind"]]["intent"] == "row" else 1
+	return int(Data.ENEMIES[e["kind"]].get("mark", 0))
+
+static func shape_of(e: Dictionary) -> String:
+	return str(Data.ENEMIES[e["kind"]].get("shape", "circle"))
+
+## 針子だけ:頭の札の 3 行目(ねじまで あと n)
+func wind_text(e: Dictionary) -> String:
+	if not e.has("wind_in") or e.get("winding", false) or int(e["wind_in"]) < 0: return ""
+	return tr("ねじまで あと %d") % int(e["wind_in"])
 
 ## このステージは時間を数えるか(サーバーの turn_seconds が 0 = 練習:時間なし)
 func timed() -> bool:
 	return turn_seconds > 0.0
 
-## 勝ち負けのあとのボタンの字:勝って次のステージがあれば「次へ」、ほかは「もう一度」(ステージ 1 から)
+## 勝ち負けのあとのボタンの字:勝てば「次へ」(ごほうび)、負けは「もう一度」(この章のはじめから)
 func _again_word() -> String:
-	return "次へ" if state.get("result", "") == "win" and Setup.has_next(state) else "もう一度"
+	return "次へ" if state.get("result", "") == "win" else "もう一度"
 
 func _on_view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -741,7 +799,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo: return
 	var k: Key = e.physical_keycode
 	var done := true
-	if result_layer.visible:
+	if new_layer.visible:
+		if k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]: press_new_ok()
+		else: done = false
+	elif result_layer.visible:
 		if k in [KEY_ENTER, KEY_KP_ENTER] and not btn_again.disabled: press_again()
 		else: done = false
 	elif wait_layer.visible:
@@ -817,7 +878,7 @@ func _refresh() -> void:
 	mate_face.check = decided[1 - seat]; mate_face.queue_redraw()
 	me_face.check = decided[seat]; me_face.queue_redraw()
 	lbl_mate_state.text = "" if state["result"] != "" else (tr("✓ 決めた") if decided[1 - seat] else (tr("選んでいる…") if partner_n > 0 else ""))
-	lbl_stage.text = tr("ステージ %d/%d") % [int(state.get("stage", 1)), int(state.get("stages", Data.STAGES.size()))]
+	lbl_stage.text = _stage_text()
 	_refresh_info()
 	_refresh_timer()
 	var h := _hint()
@@ -834,12 +895,12 @@ func _refresh() -> void:
 		var b := cards[i]
 		b.visible = i < hand.size()
 		if not b.visible: continue
-		var card: Dictionary = Data.CARDS[hand[i]]
+		var card: Dictionary = Data.card(hand[i])
 		var col: VBoxContainer = b.get_child(0)
 		var top: CardTop = col.get_child(0)
 		top.kind = card["kind"]; top.cost = card["cost"]; top.order = order.get(i, 0); top.queue_redraw()
 		var sel := order.has(i)
-		(col.get_child(1) as Label).text = tr(card["name"])
+		(col.get_child(1) as Label).text = _card_name(card)
 		(col.get_child(2) as Label).text = _card_desc(card)
 		T.set_selected(b, sel)
 		b.disabled = not can_choose() or (not sel and el < card["cost"])
@@ -848,7 +909,7 @@ func _refresh() -> void:
 		for l in [col.get_child(1), col.get_child(2)]:
 			l.add_theme_color_override("font_color", T.C_TEXT_OFF if b.disabled else (T.C_TEXT_HI if sel else T.C_TEXT))
 		b.modulate.a = _card_alpha()
-		b.tooltip_text = "%s(%s)%s" % [tr(card["name"]), tr(KIND_NAME[card["kind"]]), _card_desc(card)]
+		b.tooltip_text = "%s(%s)%s" % [_card_name(card), CardText.kind_name(card), _card_desc(card)]
 	_layout_fan()
 	var waiting: bool = decided[seat] and state["result"] == "" and not busy
 	btn_decide.disabled = not (can_choose() or (waiting and net != null and net.has_method("send_unselect")))
@@ -860,7 +921,7 @@ func _refresh() -> void:
 		var counts := {}
 		for c in me["discard"]: counts[c] = counts.get(c, 0) + 1
 		var dl := []
-		for c in counts: dl.append("%s×%d" % [tr(Data.CARDS[c]["name"]), counts[c]])
+		for c in counts: dl.append("%s×%d" % [tr(Data.card(c)["name"]), counts[c]])
 		deck_card.body.text = tr("山札 %d 枚\n捨て札 %d 枚\n%s") % [me.get("draw_count", 0), me["discard"].size(), " ".join(dl)]
 	_refresh_marks()
 
@@ -910,7 +971,7 @@ func _refresh_marks() -> void:
 	for k in state["enemies"].size():
 		var e: Dictionary = state["enemies"][k]
 		if e["hp"] <= 0: continue
-		put.call(e["pos"], "enemy", mark_of(e))
+		for t in EnemyAI.tiles_of(e): put.call(t, "enemy", mark_of(e))
 		for t in e["intent"]:
 			if not marks.has(t): marks[t] = {"intent": [false, false]}
 			marks[t]["intent"][mark_of(e)] = true
@@ -921,19 +982,44 @@ func _refresh_marks() -> void:
 		for t in _choices(): put.call(t, "pick", true)
 	board.set_marks(marks)
 
-## 見える物・相棒に聞く物(色だけにしない:「?」と字)。練習のステージは「話してみよう」も 1 行
+## 上の「1 章 3/7」(章の n 番目のマス/ボスまでの数)
+func _stage_text() -> String:
+	return tr("%d 章 %d/%d") % [int(state.get("chapter", 1)), int(state.get("stage", 1)), int(state.get("stages", 1))]
+
+## 札の名前(強くした札は「+」)
+func _card_name(card: Dictionary) -> String:
+	var n := tr(str(Data.CARDS.get(card.get("base", ""), card)["name"]))
+	return n + Data.UP_MARK if str(card.get("id", "")).ends_with(Data.UP_MARK) else n
+
+## 見える物・相棒に聞く物(色だけにしない:「?」と字)。1 章(練習)は「話してみよう」も 1 行(筋書きのターンごと)
 func _refresh_info() -> void:
-	var st: int = int(state.get("stage", 0))
-	var talk: Array = Data.STAGES[st - 1].get("talk", []) if st >= 1 and st <= Data.STAGES.size() else []
+	var talk: Array = state.get("talk", [])
 	lbl_talk.text = (tr("話してみよう:%s") % tr(talk[seat])) if seat < talk.size() and state.get("result", "") == "" else ""
 	lbl_talk.visible = lbl_talk.text != ""
 	var fray: bool = state.get("fray_on", true)
+	var charge := false
+	var wind := false
+	for e in state["enemies"]:
+		if Data.ENEMIES[e["kind"]].has("every"): charge = true
+		if Data.ENEMIES[e["kind"]].has("wind"): wind = true
+	var nums := [tr("ダメージ"), tr("ねらう人")]
+	if fray: nums.append(tr("ほつれ"))
+	if charge: nums.append(tr("ため"))
+	if wind: nums.append(tr("ねじ"))
+	var tiles := [tr("光るマス")]
+	var tail: bool = state.has("tails") or state.has("tail_count")
+	var gear: bool = state.has("gears") or state.has("gear_count")
+	if tail: tiles.append(tr("しっぽのマス"))
+	if gear: tiles.append(tr("歯車のマス"))
 	if seat == 0:
-		lbl_see.text = tr("見える:光るマス")
-		lbl_unknown.text = tr("? ダメージ・ねらう人・ほつれ") if fray else tr("? ダメージ・ねらう人")
+		lbl_see.text = tr("見える:%s") % "・".join(tiles)
+		lbl_unknown.text = "? " + "・".join(nums)
 	else:
-		lbl_see.text = tr("見える:ダメージ・ねらう人・ほつれ") if fray else tr("見える:ダメージ・ねらう人")
-		lbl_unknown.text = tr("? 光るマス")
+		var extra := []
+		if tail: extra.append(tr("しっぽ %d 本") % int(state.get("tail_count", 0)))
+		if gear: extra.append(tr("歯車 %d 枚") % int(state.get("gear_count", 0)))
+		lbl_see.text = tr("見える:%s") % "・".join(nums) + ("\n" + "・".join(extra) if not extra.is_empty() else "")
+		lbl_unknown.text = "? " + "・".join(tiles)
 	lbl_ask.text = tr("相棒に聞こう")
 	_place_info()
 
@@ -982,15 +1068,10 @@ func _hint() -> Array:
 	return [" ".join(parts), line]
 
 func _card_desc(card: Dictionary) -> String:
-	match card["kind"]:
-		"move": return tr("%d マス") % card["steps"]
-		"guard": return tr("守り %d") % card["block"]
-		"shift": return tr("ずらす %d") % card["tiles"]
-		"attack": return tr("%d ダメージ") % card["damage"]
-	return ""
+	return CardText.short(card)
 
 func _play_text(p: Dictionary) -> String:
-	var s := tr(Data.CARDS[p["card"]]["name"])
+	var s := tr(Data.card(p["card"])["name"])
 	if p.has("target") and p["target"] is int and p["target"] < state["enemies"].size():
 		s += "→" + tr(Data.ENEMIES[state["enemies"][p["target"]]["kind"]]["name"])
 	if p.has("dir") and DIR_NAME.has(p["dir"]): s += "→" + tr(DIR_NAME[p["dir"]])
@@ -1155,12 +1236,73 @@ func _play_event(ev: Dictionary) -> float:
 			return board.anim_player_hit(ev["who"], true, T.EV_HIT)
 		"intent":
 			es[ev["enemy"]]["intent"] = ev.get("tiles", [])
-			for k in ["dmg", "aim"]: if ev.has(k): es[ev["enemy"]][k] = ev[k]
+			for k in ["dmg", "aim", "wait", "wind_in"]: if ev.has(k): es[ev["enemy"]][k] = ev[k]
+			if ev.has("wind_in"): es[ev["enemy"]]["winding"] = int(ev.get("dmg", 1)) == 0 and Data.ENEMIES[es[ev["enemy"]]["kind"]].has("wind")
 			Sfx.play(self, "enemy_warn")
 			_refresh()
 			return T.EV_SHORT * 0.5
 		"skip":
 			_log(tr("%s:出せないカード(%s)") % [tr(_doll_name(ev["who"])), ev["why"]])
+		"enemy_move":
+			es[ev["enemy"]]["pos"] = ev["to"]
+			Sfx.play(self, "step")
+			_refresh()
+			return board.anim_enemy_move(ev["enemy"], es[ev["enemy"]], T.EV_MOVE)
+		"push":     # 歯車のマスで流れた(結果なので 2 人とも見える)
+			ps[ev["who"]]["pos"] = ev["to"]
+			_float(board.dolls[ev["who"]].position, tr("歯車"), T.C_TEXT_SUB)
+			_log(tr("%s が歯車で流れた") % tr(_doll_name(ev["who"])))
+			_refresh()
+			return board.anim_move(ev["who"], ev["to"], T.EV_MOVE)
+		"swap":
+			_log("入れかわった")
+		"heal":
+			var gain: int = int(ev["hp"]) - int(ps[ev["who"]]["hp"])
+			ps[ev["who"]]["hp"] = ev["hp"]
+			_float(board.dolls[ev["who"]].position, "+%d" % gain, T.C_TEXT_GOOD)
+			_refresh()
+			return T.EV_SHORT
+		"clear":
+			for e in es:
+				e["intent"] = e["intent"].filter(func(t): return not ev.get("tiles", []).has(t))
+			Sfx.play(self, "shine")
+			board.fx_doll("light", ev["who"])
+			_log(tr("%s が まわりの予告を消した") % tr(_doll_name(ev["who"])))
+			_refresh()
+			return T.EV_SHORT
+		"stop":
+			_float(board.enemies[ev["enemy"]].position, tr("縫いとめ"), T.C_TEXT_WARM)
+			return T.EV_SHORT * 0.5
+		"stopped":
+			_float(board.enemies[ev["enemy"]].position, tr("動けない"), T.C_TEXT_SUB)
+			return T.EV_SHORT * 0.5
+		"charge":
+			if ev.has("wait"): es[ev["enemy"]]["wait"] = ev["wait"]
+			_float(board.enemies[ev["enemy"]].position, tr("ためている"), T.C_TEXT_SUB)
+			return T.EV_SHORT * 0.5
+		"winding":
+			_float(board.enemies[ev["enemy"]].position, tr("ねじを巻いている"), T.C_TEXT_WARM)
+			return T.EV_SHORT
+		"tail_cut":
+			if state.has("tails"):
+				for i in state["tails"].size():
+					if state["tails"][i] == ev.get("tile"): state["tails"][i] = null
+			if state.has("tail_count"): state["tail_count"] = maxi(0, int(state["tail_count"]) - 1)
+			_float(board.dolls[ev["who"]].position, tr("しっぽを縫った"), T.C_TEXT_WARM)
+			Sfx.play(self, "combo")
+			_log(tr("%s が しっぽを縫った") % tr(_doll_name(ev["who"])))
+			_refresh()
+			return T.EV_HIT
+		"untied":
+			state["tied"] = false
+			_show_banner(tr("王さまが ばらばらに"))
+			return T.EV_SHORT
+		"gears":
+			_show_banner(tr("歯車が広がった"))
+			return T.EV_SHORT
+		"saved":
+			_float(board.dolls[ev["who"]].position, tr("しおりが守った"), T.C_TEXT_GOOD)
+			return T.EV_SHORT
 	return 0.0
 
 # ---- 勝ち負け・切れた(大きなタロットの札) ----
@@ -1178,14 +1320,13 @@ func _show_result(r: String) -> void:
 	deck_card.visible = false
 	match r:
 		"win":
-			result_card.top.text = tr("― ステージ %d/%d ―") % [int(state.get("stage", 1)), int(state.get("stages", Data.STAGES.size()))]
-			lbl_result.text = tr("勝ち") if Setup.has_next(state) else tr("全部 クリア")
-			lbl_result_sub.text = tr("色が少しだけ もどった") + "\n" + _down_text()
-			if Setup.has_next(state): lbl_result_sub.text += "\n" + tr("次へ:HP が %d もどる") % Data.STAGE_HEAL
+			result_card.top.text = "― %s ―" % _stage_text()
+			lbl_result.text = tr("勝ち")
+			lbl_result_sub.text = tr("色が少しだけ もどった") + "\n" + _down_text() + "\n" + tr("次へ:ごほうびの札を選ぶ")
 		"lose":
-			result_card.top.text = tr("― ステージ %d/%d ―") % [int(state.get("stage", 1)), int(state.get("stages", Data.STAGES.size()))]
+			result_card.top.text = "― %s ―" % _stage_text()
 			lbl_result.text = tr("夜が きた")
-			lbl_result_sub.text = tr("2 人とも倒れた。\nランタンの火は まだ小さく残っている") + "\n" + _down_text() + "\n" + tr("もう一度:ステージ 1 から")
+			lbl_result_sub.text = tr("2 人とも倒れた。\nランタンの火は まだ小さく残っている") + "\n" + _down_text() + "\n" + tr("もう一度:この章のはじめから")
 			var m: ShaderMaterial = view.material     # 色があせて夜に(盤の描き方の数字は変えず、明るさの段だけ下げる)
 			if reduce_motion(): m.set_shader_parameter("saturation", 0.2)
 			else: create_tween().tween_method(func(v): m.set_shader_parameter("saturation", v), BC.SATURATION, 0.2, 0.8)
@@ -1219,7 +1360,7 @@ func _wait_text() -> String:
 	var left := maxi(0, ceili(_wait_until - Time.get_ticks_msec() / 1000.0))
 	return str(wait_card.get_meta("why", "")) + "\n" + tr("あと %d 秒 待ちます。") % left
 
-## 勝ち負けのあと:次へ/もう一度(相棒も押すと同じ部屋で次のステージ・ステージ 1 から)
+## 勝ち負けのあと:次へ/もう一度(相棒も押すと同じ部屋で次の "run":ごほうび か 章のはじめの地図)
 func press_again() -> void:
 	if again_sent: return
 	if net == null or not net.has_method("send_again") or _closed_why != "":
@@ -1275,6 +1416,14 @@ func _wait_open_rejoin() -> void:
 
 # ---- 自動の手(試し):人と同じく、カード → マス → 決定 の順にタップする ----
 func _auto_step() -> void:
+	if new_layer.visible:
+		_auto_busy = true
+		await get_tree().create_timer(auto_delay).timeout
+		if auto_input == "touch" and new_layer.visible: await _send_touch(btn_new_ok.get_global_rect().get_center())
+		elif auto_input == "keys" and new_layer.visible: await _send_key(KEY_ENTER)
+		if new_layer.visible: press_new_ok()
+		_auto_busy = false
+		return
 	if not can_choose(): return
 	_auto_busy = true
 	var plan := AutoPlayer.plan(state, seat, auto_lose)
@@ -1521,7 +1670,19 @@ class WorldUi extends Control:
 				for k2 in es.size():
 					if k2 != k and es[k2]["hp"] > 0 and es[k2]["intent"].has(t): both = true
 				var p := s.board.to_screen(BoardView.tile_world(t), sz) + Vector2((mk * 0.7) * (-1 if BattleScreen.mark_of(e) == 0 else 1) if both else 0.0, 0)
-				_shape(p, mk, BattleScreen.mark_of(e))
+				_shape(p, mk, BattleScreen.mark_of(e), BattleScreen.shape_of(e))
+		# しっぽのマス(輪)・歯車のマス(矢印)— ともし守りだけに来る。字もそえる(色だけにしない)
+		for t in s.state.get("tails", []):
+			if t == null: continue
+			var p := s.board.to_screen(BoardView.tile_world(t), sz)
+			draw_arc(p, mk * 0.95, 0, TAU, 24, BattleTheme.C_INK, 5.0); draw_arc(p, mk * 0.95, 0, TAU, 24, BattleTheme.C_TAG_ME, 3.0)
+			_small(p + Vector2(0, mk * 1.3), tr("しっぽ"))
+		for g in s.state.get("gears", []):
+			var p := s.board.to_screen(BoardView.tile_world(g["pos"]), sz)
+			var q := s.board.to_screen(BoardView.tile_world(g["pos"]) + Vector3(g["dir"].x, 0, g["dir"].y) * 0.38, sz)
+			draw_line(p, q, BattleTheme.C_INK, 6.0); draw_line(p, q, BattleTheme.C_TAG_MATE, 3.0)
+			draw_circle(q, 4.0, BattleTheme.C_TAG_MATE)
+			_small(p + Vector2(0, mk * 1.1), tr("歯車"))
 		# 敵の頭の上の札:1 行目 形の印・HP/2 行目 次のダメージ(とねらう人)/3 行目 ほつれ(針子だけ)
 		var fsz := BattleTheme.fs(BattleTheme.FS_SMALL_PT)
 		small_px = fsz
@@ -1530,6 +1691,7 @@ class WorldUi extends Control:
 			if e["hp"] <= 0 or k >= s.board.enemies.size(): continue
 			var lines := ["HP %d" % e["hp"], s.next_text(e)]
 			if s.state.get("fray", -1) == k: lines.append(tr("ほつれ ×%d") % BattleScreen.Data.FRAY_RATE)
+			if s.wind_text(e) != "": lines.append(s.wind_text(e))
 			tag_texts.append(lines)
 			var w := 0.0
 			for l in lines: w = maxf(w, f.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x)
@@ -1542,7 +1704,7 @@ class WorldUi extends Control:
 			var r := Rect2(c - Vector2(w * 0.5, h), Vector2(w, h))
 			var m := BattleScreen.mark_of(e)
 			draw_rect(r, BattleTheme.C_ENEMY_TAG); draw_rect(r, BattleTheme.C_INTENT[m], false, 2.0)
-			_shape(r.position + Vector2(pad + mk * 0.5, lh * 0.5 + pad * 0.25), mk * 0.8, m)
+			_shape(r.position + Vector2(pad + mk * 0.5, lh * 0.5 + pad * 0.25), mk * 0.8, m, BattleScreen.shape_of(e))
 			for i in lines.size():
 				var col := BattleTheme.C_TEXT if i == 0 else BattleTheme.C_TEXT_WARM
 				draw_string(f, r.position + Vector2(pad * 2 + mk, pad * 0.25 + lh * i + lh * 0.5 + fsz * 0.36), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, col)
@@ -1564,15 +1726,38 @@ class WorldUi extends Control:
 				draw_rect(r, BattleTheme.C_DMG_TAG); draw_rect(r, BattleTheme.C_INK, false, 2.0)
 				draw_string(f, Vector2(r.position.x, r.get_center().y + big * 0.36), txt, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, big, BattleTheme.C_TEXT_HI)
 
-	## 敵の形の印:0 = 丸にしま「/」・1 = 四角に格子「#」(予告の色+黒い縁。中の線は盤の予告の模様と同じ)
-	func _shape(p: Vector2, d: float, k: int) -> void:
+	func _small(p: Vector2, txt: String) -> void:
+		var f := UiTheme.font()
+		var fsz := BattleTheme.fs(BattleTheme.FS_SMALL_PT)
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x + 6.0
+		var r := Rect2(p - Vector2(w * 0.5, 0), Vector2(w, fsz * 1.2))
+		draw_rect(r, BattleTheme.C_ENEMY_TAG)
+		draw_string(f, Vector2(r.position.x, r.position.y + fsz * 0.95), txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsz, BattleTheme.C_TEXT)
+
+	## 敵の形の印(shape:丸・四角・三角・ひし形・星・六角)+ 中の線(k:0 = しま「/」・1 = 格子「#」。盤の予告の模様と同じ)。予告の色+黒い縁
+	func _shape(p: Vector2, d: float, k: int, shape := "") -> void:
 		var c: Color = BattleTheme.C_INTENT[k].lightened(0.25)
 		var ink := BattleTheme.C_INK
 		var lw := maxf(1.5, d * 0.1)
-		if BattleTheme.INTENT_SHAPE[k] == "circle":
+		if shape == "": shape = "circle" if BattleTheme.INTENT_SHAPE[k] == "circle" else "square"
+		if shape in ["triangle", "diamond", "star", "hex"]:
+			var pts := PackedVector2Array()
+			var n: int = {"triangle": 3, "diamond": 4, "star": 10, "hex": 6}[shape]
+			for i in n:
+				var a := -PI * 0.5 + TAU * i / n
+				var r := d * 0.55 * (0.5 if shape == "star" and i % 2 == 1 else 1.0)
+				pts.append(p + Vector2(cos(a), sin(a)) * r)
+			var big := PackedVector2Array()
+			for q in pts: big.append(p + (q - p) * 1.25)
+			draw_colored_polygon(big, ink); draw_colored_polygon(pts, c)
+			var o := Vector2(d, -d) * 0.15 if k == 0 else Vector2(d * 0.18, 0)
+			draw_line(p - o, p + o, ink, lw)
+			if k == 1: draw_line(p - Vector2(0, d * 0.18), p + Vector2(0, d * 0.18), ink, lw)
+		elif shape == "circle":
 			draw_circle(p, d * 0.5 + 2, ink); draw_circle(p, d * 0.5 - 1, c)
 			var o := Vector2(d, -d) * 0.2
 			draw_line(p - o, p + o, ink, lw)
+			if k == 1: draw_line(p - Vector2(d, d) * 0.2, p + Vector2(d, d) * 0.2, ink, lw)
 		else:
 			var r := Rect2(p - Vector2(d, d) * 0.45, Vector2(d, d) * 0.9)
 			draw_rect(r.grow(2), ink); draw_rect(r.grow(-1), c)
@@ -1589,7 +1774,7 @@ class WorldUi extends Control:
 		if goal != s.state["players"][who]["pos"]:
 			_dotted(a, s.board.to_screen(BoardView.tile_world(goal), sz), c)
 		for p in ps:
-			var kind: String = BattleScreen.Data.CARDS[p["card"]]["kind"]
+			var kind: String = BattleScreen.Data.card(p["card"])["kind"]
 			if not p.has("target") or not (p["target"] is int) or p["target"] >= s.state["enemies"].size(): continue
 			if kind == "attack" and p["target"] < s.board.enemies.size():
 				_dotted(a, s.board.to_screen(s.board.enemies[p["target"]].position + Vector3(0, 0.5, 0), sz), c)

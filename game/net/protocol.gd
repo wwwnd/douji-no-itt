@@ -83,6 +83,8 @@ static func public_view(state: Dictionary) -> Dictionary:
 	var v: Dictionary = state.duplicate(true)
 	v.erase("seed")
 	v.erase("rng_state")
+	v.erase("script")      # 筋書き(この先の予告・引く札)は送らない
+	v.erase("talk_base")
 	for p in v["players"]:
 		p["draw_count"] = p["draw"].size()
 		p.erase("draw")

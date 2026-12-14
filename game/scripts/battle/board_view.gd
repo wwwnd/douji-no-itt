@@ -6,6 +6,7 @@ class_name BoardView
 ## 画面への出し方(空・ディザ)は shaders/battle_pixel.gdshader。置き方の数字は scripts/battle/board_config.gd。
 ## 画面の座標(BattleScreen の座標)⇔ マス の変換、マスの印、できごとの短い動き もここ。
 
+const EnemyAI := preload("res://rules/enemy_ai.gd")
 const C := preload("res://scripts/battle/board_config.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
@@ -154,7 +155,11 @@ func set_state(s: Dictionary) -> void:
 			if p["doll"] == "tomoshi": _add_lantern(d)
 			dolls.append(d); i += 1
 		for e in s["enemies"]:
-			enemies.append(_actor(C.ENEMY_KEYS[e["kind"]], C.RIM_ENEMY, C.EDGE_ENEMY, true, i)); i += 1
+			var look := C.enemy_look(e["kind"], EnemyAI.size_of(e))
+			var a := _actor(look["key"], C.RIM_ENEMY, C.EDGE_ENEMY, true, i); i += 1
+			(a.get_meta("mat") as ShaderMaterial).set_shader_parameter("tint", look["tint"])
+			a.set_meta("look_scale", float(look["scale"]))
+			enemies.append(a)
 	for i in s["players"].size():
 		var p: Dictionary = s["players"][i]
 		var d := dolls[i]
@@ -163,9 +168,9 @@ func set_state(s: Dictionary) -> void:
 		_set_down(d, p["hp"] <= 0)
 	for k in s["enemies"].size():
 		var e: Dictionary = s["enemies"][k]
-		enemies[k].position = tile_world(e["pos"])
+		enemies[k].position = enemy_world(e)
 		enemies[k].rotation = Vector3(0, deg_to_rad(C.ENEMY_ROT), 0)
-		_body(enemies[k]).scale = Vector3.ONE * C.ACTOR_SCALE
+		_body(enemies[k]).scale = Vector3.ONE * C.ACTOR_SCALE * float(enemies[k].get_meta("look_scale", 1.0))
 		_body(enemies[k]).rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, 0)
 		enemies[k].visible = e["hp"] > 0
 
@@ -174,6 +179,19 @@ func _set_down(d: Node3D, down: bool) -> void:
 	b.rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, deg_to_rad(C.DOWN_TILT) if down else 0.0)
 	b.scale = Vector3(1.0, C.DOWN_SQUASH if down else 1.0, 1.0) * C.ACTOR_SCALE
 	d.set_meta("down", down)
+
+## 敵の立つ所(2×2 の敵は 4 マスのまん中)
+static func enemy_world(e: Dictionary) -> Vector3:
+	var n := EnemyAI.size_of(e)
+	return tile_world(e["pos"]) + Vector3(0.5, 0, 0.5) * float(n - 1)
+
+## 敵が動く(とぶ・走る・歯車で流れる)
+func anim_enemy_move(k: int, e: Dictionary, dur: float) -> float:
+	if k >= enemies.size(): return 0.0
+	if calm():
+		enemies[k].position = enemy_world(e); return 0.0
+	enemies[k].create_tween().tween_property(enemies[k], "position", enemy_world(e), dur)
+	return dur
 
 static func _body(n: Node3D) -> Node3D:
 	return n.get_child(0)

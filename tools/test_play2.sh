@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 通しの試し(画面つき):サーバー(server_main)を立て、ゲームを 2 つ窓つき(Xvfb・844×390 の 2 倍)で起動し、
 # 自動の手(--auto)で A が部屋を作る → B が あいことば を数字ボタンで打って入る → 2 人ともカードをタップして決定 → 勝ち負け
-# → 2 人とも「次へ」(負けたら「もう一度」で 1 から)→ 同じ部屋で ステージ 3 が始まる まで(1・2 は時間なし・3 から秒あり)。
+# → 2 人とも「次へ」→ ごほうび → 地図(2 人で同じマス)→ … → 同じ部屋で 1 章の 3 つ目の戦いが始まる まで(1 章は時間なし)。
 # あわせて 通信なしで「わざと負ける」(--lose)の負けの画面。
 # 撮った画面:/tmp/play_{a,b}_battle.png(途中)・/tmp/play_{a,b}_end.png(勝ち負け)・/tmp/play_{a,b}_again.png(2 戦目)・/tmp/lose.png(負け)。
 # 最後に「OK n・NG m」。
@@ -33,15 +33,16 @@ chk "grep -q '戦いが始まった' /tmp/play_server.log" "2 人そろって戦
 chk "grep -qE 'RESULT (win|lose)' /tmp/play_a.log" "A が勝ち負けの画面まで行った"
 chk "grep -qE 'RESULT (win|lose)' /tmp/play_b.log" "B が勝ち負けの画面まで行った"
 chk "[ $CA -eq 0 ] && [ $CB -eq 0 ]" "2 つのゲームが正しく終わった(A $CA・B $CB)"
-chk "grep -qE 'AUTO REMATCH START round [0-9]+ turn [0-9]+ stage 3' /tmp/play_a.log && grep -qE 'AUTO REMATCH START round [0-9]+ turn [0-9]+ stage 3' /tmp/play_b.log" "2 人とも「次へ」→ ステージ 3 の画面が始まった"
-chk "grep -q 'AUTO STAGE 2' /tmp/play_a.log && grep -q 'AUTO STAGE 2' /tmp/play_b.log" "ステージ 1 → 2 → 3 と進んだ(2 を通った)"
-chk "grep -q '戦いが始まった(ステージ 3)' /tmp/play_server.log && [ \$(grep -c 'を作った' /tmp/play_server.log) -eq 1 ]" "サーバーで同じ部屋のままステージ 3 が始まった"
-chk "! grep -qE '時間切れ\(ステージ [12]\)' /tmp/play_server.log" "時間なしのステージ(1・2)で時間切れが起きない"
+chk "grep -qE 'AUTO REMATCH START round 3 turn [0-9]+ stage [0-9]+ chapter 1' /tmp/play_a.log && grep -qE 'AUTO REMATCH START round 3 turn [0-9]+ stage [0-9]+ chapter 1' /tmp/play_b.log" "2 人とも「次へ」→ 1 章の 3 つ目の戦いの画面が始まった"
+chk "grep -qE 'AUTO STAGE [0-9]+ round 2 chapter 1' /tmp/play_a.log && grep -qE 'AUTO STAGE [0-9]+ round 2 chapter 1' /tmp/play_b.log" "2 つ目の戦いを通った"
+chk "grep -q 'AUTO RUN map chapter 1' /tmp/play_a.log && grep -q 'AUTO RUN reward chapter 1' /tmp/play_b.log" "地図とごほうびの画面を通った"
+chk "[ \$(grep -c '戦いが始まった(1 章' /tmp/play_server.log) -ge 3 ] && [ \$(grep -c 'を作った' /tmp/play_server.log) -eq 1 ]" "サーバーで同じ部屋のまま 1 章の戦いが 3 つ始まった"
+chk "! grep -q '時間切れ(1 章' /tmp/play_server.log" "1 章(練習)で時間切れが起きない"
 chk "grep -q 'RESULT lose' /tmp/play_lose.log && [ $CL -eq 0 ] && [ -s /tmp/lose.png ]" "わざと負ける → 負けの画面(/tmp/lose.png)"
 chk "! grep -q 'SCRIPT ERROR' /tmp/play_a.log /tmp/play_b.log /tmp/play_lose.log" "スクリプトのエラーがない"
 chk "[ \$(grep -c '決定した' /tmp/play_a.log) -ge 1 ] && [ \$(grep -c '決定した' /tmp/play_b.log) -ge 1 ]" "2 人とも決定を押した"
-echo "--- A: $(grep -E 'code|RESULT|REMATCH|AUTO STAGE' /tmp/play_a.log | tr '\n' ' ')"
-echo "--- B: $(grep -E 'code|RESULT|REMATCH|AUTO STAGE' /tmp/play_b.log | tr '\n' ' ')"
+echo "--- A: $(grep -E 'code|RESULT|REMATCH|AUTO STAGE|AUTO RUN' /tmp/play_a.log | tr '\n' ' ')"
+echo "--- B: $(grep -E 'code|RESULT|REMATCH|AUTO STAGE|AUTO RUN' /tmp/play_b.log | tr '\n' ' ')"
 echo "--- サーバー:"; tail -4 /tmp/play_server.log
 echo "OK $OK・NG $NG"
 [ $NG -eq 0 ]

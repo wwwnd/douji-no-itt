@@ -8,6 +8,7 @@ const Data = preload("res://rules/data/battle_data.gd")
 const Deck = preload("res://rules/deck.gd")
 const Phases = preload("res://rules/battle_phases.gd")
 const EnemyAI = preload("res://rules/enemy_ai.gd")
+const Setup = preload("res://rules/battle_setup.gd")
 
 const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
@@ -41,9 +42,14 @@ static func accept_plays(s: Dictionary, selections: Array, events: Array) -> Arr
 			for play in sel:
 				var why := _why_not(s, p, play)
 				if why == "":
+					var card := Data.card(play["card"])
 					p["hand"].erase(play["card"])
-					p["discard"].append(play["card"])
-					p["energy"] -= Data.CARDS[play["card"]]["cost"]
+					if card.get("exhaust", false):   # この戦いで 1 回だけ:捨て札に入れない
+						if not p.has("gone"): p["gone"] = []
+						p["gone"].append(play["card"])
+					else:
+						p["discard"].append(play["card"])
+					p["energy"] -= card["cost"]
 					ok.append(play)
 				else:
 					events.append({"type": "skip", "who": i, "play": play, "why": why})
@@ -53,11 +59,11 @@ static func accept_plays(s: Dictionary, selections: Array, events: Array) -> Arr
 	return out
 
 static func _why_not(s: Dictionary, p: Dictionary, play) -> String:
-	if not (play is Dictionary) or not Data.CARDS.has(play.get("card")):
+	if not (play is Dictionary) or not Data.has_card(play.get("card")):
 		return "bad_card"
 	if not p["hand"].has(play["card"]):
 		return "not_in_hand"
-	var card: Dictionary = Data.CARDS[play["card"]]
+	var card: Dictionary = Data.card(play["card"])
 	if p["energy"] < card["cost"]:
 		return "no_energy"
 	if card["kind"] in ["move", "shift"] and not DIRS.has(play.get("dir")):
@@ -68,14 +74,22 @@ static func _why_not(s: Dictionary, p: Dictionary, play) -> String:
 			return "bad_target"
 	return ""
 
-# ターンの終わり:守りを消し、手札を捨てて 5 枚引き、力を戻す
+# ターンの終わり:守りを消し、手札を捨てて 5 枚引き(筋書きの戦いは決めた札)、力を戻す。ほつれ・しっぽ・話してみよう を次のターンへ
 static func _end_turn(s: Dictionary, rng: RandomNumberGenerator, events: Array) -> void:
+	var next: int = s["turn"] + 1
+	var sc: Array = s.get("script", [])
+	var fixed: Array = sc[next - 1].get("hand", []) if next <= sc.size() else []
 	for i in s["players"].size():
 		var p: Dictionary = s["players"][i]
 		p["block"] = 0
 		Deck.discard_hand(p)
-		Deck.draw(p, Data.HAND_SIZE, rng, events, i)
+		if i < fixed.size():
+			Deck.draw_fixed(p, fixed[i], Data.HAND_SIZE, rng, events, i)
+		else:
+			Deck.draw(p, Data.HAND_SIZE, rng, events, i)
 		p["energy"] = Data.ENERGY
-	s["turn"] += 1
+	s["turn"] = next
 	s["fray"] = EnemyAI.choose_fray(s)
+	EnemyAI.choose_tails(s)
+	Setup.set_talk(s)
 	events.append({"type": "turn_start", "turn": s["turn"]})

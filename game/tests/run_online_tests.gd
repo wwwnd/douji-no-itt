@@ -7,6 +7,7 @@ const RoomServer = preload("res://net/room_server.gd")
 const NetClient = preload("res://net/net_client.gd")
 const NetData = preload("res://net/net_data.gd")
 const Data = preload("res://rules/data/battle_data.gd")
+const Setup = preload("res://rules/battle_setup.gd")
 
 var ok := 0
 var ng := 0
@@ -152,11 +153,13 @@ func test_full_battle() -> void:
 	check(not sa.is_empty() and not sb.is_empty(), "2 人そろうと 2 人に start が届く")
 	if sa.is_empty() or sb.is_empty():
 		return
-	same(var_to_str(sa["state"]), var_to_str(sb["state"]), "2 人に同じ状態")
+	same(_common(sa["state"]), _common(sb["state"]), "2 人に同じ結果の形(HP・場所・敵)")
 	check(not sa["state"].has("rng_state") and not sa["state"].has("seed"), "乱数の種は送らない")
 	check(not sa["state"]["players"][0].has("draw") and sa["state"]["players"][0].has("draw_count"), "山札の並びは送らない(枚数だけ)")
 	check(sa["state"]["players"][0]["pos"] is Vector2i, "場所は Vector2i に戻る")
-	same(sa["seconds_left"], float(Data.TURN_SECONDS), "持ち時間")
+	same(sa["state"]["stage"], 1, "ステージ 1 から")
+	same(sa["turn_seconds"], 0, "ステージ 1 は時間なし(練習)")
+	same(sa["seconds_left"], 0.0, "時間なしは残り秒 0")
 	var state := play_to_end(a, b, sa["state"], true)
 	check(state["result"] in ["win", "lose"], "勝ち負けまで行く(%s)" % state["result"])
 	if server != null:
@@ -177,7 +180,9 @@ func play_to_end(a: Cl, b: Cl, state: Dictionary, careful := false) -> Dictionar
 			check(false, "ターン %d の結果が届かない" % turns)
 			return {"result": ""}
 		if careful:
-			same(var_to_str(ta), var_to_str(tb), "2 人に同じ結果(%d)" % turns)
+			same(_common(ta["state"]), _common(tb["state"]), "2 人に同じ結果(%d)" % turns)
+			_check_seat_body(ta, 0, "ターン %d" % turns)
+			_check_seat_body(tb, 1, "ターン %d" % turns)
 			same(ta["resolved"], state["turn"], "解決したターンの番号")
 			check(ta["events"].size() > 0, "できごとがある(%d)" % turns)
 			if turns <= 3:
@@ -186,6 +191,38 @@ func play_to_end(a: Cl, b: Cl, state: Dictionary, careful := false) -> Dictionar
 	if careful: check(turns >= 3, "3 ターン以上つづいた(%d)" % turns)
 	for c in [a, b]: c.inbox = c.inbox.filter(func(m): return m["t"] != "decided")
 	return state
+
+# 2 人に同じに見える所(結果):HP・場所・敵の HP と場所・ターン・勝ち負け
+static func _common(st: Dictionary) -> String:
+	return var_to_str([st["turn"], st["result"], st.get("stage"), st["players"].map(func(p): return [p["hp"], p["pos"], p["block"]]),
+		st["enemies"].map(func(e): return [e["kind"], e["hp"], e["pos"]])])
+
+static func _deep_has(v, key: String) -> bool:
+	if v is Dictionary:
+		for k in v:
+			if str(k) == key or _deep_has(v[k], key): return true
+	elif v is Array:
+		for x in v:
+			if _deep_has(x, key): return true
+	return false
+
+# 席ごとに送られる物を確かめる(ともし守り = マスだけ・針子 = 数とねらう人とほつれだけ・相手の手札なし)
+func _check_seat_body(m: Dictionary, seat: int, what: String) -> void:
+	var st: Dictionary = m["state"]
+	var evs: Array = m.get("events", [])
+	check(not st["players"][1 - seat].has("hand") and st["players"][1 - seat].has("hand_count"), "%s:相手の手札は送らない(席 %d)" % [what, seat])
+	check(st["players"][seat].has("hand"), "%s:自分の手札は届く(席 %d)" % [what, seat])
+	if seat == 0:
+		check(not _deep_has(st, "dmg") and not _deep_has(st, "aim") and not _deep_has(st, "fray"), "%s:ともし守りに dmg・aim・ほつれを送らない" % what)
+		check(not _deep_has(evs, "dmg") and not _deep_has(evs, "aim"), "%s:ともし守りのできごとに dmg・aim が無い" % what)
+	else:
+		check(not _deep_has(st, "intent"), "%s:針子に予告のマスを送らない" % what)
+		check(evs.filter(func(e): return e["type"] in ["intent", "shift"]).all(func(e): return not e.has("tiles") and not e.has("intent")), "%s:針子のできごとに予告のマスが無い" % what)
+		check(st["enemies"].all(func(e): return e["hp"] <= 0 or (e.has("dmg") and e.has("aim"))), "%s:針子に次のダメージとねらう人" % what)
+		check(st.has("fray"), "%s:針子にほつれ" % what)
+	for e in evs:
+		if e["type"] == "draw" and e["who"] != seat:
+			check(not e.has("cards"), "%s:相手の引いた札は送らない" % what)
 
 # 部屋を作って 2 人で 1 戦を終えるまで。[A, B, 終わりの状態]
 func ended_pair() -> Array:
@@ -217,30 +254,110 @@ func test_wrong_turn() -> void:
 	r[0].net.send_plays(1, [])
 	same(wait(r[0], "error").get("why"), "already_decided", "2 回目の決定は受けない")
 
+# 手もとのサーバーの部屋をステージ n にする(時間ありのステージの試し)
+func to_stage(code: String, n: int) -> void:
+	var room: Dictionary = server.rooms[code]
+	room["state"] = Setup.new_stage(5, n)
+	room["deadline"] = now() + room["turn_seconds"]
+
 func test_timeout_is_pass() -> void:
 	var r := pair()
 	var a: Cl = r[0]
+	to_stage(a.net.code, 3)
 	a.net.send_plays(1, [])
 	wait(r[1], "decided")
 	offset += Data.TURN_SECONDS + 1
 	var t := wait(a, "turn")
-	check(not t.is_empty(), "30 秒で時間切れ → ターンが進む")
+	check(not t.is_empty(), "%d 秒で時間切れ → ターンが進む" % Data.TURN_SECONDS)
+	same(t.get("turn_seconds"), Data.TURN_SECONDS, "ステージ 3 は秒あり")
 	var passed: Array = t.get("events", []).filter(func(e): return e["type"] == "pass" and e["who"] == 1)
 	same(passed.size(), 1, "出さなかった人は「何もしない」")
 
-# 部屋を作る人が 1 ターンの秒(30・45・60)を選ぶ。2 人に同じ秒が届き、その秒で時間切れ
+# 部屋を作る人が 1 ターンの秒(20・30・45)を選ぶ。ステージ 3 から 2 人に同じ秒が届き、その秒で時間切れ
 func test_turn_seconds_choice() -> void:
 	var r := pair(45)
-	same(r[2].get("turn_seconds"), 45, "部屋を作る人が選んだ 1 ターンの秒が届く(作った人)")
-	same(r[3].get("turn_seconds"), 45, "部屋を作る人が選んだ 1 ターンの秒が届く(入った人)")
-	same(r[3].get("seconds_left"), 45.0, "持ち時間も 45 秒")
+	same(r[2].get("turn_seconds"), 0, "ステージ 1 は時間なし(選んだ秒は使わない)")
+	to_stage(r[0].net.code, 3)
+	r[0].net.send_plays(1, [])
+	wait(r[1], "decided")
+	r[0].net.send_unselect(1)
+	wait(r[1], "undecided")
 	offset += 31
 	check(wait(r[0], "turn", 0.3).is_empty(), "31 秒ではまだ時間切れにならない")
 	offset += 15
-	check(not wait(r[0], "turn").is_empty(), "46 秒で時間切れ → ターンが進む")
+	var t := wait(r[0], "turn")
+	check(not t.is_empty(), "46 秒で時間切れ → ターンが進む")
+	same(t.get("turn_seconds"), 45, "部屋を作る人が選んだ 1 ターンの秒が届く(作った人)")
+	same(wait(r[1], "turn").get("turn_seconds"), 45, "部屋を作る人が選んだ 1 ターンの秒が届く(入った人)")
 	for c in clients: c.net.close()
 	var r2 := pair(7)
-	same(r2[2].get("turn_seconds"), Data.TURN_SECONDS, "選べない秒(7)ははじめの 30 秒")
+	to_stage(r2[0].net.code, 3)
+	r2[0].net.send_plays(1, [])
+	r2[1].net.send_plays(1, [])
+	same(wait(r2[0], "turn").get("turn_seconds"), Data.TURN_SECONDS, "選べない秒(7)ははじめの %d 秒" % Data.TURN_SECONDS)
+
+# 練習のステージ(1・2)は時間切れが起きない
+func test_untimed_stage_never_times_out() -> void:
+	var r := pair()
+	offset += 1000
+	check(wait(r[0], "turn", 0.5).is_empty(), "ステージ 1 は 1000 秒たっても時間切れにならない")
+	to_stage(r[0].net.code, 2)
+	server.rooms[r[0].net.code]["deadline"] = INF
+	offset += 1000
+	check(wait(r[0], "turn", 0.5).is_empty(), "ステージ 2 も時間切れにならない")
+	r[0].net.send_plays(1, [])
+	r[1].net.send_plays(1, [])
+	var t := wait(r[0], "turn")
+	same(t.get("turn_seconds"), 0, "ステージ 2 も時間なし")
+
+# 勝つと次のステージへ:1 → 2 → 3(3 から秒あり)。HP は少しもどり、山札の枚数はそのまま
+func test_stages_progress() -> void:
+	var r := pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	var code: String = a.net.code
+	var state: Dictionary = r[2]["state"]
+	for n in [1, 2]:
+		same(state.get("stage"), n, "ステージ %d が始まる" % n)
+		for e in server.rooms[code]["state"]["enemies"]: e["hp"] = 1   # 早く勝つ
+		server.rooms[code]["state"]["players"][0]["hp"] = 15
+		var end := play_to_end(a, b, state)
+		same(end["result"], "win", "ステージ %d に勝つ" % n)
+		a.net.send_again()
+		b.net.send_again()
+		var sa := wait(a, "start")
+		var sb := wait(b, "start")
+		check(not sa.is_empty() and not sb.is_empty(), "2 人とも「次へ」で次のステージ")
+		if sa.is_empty(): return
+		same(sa["state"]["stage"], n + 1, "次はステージ %d" % (n + 1))
+		check(sa["state"]["players"][0]["hp"] >= end["players"][0]["hp"], "HP は減らない(少しもどる)")
+		same(sa["state"]["players"][0]["hp"], mini(30, end["players"][0]["hp"] + Data.STAGE_HEAL), "HP は STAGE_HEAL もどる")
+		_check_seat_body(sa, 0, "ステージ %d の始まり" % (n + 1))
+		_check_seat_body(sb, 1, "ステージ %d の始まり" % (n + 1))
+		state = sa["state"]
+	same(wait(a, "start", 0.1), {}, "start はもう無い")
+	var st: Dictionary = server.rooms[code]["state"]
+	same(st["stage"], 3, "サーバーもステージ 3")
+	same(server.rooms[code]["deadline"] > now(), true, "ステージ 3 は締め切りがある")
+	check(server.rooms[code]["deadline"] < now() + Data.TURN_SECONDS + 1, "ステージ 3 の締め切りは選んだ秒")
+
+# 負けたら「もう一度」でステージ 1 から。全部クリアのあとも 1 から
+func test_lose_restarts_from_one() -> void:
+	var r := pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	var code: String = a.net.code
+	for case in [[3, "lose"], [5, "win"]]:
+		var room: Dictionary = server.rooms[code]
+		room["state"] = Setup.new_stage(3, case[0])
+		room["state"]["result"] = case[1]
+		room["deadline"] = now() + NetData.REMATCH_SECONDS
+		a.net.send_again()
+		b.net.send_again()
+		var sa := wait(a, "start")
+		same(sa.get("state", {}).get("stage"), 1, "ステージ %d で %s → 1 から" % case)
+		wait(b, "start")
+		same(sa.get("state", {}).get("players", [{}])[0].get("hp"), 30, "HP も最大から")
 
 # 決定の取り消し(相棒を待つあいだ):2 人に undecided → もう一度決められる
 func test_unselect() -> void:
@@ -261,9 +378,30 @@ func test_unselect() -> void:
 
 func test_preview_relayed() -> void:
 	var r := pair()
-	r[0].net.send_preview([{"card": "nuu", "target": 0}])
+	r[0].net.send_preview(2)
 	var p := wait(r[1], "preview")
-	same(p.get("plays"), [{"card": "nuu", "target": 0}], "選んでいるカードが相棒に届く")
+	same(p.get("n"), 2, "選んでいる枚数が相棒に届く")
+	check(not p.has("plays"), "選んでいる札は送らない")
+	r[0].net.send("preview", {"plays": [{"card": "nuu", "target": 0}]})
+	check(closed_soon(r[0]), "札を送る古い preview は切る")
+
+# 席ごとに送る物(始まり):ともし守り = マス・針子 = 数とねらう人とほつれ
+func test_seat_views_at_start() -> void:
+	var r := pair()
+	to_stage(r[0].net.code, 2)
+	server.rooms[r[0].net.code]["deadline"] = INF
+	r[1].net.close()
+	wait(r[0], "partner")
+	var c := client("B2")
+	c.net.code = r[1].net.code
+	c.net.token = r[1].net.token
+	c.net.rejoin()
+	wait(c, "room")
+	var st := wait(c, "state")
+	_check_seat_body(st, 1, "戻ったときの状態")
+	_check_seat_body(r[3], 1, "始まり")
+	_check_seat_body(r[2], 0, "始まり")
+	check(r[2]["state"]["enemies"].all(func(e): return e["intent"].size() > 0), "ともし守りに予告のマス")
 
 func test_rejoin_within_time() -> void:
 	var r := pair()
@@ -350,7 +488,7 @@ func test_rematch_both_press() -> void:
 	check(not sa.is_empty() and not sb.is_empty(), "2 人とも押すと 2 人に start が届く")
 	if sa.is_empty() or sb.is_empty():
 		return
-	same(var_to_str(sa["state"]), var_to_str(sb["state"]), "2 戦目も 2 人に同じ状態")
+	same(_common(sa["state"]), _common(sb["state"]), "2 戦目も 2 人に同じ結果の形")
 	same(sa["state"]["turn"], 1, "2 戦目はターン 1 から")
 	same(sa["state"]["result"], "", "2 戦目はまだ勝ち負けなし")
 	same(server.rooms.size(), 1, "同じ部屋のまま")

@@ -37,23 +37,23 @@ const ENEMIES := {
 	"sabi_heitai": {"name": "錆びた兵隊", "hp": 40, "damage": 11, "intent": "cross", "aim_rate": 0.5},
 }
 
-# ステージ(勝つと次へ。負けたら 1 から)。lineup = 敵の並び・hp_rate = 敵の HP の倍率(四捨五入)
+# ステージ(勝つと次へ。負けたら 1 から)。lineup = 敵の並び(奥の列のまん中 (2, 0) は残り秒の札に隠れるので使わない)・hp_rate = 敵の HP の倍率(四捨五入)
 # timed = false なら時間なし(練習)。fray = false ならほつれなし(はじめは 2 人で話すことを 1 つにしぼる)。talk = 上に出す「話してみよう」(席 0 ともし守り・席 1 針子。字は scripts/i18n.gd)
 const STAGES := [
-	{"name": "はじめの一歩", "hp_rate": 1.0, "timed": false, "fray": false,
+	{"name": "はじめの一歩", "hp_rate": 1.4, "timed": false, "fray": false,
 		"talk": ["光るマスを針子に伝えよう", "ダメージの数とねらう人を伝えよう"],
-		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(2, 0)}]},
+		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(2, 1)}]},
 	{"name": "はじめの戦い", "hp_rate": 1.0, "timed": false,
 		"talk": ["どちらを照らすか相談しよう", "ほつれた敵を 2 人で縫おうと伝えよう"],
 		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(1, 0)}, {"kind": "sabi_heitai", "pos": Vector2i(3, 0)}]},
 	{"name": "ねずみの群れ", "hp_rate": 1.0, "timed": true, "talk": [],
-		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(0, 0)}, {"kind": "kage_nezumi", "pos": Vector2i(2, 0)},
+		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(0, 0)}, {"kind": "kage_nezumi", "pos": Vector2i(2, 1)},
 			{"kind": "kage_nezumi", "pos": Vector2i(4, 0)}]},
 	{"name": "見回り", "hp_rate": 1.1, "timed": true, "talk": [],
-		"lineup": [{"kind": "sabi_heitai", "pos": Vector2i(1, 0)}, {"kind": "kage_nezumi", "pos": Vector2i(2, 1)},
-			{"kind": "sabi_heitai", "pos": Vector2i(3, 0)}]},
+		"lineup": [{"kind": "sabi_heitai", "pos": Vector2i(0, 0)}, {"kind": "kage_nezumi", "pos": Vector2i(2, 1)},
+			{"kind": "sabi_heitai", "pos": Vector2i(4, 0)}]},
 	{"name": "行進", "hp_rate": 1.2, "timed": true, "talk": [],
-		"lineup": [{"kind": "sabi_heitai", "pos": Vector2i(0, 0)}, {"kind": "sabi_heitai", "pos": Vector2i(2, 0)},
+		"lineup": [{"kind": "sabi_heitai", "pos": Vector2i(0, 0)}, {"kind": "sabi_heitai", "pos": Vector2i(2, 1)},
 			{"kind": "sabi_heitai", "pos": Vector2i(4, 0)}]},
 ]
 

@@ -82,10 +82,11 @@ func send_plays(turn: int, plays: Array) -> void:
 func send_unselect(turn: int) -> void:
 	send("unselect", {"turn": turn})
 
-func send_preview(plays: Array) -> void:
-	send("preview", {"plays": plays})
+# 選んでいる途中(札は送らない。n = 選んだ枚数)→ 相棒に "preview" {seat, n}
+func send_preview(n: int) -> void:
+	send("preview", {"n": n})
 
-# 勝ち負けのあと:「もう一度」(2 人とも送ると同じ部屋で 2 戦目の "start")
+# 勝ち負けのあと:「次へ」/「もう一度」(2 人とも送ると同じ部屋で次のステージ・負けたら 1 からの "start")
 func send_again() -> void:
 	send("again")
 

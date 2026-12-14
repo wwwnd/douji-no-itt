@@ -93,11 +93,16 @@ func _ready() -> void:
 func _battle(ts: String) -> void:
 	Gfx.settings.text_size = ts
 	var sfx := "" if ts == "small" else "_large"
-	var net := LocalNet.new(7, 0)
+	var net := LocalNet.new(7, 0, 3)     # ステージ 3(秒あり・敵 3 体)
 	var b := BattleScreen.new()
 	add_child(b)
 	b.start(net, 0, net.start_msg())
 	await _frames(3)
+	_ok(b.lbl_stage.text.contains("3/5"), "上に「ステージ 3/5」(%s)" % b.lbl_stage.text)
+	_ok(b.timed() and b.timer_bar.visible, "ステージ 3 は残り秒の数と棒")
+	_ok(b.lbl_see.text.contains("光るマス") and b.lbl_unknown.text.begins_with("?") and b.lbl_ask.text == "相棒に聞こう", "ともし守り:見える物と「? … 相棒に聞こう」(%s / %s)" % [b.lbl_see.text, b.lbl_unknown.text])
+	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1] == "次 ?"), "ともし守り:敵の次のダメージは「次 ?」(%s)" % [b.world.tag_texts])
+	_ok(b.state["enemies"].all(func(e): return not e.has("dmg") and not e.has("aim")) and not b.state.has("fray"), "ともし守りの画面に数・ねらう人・ほつれが届いていない")
 	# 選ぶ前:扇の 5 枚・決定・戻す・山札・メニュー
 	scr = "戦い・選ぶ前" + sfx
 	_ok(b.fan_cards().size() == 5, "扇の札が 5 枚とも押せる(%d)" % b.fan_cards().size())
@@ -156,18 +161,16 @@ func _battle(ts: String) -> void:
 	await _shot("battle_pick" + sfx)
 	b.press_undo()
 	await _wait(0.3)
-	# 相棒が選んだとき:相棒の頭の上の小さな札と点線の糸
-	b._handle({"t": "preview", "seat": 1, "plays": [{"card": "nuu", "target": 1}, {"card": "tomosu"}]})
+	# 相棒が選んでいるとき:札もねらう先の糸も出さない。「選んでいる…」→「✓ 決めた」の字だけ
+	b._handle({"t": "preview", "seat": 1, "n": 2})
+	await _frames(3)
+	scr = "戦い・相棒が選ぶ" + sfx
+	_ok(b.lbl_mate_state.text.contains("選んでいる"), "相棒が選んでいると字で出す(%s)" % b.lbl_mate_state.text)
+	_ok(b.world.partner_rects.is_empty() and b.world.threads == 0, "相棒の札と糸は出さない(札 %d・糸 %d)" % [b.world.partner_rects.size(), b.world.threads])
 	b._handle({"t": "decided", "seat": 1, "turn": b.turn})
 	await _frames(3)
 	scr = "戦い・相棒の札" + sfx
-	var pr: Array = b.world.partner_rects
-	_ok(pr.size() == 2, "相棒の札が頭の上に 2 枚(%d)" % pr.size())
-	for r in pr:
-		var rs: Vector2 = r.size * _k()
-		_ok(rs.x >= T.PARTNER_CARD_PT.x - 0.5 and rs.y >= T.PARTNER_CARD_PT.y - 0.5, "相棒の札の大きさ(%.0f×%.0f pt)" % [rs.x, rs.y])
-		_ok(r.position.y >= 0.0 and r.end.y <= b.size.y and r.position.x >= 0.0 and r.end.x <= b.size.x, "相棒の札が画面の中")
-	_ok(b.world.threads >= 1, "相棒の札からねらう先へ点線の糸(%d 本)" % b.world.threads)
+	_ok(b.world.partner_rects.is_empty() and b.world.threads == 0, "決めたあとも相棒の札と糸は出さない")
 	_ok(b.world.small_px * _k() >= T.FS_SMALL_PT - 0.01, "盤の上の字が 11 pt 以上(%.1f pt)" % (b.world.small_px * _k()))
 	_ok(b.lbl_mate_state.text.contains("✓"), "相棒が決めたら ✓ の印と字(%s)" % b.lbl_mate_state.text)
 	_check_controls(b.tappables())
@@ -176,7 +179,7 @@ func _battle(ts: String) -> void:
 	var me_pos: Vector2i = b.state["players"][0]["pos"]
 	b.state["enemies"][0]["intent"] = [me_pos]
 	b._refresh(); await _frames(2)
-	_ok(b.world.dmg_text == "-%d" % b.intent_damage_at(me_pos) and b.intent_damage_at(me_pos) > 0, "自分のマスが予告なら受けるダメージの数(%s)" % b.world.dmg_text)
+	_ok(b.world.dmg_text == "-?" and b.intent_damage_at(me_pos) < 0, "ともし守り:自分のマスが予告なら「-?」(数は相棒に聞く)(%s)" % b.world.dmg_text)
 	# 時間切れの前の知らせ(字と小さな動き。色だけにしない)
 	scr = "戦い・残り秒" + sfx
 	b.seconds_left = 9.5; b._refresh_timer()
@@ -219,7 +222,45 @@ func _battle(ts: String) -> void:
 	await _shot("wait" + sfx)
 	b.queue_free()
 	await _frames(2)
+	await _battle_hariko(sfx)
+	await _battle_practice(sfx)
 	Gfx.settings.text_size = "small"
+
+## 針子の画面:予告のマスは見えない(盤に印なし)。敵の頭に「次 n→だれ」とほつれ。相棒の札は見えない
+func _battle_hariko(sfx: String) -> void:
+	var net := LocalNet.new(7, 1, 3)
+	var b := BattleScreen.new()
+	add_child(b)
+	b.start(net, 1, net.start_msg())
+	await _frames(3)
+	scr = "戦い・針子" + sfx
+	_ok(b.state["enemies"].all(func(e): return e["intent"].is_empty()), "針子の画面に予告のマスが届いていない")
+	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1].begins_with("次 ") and l[1].contains("→") and not l[1].contains("?")), "針子:敵の頭に次のダメージとねらう人(%s)" % [b.world.tag_texts])
+	_ok(b.world.tag_texts.filter(func(l): return l.size() == 3 and l[2].begins_with("ほつれ")).size() == 1, "針子:ほつれの敵が 1 体(字で)")
+	_ok(b.lbl_unknown.text == "? 光るマス" and b.lbl_see.text.contains("ダメージ"), "針子:見える物と「? 光るマス」(%s)" % b.lbl_unknown.text)
+	_ok(b.world.dmg_text == "", "針子:自分のマスのダメージは出さない(マスが見えない)")
+	_check_controls(b.tappables()); _check_fonts(b)
+	await _shot("battle_hariko" + sfx)
+	b.queue_free()
+	await _frames(2)
+
+## 練習のステージ(1):残り秒の数と棒を出さず「練習:時間なし」。時間がたっても減らない。上に「話してみよう」
+func _battle_practice(sfx: String) -> void:
+	var net := LocalNet.new(7, 0, 1)
+	var b := BattleScreen.new()
+	add_child(b)
+	b.start(net, 0, net.start_msg())
+	await _frames(3)
+	scr = "戦い・練習" + sfx
+	_ok(not b.timed() and not b.timer_bar.visible and b.lbl_timer.text == "練習:時間なし", "ステージ 1 は「練習:時間なし」(%s)" % b.lbl_timer.text)
+	_ok(b.lbl_stage.text.contains("1/5"), "上に「ステージ 1/5」")
+	_ok(b.lbl_talk.visible and b.lbl_talk.text.begins_with("話してみよう"), "練習のステージは「話してみよう」(%s)" % b.lbl_talk.text)
+	await _wait(0.5)
+	_ok(b.lbl_timer_note.text == "", "時間なしでは残り秒の知らせが出ない")
+	_check_controls(b.tappables()); _check_fonts(b)
+	await _shot("battle_practice" + sfx)
+	b.queue_free()
+	await _frames(2)
 
 func _settings() -> void:
 	var sp := SettingsPanel.new(); sp.in_game = true

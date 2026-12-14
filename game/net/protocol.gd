@@ -4,6 +4,7 @@
 extends RefCounted
 
 const NetData = preload("res://net/net_data.gd")
+const SeatView = preload("res://rules/seat_view.gd")
 
 # Godot の値 → JSON にできる値(Vector2i を {"x","y"} に)
 static func to_wire(v):
@@ -73,7 +74,11 @@ static func check_plays(raw):
 		out.append(play)
 	return out
 
-# 客に見せる状態(乱数の種・山札の並びは隠す。山札は枚数だけ)
+# 席 seat の客に送る状態:public_view のうえで、その席に見えない物を外す(rules/seat_view.gd)
+static func seat_view(state: Dictionary, seat: int) -> Dictionary:
+	return SeatView.state_for(public_view(state), seat)
+
+# 乱数の種・山札の並びを隠した状態(山札は枚数だけ)。2 人とも見える形(手もとの試しの自動の手が使う)
 static func public_view(state: Dictionary) -> Dictionary:
 	var v: Dictionary = state.duplicate(true)
 	v.erase("seed")

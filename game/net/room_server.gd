@@ -8,6 +8,7 @@ const Protocol = preload("res://net/protocol.gd")
 const Data = preload("res://rules/data/battle_data.gd")
 const Setup = preload("res://rules/battle_setup.gd")
 const Rules = preload("res://rules/battle_rules.gd")
+const SeatView = preload("res://rules/seat_view.gd")
 
 var tcp := TCPServer.new()
 var peers := {}   # id → {ws, room, seat, tokens, last, opened, born, closing}
@@ -197,7 +198,7 @@ func _rejoin(id: int, code, token) -> void:
 			peers[id]["seat"] = i
 			_send(id, "room", {"code": code, "seat": i, "token": token})
 			if not room["state"].is_empty():
-				_send(id, "state", _state_body(room))
+				_send(id, "state", _state_body(room, i))
 			if _ended(room) and room["again"].has(true):
 				_send(id, "again", {"seat": room["again"].find(true), "ready": room["again"]})
 			_to_room(room, "partner", {"seat": i, "status": "back"}, id)
@@ -241,17 +242,18 @@ func _unselect(id: int, msg: Dictionary) -> void:
 	room["picks"][seat] = null
 	_to_room(room, "undecided", {"seat": seat, "turn": room["state"]["turn"]})
 
-# 相棒が選んでいるカードを、うすく見せるために渡すだけ(ルールには使わない)
+# 相棒が「選んでいる」ことだけ渡す(札は見せない。n = 選んでいる枚数。ルールには使わない)
 func _preview(id: int, msg: Dictionary) -> void:
 	var room = _room_of(id)
-	var plays = Protocol.check_plays(msg.get("plays"))
-	if plays == null:
+	var n = msg.get("n")
+	if not (n is int) or n < 0 or n > NetData.MAX_PLAYS:
 		_kick(id, "bad_message")
 		return
 	if room != null:
-		_to_room(room, "preview", {"seat": peers[id]["seat"], "plays": plays}, id)
+		_to_room(room, "preview", {"seat": peers[id]["seat"], "n": n}, id)
 
-# 勝ち負けのあとの「もう一度」。2 人とも押したら同じ部屋・同じ席で新しい種の 2 戦目
+# 勝ち負けのあとの「次へ」(勝って次のステージがある)/「もう一度」(負け・全部クリア → ステージ 1 から)。
+# 2 人とも押したら同じ部屋・同じ席・新しい種で始まる
 func _again(id: int) -> void:
 	var room = _room_of(id)
 	if room == null or not _ended(room):
@@ -297,27 +299,39 @@ func _ended(room: Dictionary) -> bool:
 	return not room["state"].is_empty() and room["state"]["result"] != ""
 
 func _start(room: Dictionary) -> void:
-	room["state"] = Setup.new_battle(_rng.randi())
-	room["deadline"] = now + room["turn_seconds"]
+	var old: Dictionary = room["state"]
+	if not old.is_empty() and old["result"] == "win" and Setup.has_next(old):
+		room["state"] = Setup.next_stage(old, _rng.randi())
+	else:
+		room["state"] = Setup.new_stage(_rng.randi(), 1)
+	room["deadline"] = _next_deadline(room)
 	room["picks"] = [null, null]
 	room["again"] = [false, false]
-	_log("部屋 %s:戦いが始まった" % room["code"])
-	_to_room(room, "start", _state_body(room))
+	_log("部屋 %s:戦いが始まった(ステージ %d)" % [room["code"], room["state"]["stage"]])
+	_to_seats(room, "start", func(i): return _state_body(room, i))
 
-func _state_body(room: Dictionary) -> Dictionary:
-	return {"state": Protocol.public_view(room["state"]), "turn": room["state"]["turn"],
-		"seconds_left": max(0.0, room["deadline"] - now), "turn_seconds": room["turn_seconds"], "decided": room["picks"].map(func(x): return x != null)}
+# 時間なしのステージ(練習)は締め切りなし
+func _next_deadline(room: Dictionary) -> float:
+	return now + room["turn_seconds"] if Setup.timed(room["state"]) else INF
+
+# 席 i に送る状態(見える物だけ)。時間なしのステージは turn_seconds = 0・seconds_left = 0
+func _state_body(room: Dictionary, i: int) -> Dictionary:
+	var timed := Setup.timed(room["state"])
+	return {"state": Protocol.seat_view(room["state"], i), "turn": room["state"]["turn"],
+		"seconds_left": max(0.0, room["deadline"] - now) if timed else 0.0, "turn_seconds": room["turn_seconds"] if timed else 0,
+		"decided": room["picks"].map(func(x): return x != null)}
 
 func _resolve(room: Dictionary) -> void:
 	var turn: int = room["state"]["turn"]
 	var r := Rules.resolve_turn(room["state"], room["picks"])
 	room["state"] = r["state"]
 	room["picks"] = [null, null]
-	room["deadline"] = now + room["turn_seconds"]
-	var body := _state_body(room)
-	body["resolved"] = turn
-	body["events"] = r["events"]
-	_to_room(room, "turn", body)
+	room["deadline"] = _next_deadline(room)
+	_to_seats(room, "turn", func(i):
+		var body := _state_body(room, i)
+		body["resolved"] = turn
+		body["events"] = SeatView.events_for(r["events"], i)
+		return body)
 	if room["state"]["result"] != "":   # 終わり:部屋は REMATCH_SECONDS 残す(もう一度を待つ)
 		_log("部屋 %s:%s" % [room["code"], room["state"]["result"]])
 		room["deadline"] = now + NetData.REMATCH_SECONDS
@@ -334,7 +348,8 @@ func _tick_room(code: String) -> void:
 			_log("部屋 %s:もう一度が来なかった" % code)
 			_close_room(room, "rematch_timeout")
 	elif not room["state"].is_empty() and now >= room["deadline"]:
-		_resolve(room)  # 時間切れ:出していない人は「出さない」
+		_log("部屋 %s:時間切れ(ステージ %d)" % [code, room["state"]["stage"]])
+		_resolve(room)  # 時間切れ:出していない人は「出さない」(時間なしのステージは締め切りが INF なので来ない)
 
 func _close_room(room: Dictionary, why: String) -> void:
 	if why != "":
@@ -344,6 +359,13 @@ func _close_room(room: Dictionary, why: String) -> void:
 			peers[s["peer"]]["room"] = ""
 			peers[s["peer"]]["seat"] = -1
 	rooms.erase(room["code"])
+
+# 席ごとにちがう中身を送る(make.call(席) → body)
+func _to_seats(room: Dictionary, t: String, make: Callable) -> void:
+	for i in 2:
+		var s: Dictionary = room["seats"][i]
+		if s["peer"] != -1:
+			_send(s["peer"], t, make.call(i))
 
 func _to_room(room: Dictionary, t: String, body: Dictionary, except := -1) -> void:
 	for s in room["seats"]:

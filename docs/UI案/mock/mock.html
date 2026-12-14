@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ともしといと UI 案(モック)</title>
+<!-- 使い方:mock.html?v=1&s=battle   v = 1|2|3(案)  s = battle|menu|lobby  guide=1 で安全な場所と押せる所を表示 -->
+<style>
+@font-face { font-family: "Mincho"; src: url(fonts/ShipporiMincho.ttf); font-weight: 400; }
+@font-face { font-family: "Mincho"; src: url(fonts/ShipporiMincho-Bold.ttf); font-weight: 700; }
+@font-face { font-family: "Hand"; src: url(fonts/KleeOne.ttf); }
+@font-face { font-family: "Dot"; src: url(fonts/DotGothic16.ttf); }
+
+/* ── 色と字は ここ 1 か所だけ(用途の名前) ── */
+:root {
+  --sky-0:#232a45; --sky-1:#353a5c; --sky-2:#5c5576; --sky-3:#8f7280; --sky-4:#c49a72;
+  --hill-0:#262a42; --hill-1:#353650; --hill-2:#4b4964;
+  --ground-0:#3f3c55; --ground-1:#5b5570; --ground-2:#7a7086;
+  --paper:#e4d8bc; --paper-2:#cdbf9c; --paper-shade:#a6987a;
+  --ink:#2a2536; --ink-soft:#5a526a; --ink-faint:#8a8094;
+  --tile-0:#8b8396; --tile-1:#7c748a; --tile-edge:#4a4460;
+  --foretell:#b4553f; --foretell-deep:#7d3532;
+  --lantern:#f0b35c; --lantern-core:#ffe0a2;
+  --restored:#7fa35c;
+  --me:#e8a24e;        /* 自分(ともし守り) */
+  --mate:#79a7ac;      /* 相棒(針子) */
+  --thread:#c4524a;    /* 糸 */
+  --font-body: "Mincho", serif;
+  --font-title: "Hand", serif;
+  --font-num: "Dot", monospace;
+  /* 字の大きさ 6 段(pt) */
+  --fs-xs:12px; --fs-s:13px; --fs-m:15px; --fs-l:18px; --fs-xl:24px; --fs-title:44px;
+  /* 安全な場所(iPhone 12〜14 横持ち) */
+  --safe-x:47px; --safe-b:21px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 844px; height: 390px; overflow: hidden; background: #000; }
+body { font-family: var(--font-body); color: var(--ink); -webkit-font-smoothing: antialiased; }
+#stage { position: relative; width: 844px; height: 390px; overflow: hidden; }
+#scene { position: absolute; left: 0; top: 0; width: 844px; height: 390px; image-rendering: pixelated; }
+.abs { position: absolute; }
+.px { image-rendering: pixelated; }
+
+/* 共通の部品:タロットの札(黒い枠+下の題の帯) */
+.card { position: absolute; width: 62px; height: 86px; background: var(--paper); border: 2px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink); display: flex; flex-direction: column; }
+.card .art { flex: 1; margin: 3px 3px 0; background: var(--sky-1); border: 1px solid var(--ink); position: relative; overflow: hidden; }
+.card .art canvas { width: 100%; height: 100%; display: block; }
+.card .band { height: 20px; font-size: var(--fs-s); font-weight: 700; text-align: center; line-height: 20px; letter-spacing: 1px; }
+.card .cost { position: absolute; left: -7px; top: -7px; width: 20px; height: 20px; border-radius: 50%; background: var(--lantern);
+  border: 2px solid var(--ink); font-family: var(--font-num); font-size: var(--fs-xs); line-height: 16px; text-align: center; z-index: 2; }
+.card .val { position: absolute; right: 3px; bottom: 23px; font-family: var(--font-num); font-size: var(--fs-s); color: var(--paper);
+  text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); z-index: 2; }
+.card.sel { transform: translateY(-14px); box-shadow: 0 2px 0 var(--ink), 0 0 0 3px var(--me); }
+.card .order { position: absolute; right: -8px; top: -8px; width: 20px; height: 20px; background: var(--me); border: 2px solid var(--ink);
+  font-family: var(--font-num); font-size: var(--fs-xs); line-height: 16px; text-align: center; z-index: 3; }
+.card.ghost { opacity: .55; }
+
+/* ボタン:押せる物だけ明るい紙+濃い縁。飾りは押せる物に見せない */
+.btn { position: absolute; background: var(--paper); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink);
+  font-weight: 700; font-size: var(--fs-l); display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--ink); }
+.btn.main { background: var(--lantern); }
+.btn.off { background: var(--paper-shade); color: var(--ink-soft); box-shadow: none; border-color: var(--ink-soft); }
+.btn.small { font-size: var(--fs-s); flex-direction: column; gap: 0; }
+
+.lbl { font-size: var(--fs-s); }
+.num { font-family: var(--font-num); }
+.onsky { color: var(--paper); text-shadow: 1px 1px 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink), 1px 0 0 var(--ink); }
+.bar { height: 8px; background: var(--ink); border: 1px solid var(--ink); position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+.paper { background: var(--paper); }
+
+/* 点検のための表示 */
+body.guide .tap { outline: 2px dashed #ff00ff; outline-offset: -1px; }
+body.guide #stage::after { content: ""; position: absolute; left: var(--safe-x); right: var(--safe-x); top: 0; bottom: var(--safe-b);
+  border: 1px dashed #00ffff; pointer-events: none; }
+svg.over { position: absolute; left: 0; top: 0; width: 844px; height: 390px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="scene" width="778" height="360"></canvas><svg class="over" id="over"></svg></div>
+<script>
+// ───────────────── 色(上の :root と同じ値を JS でも使う) ─────────────────
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const P = {};
+['sky-0','sky-1','sky-2','sky-3','sky-4','hill-0','hill-1','hill-2','ground-0','ground-1','ground-2','paper','paper-2','paper-shade',
+ 'ink','ink-soft','ink-faint','tile-0','tile-1','tile-edge','foretell','foretell-deep','lantern','lantern-core','restored','me','mate','thread']
+ .forEach(k => P[k] = css('--' + k));
+const q = new URLSearchParams(location.search);
+const V = +(q.get('v') || 1), S = q.get('s') || 'battle';
+if (q.get('guide')) document.body.classList.add('guide');
+const stage = document.getElementById('stage');
+const over = document.getElementById('over');
+
+// ───────────────── ドット絵の場面(778 × 360 ドット=縦 360 固定・横に広げた HAKO の基準) ─────────────────
+const cv = document.getElementById('scene'), g = cv.getContext('2d');
+const W = 778, H = 360, K = 844 / 778; // 1 ドット = 1.085 pt
+const BAYER = [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]];
+function px(x, y, c) { g.fillStyle = c; g.fillRect(x|0, y|0, 1, 1); }
+function rect(x, y, w, h, c) { g.fillStyle = c; g.fillRect(x|0, y|0, w|0, h|0); }
+// 2 色をディザで混ぜて塗る(t=0..1 で b の割合)
+function dith(x, y, t, a, b) { return (t * 16 > BAYER[y & 3][x & 3] + .5) ? b : a; }
+function vgrad(x0, y0, w, h, stops) { // stops: [[pos,color],...]
+  for (let y = 0; y < h; y++) {
+    const t = y / (h - 1);
+    let i = 0; while (i < stops.length - 2 && t > stops[i + 1][0]) i++;
+    const [p0, c0] = stops[i], [p1, c1] = stops[i + 1];
+    const u = Math.min(1, Math.max(0, (t - p0) / (p1 - p0)));
+    for (let x = 0; x < w; x++) px(x0 + x, y0 + y, dith(x0 + x, y0 + y, u, c0, c1));
+  }
+}
+function poly(pts, colorFn) { // 凸多角形を 1 ドットずつ塗る
+  const ys = pts.map(p => p[1]); const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+  for (let y = y0; y <= y1; y++) {
+    let xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      if ((ay <= y + .5 && by > y + .5) || (by <= y + .5 && ay > y + .5)) xs.push(ax + (y + .5 - ay) * (bx - ax) / (by - ay));
+    }
+    if (xs.length < 2) continue; xs.sort((a, b) => a - b);
+    for (let x = Math.round(xs[0]); x < Math.round(xs[xs.length - 1]); x++) px(x, y, colorFn(x, y));
+  }
+}
+function line(x0, y0, x1, y1, c) {
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0;
+  for (let i = 0; i <= n; i++) px(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, c);
+}
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+function sky(horizon) {
+  vgrad(0, 0, W, horizon, [[0, P['sky-0']], [.45, P['sky-1']], [.75, P['sky-2']], [.92, P['sky-3']], [1, P['sky-4']]]);
+  // 遠い丘(奥ほど色数を減らす)
+  const r = rng(7);
+  const layers = [[P['hill-2'], 0.75, 18], [P['hill-1'], 0.55, 26], [P['hill-0'], 0.3, 34]];
+  layers.forEach(([c, amp, base], li) => {
+    let ph = r() * 9;
+    for (let x = 0; x < W; x++) {
+      const h = base + Math.sin(x / (60 + li * 25) + ph) * 10 * amp + Math.sin(x / 17 + ph * 2) * 3 * amp;
+      for (let y = horizon - h; y < horizon + 4; y++) px(x, y, c);
+    }
+  });
+  // 木(影絵)
+  [[60, 1], [130, .8], [650, 1.1], [720, .9]].forEach(([tx, s]) => {
+    const by = horizon - 20;
+    for (let k = 0; k < 3; k++) for (let y = 0; y < 22 * s - k * 6; y++) {
+      const w = (y * .45 + 2) * s;
+      for (let x = -w; x < w; x++) px(tx + x, by - 30 * s + y + k * 7 * s, P['hill-0']);
+    }
+    rect(tx - 1, by - 2, 3, 12, P['hill-0']);
+  });
+}
+function ground(horizon) {
+  vgrad(0, horizon, W, H - horizon, [[0, P['ground-1']], [.5, P['ground-0']], [1, P['hill-0']]]);
+  const r = rng(11);
+  for (let i = 0; i < 140; i++) { // 草のたば(奥ほど小さく・色を減らす)
+    const y = horizon + 4 + Math.pow(r(), 1.6) * (H - horizon - 8), x = r() * W, s = 1 + (y - horizon) / 60;
+    const c = y - horizon < 30 ? P['ground-2'] : P['hill-1'];
+    for (let k = -1; k <= 1; k++) line(x + k * s, y, x + k * s * 1.8, y - 3 * s, c);
+  }
+  for (let i = 0; i < 60; i++) { const x = (r() * W) | 0, y = (r() * horizon * .6) | 0; px(x, y, (i % 3) ? P['sky-2'] : P['paper-2']); } // 星(少し)
+}
+// 盤:斜め上から(地平は高め)。cx, top, bot, wTop, wBot はドット
+function boardGeom(cx, top, bot, wTop, wBot) {
+  const yAt = v => top + (bot - top) * Math.pow(v / 5, 1.12);
+  const wAt = y => wTop + (wBot - wTop) * (y - top) / (bot - top);
+  const pt = (u, v) => { const y = yAt(v); const w = wAt(y); return [cx - w / 2 + w * u / 5, y]; };
+  return { pt, center: (u, v) => { const a = pt(u + .5, v + .5); return a; } };
+}
+let BG = null; // いまの盤
+function drawBoard(b, fore, lights) {
+  BG = b;
+  // 台(机の上の箱の厚み)
+  const [l0] = [b.pt(0, 5)], r0 = b.pt(5, 5);
+  rect(l0[0][0], l0[0][1], r0[0] - l0[0][0], 9, P['tile-edge']);
+  for (let x = l0[0][0]; x < r0[0]; x++) px(x, l0[0][1] + 9, P['ink']);
+  for (let v = 0; v < 5; v++) for (let u = 0; u < 5; u++) {
+    const a = b.pt(u, v), c = b.pt(u + 1, v), d = b.pt(u + 1, v + 1), e = b.pt(u, v + 1);
+    const f = fore[v] && fore[v][u];
+    const base = (u + v) % 2 ? P['tile-0'] : P['tile-1'];
+    const lit = lights.reduce((m, L) => Math.max(m, L.f(u, v)), 0);
+    poly([[a[0] + 1, a[1] + 1], [c[0] - 1, c[1] + 1], [d[0] - 1, d[1] - 1], [e[0] + 1, e[1] - 1]], (x, y) => {
+      if (f) {
+        // 予告のマス=マスそのものの色。外側ほど深い赤、中は赤とマスの色をディザで
+        if (f === 1) return ((x + y) % 6 < 3) ? P['foretell'] : dith(x, y, .35, base, P['foretell']);   // 影ねずみ:斜めのしま
+        return ((x % 6 < 2) || (y % 5 < 2)) ? P['foretell-deep'] : dith(x, y, .45, base, P['foretell']); // 錆びた兵隊:格子
+      }
+      if (lit > 0) return dith(x, y, lit * .28, base, P['lantern']);
+      return base;
+    });
+    // マスの縁:左上は明るく、右下は濃く(4 段の陰の 2 つ)
+    line(a[0] + 1, a[1], c[0] - 1, c[1], f ? P['foretell-deep'] : P['tile-edge']);
+    line(a[0], a[1], e[0], e[1], f ? P['foretell-deep'] : P['tile-edge']);
+  }
+  const L = b.pt(0, 5), R = b.pt(5, 5), T0 = b.pt(0, 0), T1 = b.pt(5, 0);
+  line(T0[0], T0[1], T1[0], T1[1], P['tile-edge']);
+  line(T1[0], T1[1], R[0], R[1], P['tile-edge']);
+  line(L[0], L[1], R[0], R[1], P['ink']);
+}
+// 人形と敵(小さなドット絵)
+const SPR = {
+  tomoshi: { // ともし守り:頭の大きい箱+ランタン
+    rows: [
+      '....kkkkkk....',
+      '...kpppppppk..',
+      '..kpppppppppk.',
+      '..kpkppppkppk.',
+      '..kppppppppk..',
+      '...kkkkkkkk...',
+      '...koooooook..',
+      '..kooooooook.k',
+      '..kooooooook.y',
+      '...koooooook.Y',
+      '...kkkkkkkk...',
+      '....kk..kk....'],
+    pal: { k: 'ink', p: 'paper', o: 'me', y: 'lantern', Y: 'lantern-core' } },
+  hariko: { // 針子:はさみの子
+    rows: [
+      '....kkkkkk....',
+      '...kpppppppk..',
+      '..kpppppppppk.',
+      '..kpkppppkppk.',
+      '..kppppppppk..',
+      '...kkkkkkkk...',
+      '...kmmmmmmk..s',
+      '..kmmmmmmmmk.s',
+      '..kmmmmmmmmks.',
+      '...kmmmmmmk.s.',
+      '...kkkkkkkk...',
+      '....kk..kk....'],
+    pal: { k: 'ink', p: 'paper', m: 'mate', s: 'paper-2' } },
+  rat: {
+    rows: [
+      '..kk.......kk...',
+      '.kddk.....kddk..',
+      '.kdddkkkkkdddk..',
+      '..kdddddddddk...',
+      '.kdddydddydddk..',
+      '.kddddddddddddk.',
+      'kdddddddddddddk.',
+      'kddddddddddddddk',
+      '.kkddddddddddkkk',
+      '...kk..kk..kk.k.'],
+    pal: { k: 'ink', d: 'hill-0', y: 'foretell' } },
+  soldier: {
+    rows: [
+      '....kkkkkk....',
+      '...krrrrrrk...',
+      '...kttttttk...',
+      '...ktkttktk...',
+      '...kttttttk...',
+      '..kkkkkkkkkk..',
+      '.kttrrttttrtk.',
+      '.ktttttrttttk.',
+      '.krttttttrrtk.',
+      '.kttttttttttk.',
+      '..kkkkkkkkkk..',
+      '...kt.kk.tk...',
+      '...kk....kk...'],
+    pal: { k: 'ink', t: 'ground-2', r: 'foretell-deep' } },
+};
+function sprite(name, x, y, s = 2, alpha = 1) {
+  const sp = SPR[name]; g.globalAlpha = alpha;
+  sp.rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') rect(x + i * s, y + j * s, s, s, P[sp.pal[ch]]); }));
+  g.globalAlpha = 1;
+  return { w: sp.rows[0].length * s, h: sp.rows.length * s };
+}
+function onTile(name, u, v, s = 2, alpha = 1) {
+  const [cx, cy] = BG.center(u, v); const sp = SPR[name];
+  const w = sp.rows[0].length * s, h = sp.rows.length * s;
+  // 影(灰でなく青寄り)
+  for (let i = -w / 2; i < w / 2; i++) for (let j = -2; j <= 2; j++) if ((i * i) / (w * w / 4) + j * j / 6 < 1) px(cx + i, cy + 4 + j, P['hill-1']);
+  sprite(name, cx - w / 2, cy - h + 5, s, alpha);
+  return [cx, cy - h + 5];
+}
+function glow(cx, cy, r, c) { // ランタンの光(ディザで外へ)
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+    const d = Math.sqrt(x * x + y * y) / r; if (d > 1) continue;
+    if (dith(cx + x, cy + y, (1 - d) * .45, 0, 1)) px(cx + x, cy + y, c);
+  }
+}
+// ドットの絵札のアイコン(12 × 12)
+const ICON = {
+  walk:   ['............','..kk........','.kppk.......','.kppk.......','..kk...kk...','......kppk..','......kppk..','.......kk...','..kk........','.kppk.......','.kppk.......','..kk........'],
+  lamp:   ['.....kk.....','....k..k....','...kkkkkk...','...kyYYyk...','...kyYYyk...','...kyyyyk...','...kyyyyk...','...kkkkkk...','....k..k....','............','............','............'],
+  shine:  ['............','.y...y...y..','..y..y..y...','...y.y.y....','............','.yyy.kk.yyy.','....kYYk....','....kYYk....','.....kk.....','............','............','............'],
+  sew:    ['...........k','..........kp','.........kp.','........kp..','.......kp...','......kp....','.....kp.....','....kp......','...kk.......','..r.........','.r.r.r......','r...r.r.....'],
+  lantern:['....kkkk....','...k....k...','..kkkkkkkk..','..kyyYYyyk..','..kyYYYYyk..','..kyYYYYyk..','..kyYYYYyk..','..kyyYYyyk..','..kyyyyyyk..','..kkkkkkkk..','...kkkkkk...','............'],
+  needle: ['..........kk','.........kpk','........kpk.','.......kpk..','......kpk...','.....kpk....','....kpk.....','...kpk......','..kpk.......','.kpk........','kkk.........','............'],
+  moon:   ['....kkkk....','..kkyyyk....','.kyyyk......','.kyyk.......','kyyk........','kyyk........','kyyk........','kyyk........','.kyyk.......','.kyyyk......','..kkyyyk....','....kkkk....'],
+  key:    ['..kkk.......','.kyyyk......','.ky.yk......','.kyyyk......','..kyk.......','..kyk.......','..kyk.......','..kyykk.....','..kyk.......','..kyykk.....','..kkk.......','............'],
+  leaf:   ['.........kk.','.......kkgk.','.....kkgggk.','....kgggggk.','...kgggggk..','..kgggggk...','..kggggk....','..kgggk.....','.kgkkk......','.kk.........','k...........','............'],
+  bird:   ['............','............','..kk........','.kmmk...kk..','.kmmmkkkmk..','kkmmmmmmk...','..kmmmmmk...','...kmmmk....','....kkk.....','....k.k.....','............','............'],
+  doll:   ['...kkkkkk...','..kppppppk..','..kpkppkpk..','..kppppppk..','...kkkkkk...','..kmmmmmmk..','.kmmmmmmmmk.','.kmmmmmmmmk.','..kmmmmmmk..','..kkkkkkkk..','...kk..kk...','............'],
+  gear:   ['............','..kkkkkkkk..','..kppppppk..','..kpkkkkpk..','..kppppppk..','..kpkkkkpk..','..kppppppk..','..kpkkkkpk..','..kppppppk..','..kkkkkkkk..','............','............'], // 設定=ノート(歯車は使わない)
+  two:    ['............','.kkkk..kkkk.','kppppkkppppk','kpkpkkkkpkpk','kppppkkppppk','.kkkk..kkkk.','.kook..kmmk.','koooo..mmmmk','koooo..mmmmk','.kkkk..kkkk.','............','............'],
+  one:    ['............','....kkkk....','...kppppk...','...kpkpkk...','...kppppk...','....kkkk....','....kook....','...koooo....','...koooo....','....kkkk....','............','............'],
+};
+const IPAL = { k: P['ink'], p: P['paper'], y: P['lantern'], Y: P['lantern-core'], r: P['thread'], g: P['restored'], m: P['mate'], o: P['me'] };
+function iconCanvas(name, bg) {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16; const x = c.getContext('2d');
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, 16, 16); }
+  ICON[name].forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = IPAL[ch]; x.fillRect(i + 2, j + 2, 1, 1); } }));
+  c.className = 'px'; return c;
+}
+
+// ───────────────── DOM の部品 ─────────────────
+function el(tag, cls, style, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (style) Object.assign(e.style, style); if (html != null) e.innerHTML = html; stage.appendChild(e); return e; }
+const CARDS = { walk: ['歩く', 'walk', '1', '→1'], lamp: ['灯す', 'lamp', '1', '守5'], shine: ['照らす', 'shine', '1', 'ずらす'], sew: ['縫う', 'sew', '1', '6'] };
+function card(kind, x, y, opt = {}) {
+  const [name, ic, cost, val] = CARDS[kind];
+  const w = opt.w || 62, h = opt.h || 86;
+  const c = el('div', 'card' + (opt.sel ? ' sel' : '') + (opt.ghost ? ' ghost' : '') + (opt.tap === false ? '' : ' tap'),
+    { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', transform: (opt.sel ? 'translateY(-14px) ' : '') + (opt.rot ? `rotate(${opt.rot}deg)` : ''), transformOrigin: '50% 120%' });
+  const art = document.createElement('div'); art.className = 'art'; art.appendChild(iconCanvas(ic, opt.artBg || P['sky-1'])); c.appendChild(art);
+  const band = document.createElement('div'); band.className = 'band'; band.textContent = name; c.appendChild(band);
+  if (!opt.noCost) { const k = document.createElement('div'); k.className = 'cost'; k.textContent = cost; c.appendChild(k); }
+  const v = document.createElement('div'); v.className = 'val'; v.textContent = val; c.appendChild(v);
+  if (opt.order) { const o = document.createElement('div'); o.className = 'order'; o.textContent = opt.order; c.appendChild(o); }
+  if (opt.fs) band.style.fontSize = opt.fs;
+  return c;
+}
+function btn(x, y, w, h, html, cls = '', extra = {}) { return el('div', 'btn tap ' + cls, Object.assign({ left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }, extra), html); }
+function hpBar(x, y, w, cur, max, col) {
+  const b = el('div', 'bar', { left: x + 'px', top: y + 'px', width: w + 'px', position: 'absolute' });
+  const i = document.createElement('i'); i.style.width = (100 * cur / max) + '%'; i.style.background = col; b.appendChild(i); return b;
+}
+function lanterns(x, y, n, used, size = 14) { // エネルギー=小さなランタン 3 つ
+  for (let i = 0; i < n; i++) {
+    const c = iconCanvas('lantern'); Object.assign(c.style, { position: 'absolute', left: (x + i * (size + 2)) + 'px', top: y + 'px', width: size + 'px', height: size + 'px', opacity: i < n - used ? 1 : .3 });
+    stage.appendChild(c);
+  }
+}
+function iconAt(name, x, y, s, bg) { const c = iconCanvas(name, bg); Object.assign(c.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: s + 'px', height: s + 'px' }); stage.appendChild(c); return c; }
+// 世界(ドット)→ 画面(pt)
+const toPt = ([x, y]) => [x * K, y * K];
+function svg(html) { over.insertAdjacentHTML('beforeend', html); }
+function thread(pts, color, w = 2, dash = '') { // 糸(ゆるい曲線)
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]]; const mx = (a[0] + b[0]) / 2, my = Math.max(a[1], b[1]) + 18; d += ` Q${mx},${my} ${b[0]},${b[1]}`; }
+  svg(`<path d="${d}" fill="none" stroke="${P.ink}" stroke-width="${w + 2}" stroke-linecap="butt" ${dash ? `stroke-dasharray="${dash}"` : ''}/><path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="butt" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`);
+}
+
+// ───────────────── 戦いの状態(全案で同じ) ─────────────────
+// 影ねずみ (3,0) は 横 1 列(v=1)をねらう、錆びた兵隊 (4,2) は (2,3) を中心に十字
+const FORE = []; for (let v = 0; v < 5; v++) FORE.push([0, 0, 0, 0, 0]);
+for (let u = 0; u < 5; u++) FORE[1][u] = 1;
+[[2, 3], [1, 3], [3, 3], [2, 2], [2, 4]].forEach(([u, v]) => FORE[v][u] = 2);
+const ME = [1, 3], MATE = [3, 4], RAT = [3, 0], SOL = [4, 2], MOVE_TO = [0, 3];
+
+function battleScene(cx, top, bot, wTop, wBot, horizon) {
+  sky(horizon); ground(horizon);
+  const b = boardGeom(cx, top, bot, wTop, wBot);
+  const lampC = b.center(...ME);
+  drawBoard(b, FORE, [{ f: (u, v) => Math.max(0, 1 - Math.hypot(u - ME[0], v - ME[1]) / 1.3) }]);
+  // 移動先のマス(自分の色の点線のふち)
+  const m0 = b.pt(MOVE_TO[0], MOVE_TO[1]), m1 = b.pt(MOVE_TO[0] + 1, MOVE_TO[1] + 1);
+  for (let x = m0[0] + 2; x < m1[0] - 2; x += 2) { px(x, m0[1] + 2, P['me']); px(x, m1[1] - 2, P['me']); }
+  const rat = onTile('rat', ...RAT); const sol = onTile('soldier', ...SOL);
+  const mate = onTile('hariko', ...MATE); glow(lampC[0] + 10, lampC[1] - 12, 26, P['lantern']);
+  const me = onTile('tomoshi', ...ME);
+  const dm = toPt(b.center(...ME)); el('div', 'abs num', { left: (dm[0] - 34) + 'px', top: (dm[1] - 4) + 'px', fontSize: 'var(--fs-s)', background: P['foretell-deep'], color: P.paper, padding: '0 3px', border: `1px solid ${P.ink}` }, '-8');
+  return { b, rat, sol, me, mate };
+}
+// 敵の頭の上の数(ダメージ)と HP
+function enemyTag(pos, dmg, hp, max, name) {
+  const [x, y] = toPt(pos);
+  el('div', 'abs num onsky', { left: (x + 6) + 'px', top: (y - 20) + 'px', fontSize: 'var(--fs-m)' }, `<span style="color:${P.foretell};text-shadow:1px 1px 0 ${P.ink},-1px -1px 0 ${P.ink}">${dmg}</span>`);
+  hpBar(x - 6, y - 6, 34, hp, max, P['foretell']);
+}
+
+// ═════════════════ 案 1「挿絵と本文の欄」 ═════════════════
+function v1battle() {
+  const s = battleScene(240, 72, 262, 250, 400, 96);
+  // 右 2/5 = 本文の欄(紙)
+  el('div', 'abs paper', { left: '520px', top: 0, width: '324px', height: '390px', borderLeft: `3px double ${P.ink}` });
+  // 上の帯(見るだけ):自分の HP・エネルギー・残り秒
+  el('div', 'abs onsky lbl', { left: '50px', top: '8px', fontWeight: 700 }, 'ともし守り');
+  hpBar(50, 28, 120, 24, 30, P['me']); el('div', 'abs num onsky', { left: '176px', top: '22px', fontSize: 'var(--fs-s)' }, '24/30');
+  lanterns(232, 16, 3, 2, 20);
+  el('div', 'abs onsky', { left: '360px', top: '6px', fontSize: 'var(--fs-s)', textAlign: 'right', width: '150px' }, 'のこり <span class="num" style="font-size:var(--fs-xl)">18</span> 秒');
+  // 本文の欄:相棒の様子(うすく)
+  el('div', 'abs', { left: '540px', top: '10px', fontSize: 'var(--fs-xs)', color: P['ink-soft'], letterSpacing: '2px' }, '― 相棒 ―');
+  iconAt('doll', 538, 28, 30, P['mate']);
+  el('div', 'abs lbl', { left: '574px', top: '28px', fontWeight: 700 }, '針子');
+  hpBar(574, 48, 80, 27, 30, P['mate']); el('div', 'abs num', { left: '660px', top: '42px', fontSize: 'var(--fs-xs)' }, '27/30');
+  el('div', 'abs lbl', { left: '540px', top: '70px', color: P['ink-soft'] }, 'えらんでいる札');
+  card('sew', 540, 92, { w: 40, h: 54, ghost: true, tap: false, noCost: true, fs: '11px' });
+  el('div', 'abs lbl', { left: '588px', top: '104px', lineHeight: 1.5 }, '縫う → 影ねずみ<br><span style="color:' + P['ink-soft'] + '">まだ決めていない</span>');
+  // 本文の欄:敵のつもり(本文のように 1 行ずつ)
+  el('div', 'abs', { left: '700px', top: '10px', fontSize: 'var(--fs-xs)', color: P['ink-soft'], letterSpacing: '2px' }, '― 敵 ―');
+  el('div', 'abs', { left: '700px', top: '30px', fontSize: 'var(--fs-s)', lineHeight: 1.6, width: '96px' },
+    `影ねずみ<br><span style="color:${P['foretell-deep']}">しま・6</span><br>錆びた兵隊<br><span style="color:${P['foretell-deep']}">格子・8</span>`);
+  // 手札(下の帯・右寄り)。下の帯も紙=本文の欄が L 字に回りこむ
+  el('div', 'abs paper', { left: '352px', top: '258px', width: '200px', height: '132px', borderTop: `3px double ${P.ink}`, borderLeft: `3px double ${P.ink}` });
+  ['walk', 'lamp', 'lamp', 'shine', 'sew'].forEach((k, i) => card(k, 366 + i * 68, 276, { sel: i === 0 || i === 1, order: i === 0 ? '1' : i === 1 ? '2' : null }));
+  // 決定(右下・いちばん目立つ)
+  btn(725, 296, 72, 56, '決定', 'main');
+  // 左下:取り消し・山札
+  btn(50, 306, 48, 48, '<span>↶</span><span style="font-size:11px">戻す</span>', 'small');
+  btn(114, 306, 48, 48, '<span class="num">7</span><span style="font-size:11px">山札</span>', 'small');
+  enemyTag(s.rat, 6, 14, 14); enemyTag(s.sol, 8, 20, 20);
+}
+function v1menu() {
+  sky(250); ground(250);
+  // 遠くに 2 人がランタンを持って立つ挿絵
+  sprite('tomoshi', 210, 210, 3); sprite('hariko', 262, 214, 3); glow(250, 214, 46, P['lantern']);
+  el('div', 'abs paper', { left: '520px', top: 0, width: '324px', height: '390px', borderLeft: `3px double ${P.ink}` });
+  el('div', 'abs onsky', { left: '440px', top: '24px', writingMode: 'vertical-rl', fontFamily: 'var(--font-title)', fontSize: 'var(--fs-title)', letterSpacing: '6px' }, 'ともしといと');
+  el('div', 'abs onsky', { left: '414px', top: '30px', writingMode: 'vertical-rl', fontSize: 'var(--fs-s)', letterSpacing: '3px' }, 'Lantern &amp; Thread');
+  el('div', 'abs', { left: '548px', top: '24px', fontSize: 'var(--fs-m)', letterSpacing: '6px', color: P['ink-soft'] }, '目 次');
+  const items = [['ふたりで あそぶ', 'I', true], ['ひとりで ためす', 'II'], ['人形と きおく', 'III'], ['せってい', 'IV']];
+  items.forEach(([t, n, main], i) => {
+    const y = 58 + i * 64 + (main ? 0 : 14);
+    const h = main ? 64 : 50;
+    const b = el('div', 'abs tap', { left: '540px', top: y + 'px', width: '257px', height: h + 'px', display: 'flex', alignItems: 'center',
+      borderBottom: `1px dotted ${P['ink-soft']}`, fontSize: main ? 'var(--fs-xl)' : 'var(--fs-l)', fontWeight: main ? 700 : 400 },
+      `<span style="flex:1">${t}</span><span class="num" style="font-size:var(--fs-s);color:${P['ink-soft']}">${n}</span>`);
+    if (main) { b.style.background = P['lantern']; b.style.border = `2px solid ${P.ink}`; b.style.boxShadow = `0 3px 0 ${P.ink}`; b.style.padding = '0 12px'; }
+    else b.style.padding = '0 14px';
+  });
+  el('div', 'abs', { left: '548px', top: '348px', fontSize: 'var(--fs-xs)', color: P['ink-soft'] }, '記憶のかけら <span class="num">12</span>');
+}
+function v1lobby() {
+  sky(250); ground(250);
+  sprite('tomoshi', 150, 200, 4); glow(205, 214, 48, P['lantern']);
+  sprite('hariko', 310, 200, 4, 1);
+  el('div', 'abs paper', { left: '520px', top: 0, width: '324px', height: '390px', borderLeft: `3px double ${P.ink}` });
+  el('div', 'abs onsky lbl', { left: '160px', top: '310px', fontWeight: 700 }, 'あなた');
+  el('div', 'abs onsky lbl', { left: '330px', top: '310px', fontWeight: 700 }, '相棒 <span style="color:' + P['restored'] + '">● つながった</span>');
+  el('div', 'abs onsky', { left: '60px', top: '30px', fontSize: 'var(--fs-xl)', fontWeight: 700, letterSpacing: '4px' }, 'ふたりの へや');
+  el('div', 'abs', { left: '548px', top: '20px', fontSize: 'var(--fs-s)', color: P['ink-soft'], letterSpacing: '2px' }, 'あいことば(相棒に見せる)');
+  ['lantern', 'needle', 'moon', 'key'].forEach((n, i) => { iconAt(n, 548 + i * 60, 44, 48, P['paper-2']).style.border = `2px solid ${P.ink}`; });
+  el('div', 'abs lbl', { left: '548px', top: '104px', lineHeight: 1.6, width: '240px' }, '同じ 4 つの絵を、相棒の画面で順に押すと 入れます。');
+  el('div', 'abs', { left: '548px', top: '160px', fontSize: 'var(--fs-s)', color: P['ink-soft'] }, '人形をえらぶ');
+  iconAt('doll', 548, 182, 48, P['me']).style.border = `3px solid ${P.ink}`;
+  iconAt('doll', 604, 182, 48, P['paper-2']).style.border = `2px solid ${P['ink-soft']}`;
+  el('div', 'abs lbl', { left: '664px', top: '196px' }, 'ともし守り');
+  btn(540, 250, 120, 48, '戻る', '', { fontSize: 'var(--fs-m)' });
+  btn(672, 250, 125, 100, 'はじめる', 'main');
+  btn(540, 306, 120, 44, 'あいことばで 入る', '', { fontSize: 'var(--fs-s)' });
+}
+
+// ═════════════════ 案 2「タロットの扇」 ═════════════════
+function v2battle() {
+  const s = battleScene(389, 64, 250, 290, 460, 86);
+  // 上:左に自分、右に相棒(左右対称でなく、相棒は小さめ)
+  iconAt('doll', 50, 8, 36, P['me']).style.border = `2px solid ${P.ink}`;
+  el('div', 'abs onsky lbl', { left: '92px', top: '6px', fontWeight: 700 }, 'ともし守り');
+  hpBar(92, 26, 110, 24, 30, P['me']); el('div', 'abs num onsky', { left: '208px', top: '20px', fontSize: 'var(--fs-s)' }, '24');
+  lanterns(92, 36, 3, 2, 18);
+  iconAt('doll', 768, 10, 28, P['mate']).style.border = `2px solid ${P.ink}`;
+  el('div', 'abs onsky lbl', { left: '700px', top: '8px', textAlign: 'right', width: '62px' }, '針子');
+  hpBar(686, 28, 76, 27, 30, P['mate']);
+  // まん中上:のこり秒(ろうそくの長さ)
+  el('div', 'abs onsky', { left: '372px', top: '4px', fontSize: 'var(--fs-xl)', width: '100px', textAlign: 'center' }, '<span class="num">18</span>');
+  el('div', 'abs', { left: '362px', top: '38px', width: '120px', height: '4px', background: P['ink'] }).appendChild(Object.assign(document.createElement('i'), { style: `display:block;height:4px;width:60%;background:${P.lantern}` }));
+  // 相棒のえらんでいる札:相棒の人形の頭の上に小さく、糸で敵へ
+  const [mx, my] = toPt(s.mate);
+  card('sew', mx - 4, my - 62, { w: 32, h: 44, ghost: true, tap: false, noCost: true, fs: '10px' }).querySelector('.val').remove();
+  const [rx, ry] = toPt(s.rat);
+  thread([[mx + 12, my - 18], [rx + 16, ry + 4]], P['mate'], 2, '5 4');
+  // 自分の移動の予定:足あとの糸
+  const [ex, ey] = toPt(s.me); const [tx, ty] = toPt(BG.center(...MOVE_TO));
+  thread([[ex + 14, ey + 26], [tx, ty - 4]], P['me'], 2, '2 4');
+  enemyTag(s.rat, 6, 14, 14); enemyTag(s.sol, 8, 20, 20);
+  // 手札:扇(下のまん中)
+  const kinds = ['walk', 'lamp', 'lamp', 'shine', 'sew'];
+  kinds.forEach((k, i) => card(k, 262 + i * 60, 262 + Math.abs(i - 2) * 2, { w: 66, h: 92, rot: (i - 2) * 2, sel: i < 2, order: i === 0 ? '1' : i === 1 ? '2' : null }));
+  // 決定=丸いランタン(右下)
+  const d = btn(717, 289, 80, 64, '<span style="font-size:var(--fs-l)">決定</span>', 'main');
+  // 左下:山札・戻す
+  btn(50, 305, 48, 48, '<span>↶</span><span style="font-size:11px">戻す</span>', 'small');
+  btn(114, 305, 48, 48, '<span class="num">7</span><span style="font-size:11px">山札</span>', 'small');
+}
+function v2menu() {
+  sky(230); ground(230);
+  sprite('tomoshi', 340, 176, 3); sprite('hariko', 400, 180, 3); glow(380, 184, 50, P['lantern']);
+  el('div', 'abs', { left: '262px', top: '22px', width: '320px', height: '86px', background: P.paper, border: `3px solid ${P.ink}`, boxShadow: `0 3px 0 ${P.ink}`, textAlign: 'center', fontFamily: 'var(--font-title)', fontSize: '40px', lineHeight: '58px', letterSpacing: '2px' }, 'ともしといと<div style="font-family:var(--font-body);font-size:var(--fs-s);line-height:20px;border-top:2px solid ' + P.ink + ';letter-spacing:3px">XVII ・ LANTERN &amp; THREAD</div>');
+  const items = [['one', 'ひとりで'], ['two', 'ふたりで'], ['doll', '人形'], ['gear', 'せってい']];
+  items.forEach(([ic, t], i) => {
+    const main = i === 1;
+    const c = el('div', 'card tap' + (main ? ' sel' : ''), { left: (250 + i * 92) + 'px', top: (main ? 236 : 252) + 'px', width: '84px', height: main ? '120px' : '104px',
+      transform: `rotate(${(i - 1.5) * 4}deg)`, transformOrigin: '50% 120%' });
+    const art = document.createElement('div'); art.className = 'art'; art.appendChild(iconCanvas(ic, main ? P['sky-2'] : P['sky-1'])); c.appendChild(art);
+    const b = document.createElement('div'); b.className = 'band'; b.textContent = t; b.style.fontSize = main ? 'var(--fs-l)' : 'var(--fs-m)'; b.style.height = '26px'; b.style.lineHeight = '26px'; c.appendChild(b);
+    if (main) c.style.boxShadow = `0 2px 0 ${P.ink}, 0 0 0 3px ${P.lantern}`;
+  });
+  el('div', 'abs onsky', { left: '50px', top: '352px', fontSize: 'var(--fs-xs)' }, '記憶のかけら <span class="num">12</span>');
+}
+function v2lobby() {
+  sky(230); ground(230);
+  el('div', 'abs onsky', { left: 0, width: '844px', top: '16px', textAlign: 'center', fontSize: 'var(--fs-s)', letterSpacing: '2px' }, 'あいことば');
+  ['lantern', 'needle', 'moon', 'key'].forEach((n, i) => { iconAt(n, 342 + i * 42, 38, 36, P['paper']).style.border = `2px solid ${P.ink}`; });
+  // 2 枚の大きな札=2 人の席
+  [[220, 'ともし守り', 'あなた', P['me'], 'tomoshi'], [470, '針子', '相棒', P['mate'], 'hariko']].forEach(([x, nm, who, col, sp], i) => {
+    const c = el('div', 'card', { left: x + 'px', top: '92px', width: '150px', height: '210px', transform: `rotate(${i ? 3 : -3}deg)` });
+    const art = document.createElement('div'); art.className = 'art'; art.style.background = col; c.appendChild(art);
+    const cvv = document.createElement('canvas'); cvv.width = 28; cvv.height = 26; cvv.className = 'px'; Object.assign(cvv.style, { position: 'absolute', left: '22%', top: '18%', width: '56%', height: 'auto' }); art.appendChild(cvv);
+    const x2 = cvv.getContext('2d'); SPR[sp].rows.forEach((row, j) => [...row].forEach((ch, k) => { if (ch !== '.') { x2.fillStyle = P[SPR[sp].pal[ch]]; x2.fillRect(k * 2, j * 2, 2, 2); } }));
+    const b = document.createElement('div'); b.className = 'band'; b.innerHTML = nm; b.style.height = '30px'; b.style.lineHeight = '30px'; b.style.fontSize = 'var(--fs-l)'; c.appendChild(b);
+    el('div', 'abs onsky lbl', { left: (x + 10) + 'px', top: '316px', width: '130px', textAlign: 'center' }, who + (i ? ' <span style="color:' + P.restored + '">● じゅんびOK</span>' : ''));
+  });
+  btn(50, 305, 96, 48, '戻る', '', { fontSize: 'var(--fs-m)' });
+  btn(677, 289, 120, 64, 'はじめる', 'main');
+  btn(677, 233, 120, 48, '人形を かえる', '', { fontSize: 'var(--fs-s)' });
+}
+
+// ═════════════════ 案 3「糸でつなぐ見開き」 ═════════════════
+function v3battle() {
+  const s = battleScene(372, 70, 266, 230, 360, 92);
+  // 左のページ=相棒(見るだけ)
+  el('div', 'abs', { left: 0, top: 0, width: '200px', height: '390px', background: `linear-gradient(90deg, ${P.paper} 92%, ${P['paper-2']})`, borderRight: `2px solid ${P.ink}` });
+  // 右のページ=自分の手札
+  el('div', 'abs', { left: '612px', top: 0, width: '232px', height: '390px', background: `linear-gradient(270deg, ${P.paper} 92%, ${P['paper-2']})`, borderLeft: `2px solid ${P.ink}` });
+  iconAt('doll', 50, 10, 34, P['mate']).style.border = `2px solid ${P.ink}`;
+  el('div', 'abs lbl', { left: '90px', top: '10px', fontWeight: 700 }, '相棒・針子');
+  hpBar(90, 30, 96, 27, 30, P['mate']); el('div', 'abs num', { left: '90px', top: '40px', fontSize: 'var(--fs-xs)', color: P['ink-soft'] }, '27/30');
+  el('div', 'abs', { left: '50px', top: '62px', fontSize: 'var(--fs-xs)', color: P['ink-soft'], letterSpacing: '1px' }, 'えらんでいる札');
+  // 相棒の札(しおりの形・うすく)
+  const strip = (x, y, w, kind, opt = {}) => {
+    const [nm, ic, cost, val] = CARDS[kind];
+    const e = el('div', 'abs' + (opt.tap ? ' tap' : ''), { left: x + 'px', top: y + 'px', width: w + 'px', height: (opt.h || 46) + 'px', background: opt.sel ? P.paper : P['paper-2'],
+      border: `2px solid ${P.ink}`, boxShadow: opt.sel ? `0 0 0 3px ${opt.col || P.me}` : `0 2px 0 ${P.ink}`, display: 'flex', alignItems: 'center', gap: '6px', opacity: opt.ghost ? .6 : 1,
+      transform: opt.sel ? (opt.left ? 'translateX(8px)' : 'translateX(-12px)') : '' });
+    const c = iconCanvas(ic, P['sky-1']); Object.assign(c.style, { width: (opt.h || 46) - 8 + 'px', height: (opt.h || 46) - 8 + 'px', marginLeft: '2px', border: `1px solid ${P.ink}` }); e.appendChild(c);
+    e.insertAdjacentHTML('beforeend', `<span style="flex:1;font-weight:700;font-size:var(--fs-m)">${nm}</span><span class="num" style="font-size:var(--fs-s);margin-right:6px">${val}</span>`);
+    if (!opt.noCost) e.insertAdjacentHTML('afterbegin', `<span class="num" style="position:absolute;left:-8px;top:-8px;width:18px;height:18px;border-radius:50%;background:${P.lantern};border:2px solid ${P.ink};font-size:10px;line-height:14px;text-align:center">${cost}</span>`);
+    if (opt.order) e.insertAdjacentHTML('beforeend', `<span class="num" style="position:absolute;left:-14px;top:12px;width:20px;height:20px;background:${P.me};border:2px solid ${P.ink};font-size:11px;line-height:16px;text-align:center">${opt.order}</span>`);
+    return e;
+  };
+  strip(50, 80, 140, 'sew', { ghost: true, h: 40, noCost: true, left: true });
+  el('div', 'abs', { left: '50px', top: '128px', fontSize: 'var(--fs-xs)', color: P['ink-soft'], width: '140px', lineHeight: 1.5 }, 'まだ決めていない…');
+  // 敵の順番(本文)
+  el('div', 'abs', { left: '50px', top: '172px', fontSize: 'var(--fs-xs)', color: P['ink-soft'], letterSpacing: '1px' }, 'このターンの順');
+  el('div', 'abs', { left: '50px', top: '190px', fontSize: 'var(--fs-s)', lineHeight: 1.6, width: '146px' }, '移動 → 守り → 攻撃 →<br><span style="color:' + P['foretell-deep'] + '">敵</span>(しま 6・格子 8)');
+  btn(50, 306, 48, 48, '<span>↶</span><span style="font-size:11px">戻す</span>', 'small');
+  btn(114, 306, 48, 48, '<span class="num">7</span><span style="font-size:11px">山札</span>', 'small');
+  // 右のページ:自分の HP と手札(縦)
+  el('div', 'abs lbl', { left: '628px', top: '8px', fontWeight: 700 }, 'ともし守り');
+  hpBar(628, 28, 90, 24, 30, P['me']); el('div', 'abs num', { left: '722px', top: '22px', fontSize: 'var(--fs-xs)' }, '24/30');
+  lanterns(740, 2, 3, 2, 18);
+  const ks = ['walk', 'lamp', 'lamp', 'shine', 'sew'];
+  const rows = ks.map((k, i) => strip(640, 44 + i * 50, 157, k, { tap: true, sel: i < 2, order: i === 0 ? '1' : i === 1 ? '2' : null }));
+  btn(640, 300, 157, 54, '決定', 'main');
+  // 糸:札 → 盤のねらい先(同じ敵に 2 本そろうと金色)
+  const [ex, ey] = toPt(s.me), [tx, ty] = toPt(BG.center(...MOVE_TO));
+  thread([[624, 67], [tx + 6, ty - 2]], P['me'], 3, '3 3');
+  const [rx, ry] = toPt(s.rat);
+  thread([[196, 100], [rx + 8, ry + 10]], P['mate'], 3, '3 3');
+  // 時間(まん中上)
+  el('div', 'abs onsky', { left: '330px', top: '4px', width: '90px', textAlign: 'center', fontSize: 'var(--fs-xl)' }, '<span class="num">18</span>');
+  enemyTag(s.rat, 6, 14, 14); enemyTag(s.sol, 8, 20, 20);
+}
+function v3menu() {
+  sky(240); ground(240);
+  sprite('tomoshi', 110, 196, 3); glow(150, 208, 40, P['lantern']);
+  sprite('hariko', 650, 200, 3);
+  el('div', 'abs onsky', { left: 0, width: '844px', top: '40px', textAlign: 'center', fontFamily: 'var(--font-title)', fontSize: 'var(--fs-title)', letterSpacing: '6px' }, 'ともしといと');
+  el('div', 'abs onsky', { left: 0, width: '844px', top: '100px', textAlign: 'center', fontSize: 'var(--fs-s)', letterSpacing: '4px' }, 'Lantern &amp; Thread');
+  // 2 人のあいだに 1 本の糸。札(紙のタグ)がぶら下がる。左の親指に 2、右の親指に 2
+  svg(`<path d="M150,236 Q422,300 712,236" fill="none" stroke="${P.ink}" stroke-width="4"/><path d="M150,236 Q422,300 712,236" fill="none" stroke="${P.thread}" stroke-width="2"/>`);
+  const tag = (x, y, w, h, t, main, rot) => {
+    const cx = x + w / 2, q = (cx - 150) / 562, cyv = (1 - q) * (1 - q) * 236 + 2 * (1 - q) * q * 300 + q * q * 236;
+    svg(`<line x1="${cx}" y1="${cyv}" x2="${cx}" y2="${y + 4}" stroke="${P.ink}" stroke-width="2"/>`);
+    return el('div', 'abs tap', { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', background: main ? P.lantern : P.paper, border: `2px solid ${P.ink}`,
+      boxShadow: `0 3px 0 ${P.ink}`, clipPath: 'polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontWeight: 700, fontSize: main ? 'var(--fs-xl)' : 'var(--fs-m)', transform: `rotate(${rot}deg)` }, t);
+  };
+  tag(62, 262, 100, 52, 'せってい', false, -3);
+  tag(176, 272, 110, 52, '人形と きおく', false, 2);
+  tag(560, 272, 110, 52, 'ひとりで', false, -2);
+  tag(676, 256, 115, 96, 'ふたりで', true, 2);
+}
+function v3lobby() {
+  sky(240); ground(240);
+  sprite('tomoshi', 100, 180, 4); glow(150, 196, 48, P['lantern']);
+  sprite('hariko', 630, 180, 4);
+  // 糸=つながり。あいことばのビーズが糸に通る
+  svg(`<path d="M168,214 Q422,262 640,214" fill="none" stroke="${P.ink}" stroke-width="5"/><path d="M168,214 Q422,262 640,214" fill="none" stroke="${P.thread}" stroke-width="3"/>`);
+  el('div', 'abs onsky', { left: 0, width: '844px', top: '24px', textAlign: 'center', fontSize: 'var(--fs-xl)', fontWeight: 700, letterSpacing: '4px' }, '糸が つながった');
+  el('div', 'abs onsky lbl', { left: 0, width: '844px', top: '64px', textAlign: 'center' }, 'あいことば(相棒の画面と同じなら 正しい部屋)');
+  ['lantern', 'needle', 'moon', 'key'].forEach((n, i) => { const c = iconAt(n, 330 + i * 48, 210 + [6, 12, 12, 6][i], 40, P['paper']); c.style.border = `2px solid ${P.ink}`; c.style.borderRadius = '50%'; });
+  el('div', 'abs onsky lbl', { left: '96px', top: '264px', fontWeight: 700 }, 'あなた・ともし守り');
+  el('div', 'abs onsky lbl', { left: '592px', top: '264px', fontWeight: 700 }, '相棒・針子 <span style="color:' + P.restored + '">●</span>');
+  btn(50, 305, 110, 48, '戻る', '', { fontSize: 'var(--fs-m)' });
+  btn(170, 305, 110, 48, '人形', '', { fontSize: 'var(--fs-m)' });
+  btn(667, 297, 130, 56, 'はじめる', 'main');
+}
+
+const F = {}; Object.assign(F, { 1: { battle: v1battle, menu: v1menu, lobby: v1lobby }, 2: { battle: v2battle, menu: v2menu, lobby: v2lobby }, 3: { battle: v3battle, menu: v3menu, lobby: v3lobby } });
+// ═════════════════ どの案でも使う画面(案を選んだら、その案の部品で作り直す) ═════════════════
+function pageCol(x, w) { return el('div', 'abs paper', { left: x + 'px', top: 0, width: w + 'px', height: '390px', borderLeft: `3px double ${P.ink}` }); }
+function cMap() {
+  sky(110); ground(110);
+  // 道:下(いま)から上(ボス)へ。7 マス+ボス、分かれ道
+  const N = { a: [170, 300], b1: [260, 250], b2: [270, 310], c1: [360, 210], c2: [380, 290], d: [470, 250], e1: [550, 195], e2: [565, 280], f: [640, 225], boss: [690, 150] };
+  const E = [['a', 'b1'], ['a', 'b2'], ['b1', 'c1'], ['b2', 'c2'], ['b1', 'c2'], ['c1', 'd'], ['c2', 'd'], ['d', 'e1'], ['d', 'e2'], ['e1', 'f'], ['e2', 'f'], ['f', 'boss']];
+  E.forEach(([a, b]) => { const [x0, y0] = N[a], [x1, y1] = N[b]; const n = Math.hypot(x1 - x0, y1 - y0) / 6 | 0; for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; rect(x - 1, y - 1, 3, 2, P['paper-2']); } });
+  const kind = { a: ['lamp', 'いま'], b1: ['needle', '戦い'], b2: ['moon', 'ふしぎ'], c1: ['key', '宝'], c2: ['needle', '戦い'], d: ['lantern', '休む'], e1: ['two', '強い敵'], e2: ['moon', 'ふしぎ'], f: ['lantern', '休む'], boss: ['doll', 'ぬし'] };
+  Object.entries(N).forEach(([k, [x, y]]) => {
+    const [ic, nm] = kind[k]; const X = x * K - 22, Y = y * K - 22; const next = k === 'b1' || k === 'b2';
+    const c = iconAt(ic, X, Y, 44, k === 'a' ? P.lantern : next ? P.paper : P['paper-2']);
+    Object.assign(c.style, { border: `2px solid ${P.ink}`, borderRadius: '50%', opacity: next || k === 'a' ? 1 : .75 }); if (next) c.classList.add('tap');
+    el('div', 'abs onsky', { left: (X - 10) + 'px', top: (Y + 46) + 'px', width: '64px', textAlign: 'center', fontSize: 'var(--fs-xs)' }, nm);
+  });
+  sprite('tomoshi', 150, 262, 2); sprite('hariko', 176, 264, 2);
+  // 2 人の票:札に「自分の色の糸の印」
+  const [bx, by] = [N.b1[0] * K, N.b1[1] * K];
+  el('div', 'abs num', { left: (bx + 16) + 'px', top: (by - 30) + 'px', background: P.me, border: `2px solid ${P.ink}`, padding: '0 4px', fontSize: 'var(--fs-xs)' }, 'あなた');
+  const [cx2, cy2] = [N.b2[0] * K, N.b2[1] * K];
+  el('div', 'abs num', { left: (cx2 + 16) + 'px', top: (cy2 - 30) + 'px', background: P.mate, border: `2px solid ${P.ink}`, padding: '0 4px', fontSize: 'var(--fs-xs)' }, '相棒');
+  el('div', 'abs onsky', { left: '50px', top: '10px', fontSize: 'var(--fs-xl)', fontWeight: 700, letterSpacing: '3px' }, '一の階 <span style="font-size:var(--fs-s)">うすれた庭</span>');
+  el('div', 'abs onsky lbl', { left: '50px', top: '46px' }, '行き先がわかれた。同じなら すぐ進む・ちがえば このたびは <b style="color:' + P.me + '">あなた</b> が決める番。');
+  btn(677, 297, 120, 56, 'ここへ', 'main');
+  btn(50, 305, 48, 48, '<span class="num">10</span><span style="font-size:11px">山札</span>', 'small');
+  btn(114, 305, 48, 48, '<span class="num">1</span><span style="font-size:11px">遺物</span>', 'small');
+}
+function cReward() {
+  sky(120); ground(120);
+  // 勝ったマスから外へ 色がもどる(パレットの段をずらす)
+  const cx = 200, cy = 250;
+  for (let y = 120; y < H; y++) for (let x = 0; x < 420; x++) {
+    const d = Math.hypot((x - cx) / 1.6, y - cy) / 150; if (d > 1) continue;
+    if (dith(x, y, Math.min(1, (1 - d) * 1.6), 0, 1)) px(x, y, (x * 7 + y * 3) % 23 < 2 ? P.lantern : P.restored);
+  }
+  sprite('tomoshi', 150, 200, 4); sprite('hariko', 220, 204, 4); glow(190, 214, 40, P['lantern-core']);
+  el('div', 'abs onsky', { left: '50px', top: '16px', fontFamily: 'var(--font-title)', fontSize: '34px', letterSpacing: '4px' }, 'いろが もどった');
+  el('div', 'abs onsky lbl', { left: '52px', top: '64px' }, '影ねずみ・錆びた兵隊 をたおした(連携 2 回)');
+  pageCol(456, 388);
+  el('div', 'abs', { left: '476px', top: '14px', fontSize: 'var(--fs-m)', fontWeight: 700 }, '札を 1 枚 もらう');
+  el('div', 'abs lbl', { left: '476px', top: '38px', color: P['ink-soft'] }, '相棒は べつに えらんでいる…');
+  ['sew', 'shine', 'lamp'].forEach((k, i) => card(k, 486 + i * 102, 92, { w: 84, h: 118, sel: i === 1 }));
+  el('div', 'abs lbl', { left: '476px', top: '228px', width: '320px', lineHeight: 1.6 }, '<b>照らす</b>:敵 1 体の予告を 1 マスずらす。盤の外に出たマスは消える。');
+  btn(476, 297, 110, 56, 'とらない', '', { fontSize: 'var(--fs-m)' });
+  btn(677, 297, 120, 56, 'もらう', 'main');
+}
+function cSettings() {
+  sky(250); ground(250);
+  pageCol(200, 644);
+  el('div', 'abs', { left: '226px', top: '16px', fontSize: 'var(--fs-xl)', fontWeight: 700, letterSpacing: '6px' }, 'せってい');
+  const rowsY = [64, 120, 176, 232];
+  const seg = (y, label, opts, on, note) => {
+    el('div', 'abs', { left: '226px', top: (y + 12) + 'px', fontSize: 'var(--fs-m)', width: '190px' }, label + (note ? `<div style="font-size:var(--fs-xs);color:${P['ink-soft']}">${note}</div>` : ''));
+    opts.forEach((o, i) => btn(430 + i * 92, y, 84, 48, o, i === on ? 'main' : '', { fontSize: 'var(--fs-m)', boxShadow: i === on ? `0 3px 0 ${P.ink}` : 'none' }));
+  };
+  seg(rowsY[0], '字の大きさ', ['小', '中', '大'], 1);
+  seg(rowsY[1], '音楽', ['なし', '小', '中', '大'], 2);
+  seg(rowsY[2], '予告のマスに 模様', ['なし', 'しま'], 1, '色が見分けにくいとき');
+  seg(rowsY[3], '動きを へらす', ['いいえ', 'はい'], 0, '画面のゆれ・点めつ');
+  el('div', 'abs lbl', { left: '226px', top: '300px', color: P['ink-soft'], width: '300px', lineHeight: 1.6 }, '効果音・言語・遊び方は つぎのページ');
+  btn(50, 305, 96, 48, '戻る', '', { fontSize: 'var(--fs-m)' });
+  btn(677, 297, 120, 56, 'つぎ', '');
+}
+function cHowto() {
+  sky(250); ground(250);
+  el('div', 'abs onsky', { left: 0, width: '844px', textAlign: 'center', top: '14px', fontSize: 'var(--fs-xl)', fontWeight: 700, letterSpacing: '4px' }, 'あそびかた 1 / 3 ― 同時に 出す');
+  const panel = (x, n, title, body, draw) => {
+    const p = el('div', 'abs paper', { left: x + 'px', top: '62px', width: '236px', height: '220px', border: `2px solid ${P.ink}`, boxShadow: `0 3px 0 ${P.ink}` });
+    el('div', 'abs num', { left: (x + 10) + 'px', top: '70px', fontSize: 'var(--fs-xl)', color: P['ink-soft'] }, n);
+    el('div', 'abs', { left: (x + 40) + 'px', top: '74px', fontSize: 'var(--fs-l)', fontWeight: 700 }, title);
+    el('div', 'abs lbl', { left: (x + 14) + 'px', top: '212px', width: '210px', lineHeight: 1.6 }, body);
+    draw(x);
+  };
+  panel(50, '1', '札を えらぶ', '30 秒のうちに、手札から 1〜3 枚。相棒のえらぶ札は うすく見える。', x => { card('walk', x + 40, 112, { w: 60, h: 84, sel: true, order: '1', tap: false }); card('sew', x + 116, 112, { w: 60, h: 84, ghost: true, tap: false }); });
+  panel(304, '2', '決定', '2 人が決定すると、同時に動く。順は 移動 → 守り → 攻撃 → 敵。', x => { el('div', 'btn main', { left: (x + 70) + 'px', top: '128px', width: '96px', height: '56px' }, '決定'); });
+  panel(558, '3', '赤いマスから 出る', '赤いマスは 敵が次にねらう所。出れば よけられる。同じ敵を 2 人で攻めると 1.5 倍。', x => {
+    const c = el('div', 'abs', { left: (x + 54) + 'px', top: '112px', width: '128px', height: '84px', display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '3px' });
+    for (let i = 0; i < 8; i++) { const d = document.createElement('div'); d.style.background = i >= 4 ? P.foretell : P['tile-0']; d.style.border = `1px solid ${P['tile-edge']}`; c.appendChild(d); }
+  });
+  btn(50, 305, 96, 48, 'とじる', '', { fontSize: 'var(--fs-m)' });
+  btn(677, 297, 120, 56, 'つぎ', 'main');
+}
+F[0] = { map: cMap, reward: cReward, settings: cSettings, howto: cHowto };
+
+document.fonts.load('16px Mincho').then(() => document.fonts.load('16px Hand')).then(() => document.fonts.load('16px Dot')).then(() => {
+  g.imageSmoothingEnabled = false;
+  F[V][S]();
+  // 点検:押せる物の大きさと安全な場所
+  const res = [...document.querySelectorAll('.tap')].map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent.trim().slice(0, 12), x: r.left, y: r.top, w: r.width, h: r.height }; });
+  window.__check = res.map(r => ({ ...r, ok: r.w >= 44 && r.h >= 44 && r.x >= 47 - .5 && r.x + r.w <= 844 - 47 + .5 && r.y + r.h <= 390 - 21 + .5 }));
+  document.body.dataset.ready = '1';
+});
+</script>
+</body>
+</html>

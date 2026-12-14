@@ -18,6 +18,7 @@ RELIQUIAE 版の絵と音の作り方(AI の絵・計算で作る 68 秒の環�
 - 置き方の数字(物の場所・地面のマス・カメラのパン・空と霧と光の色・ドットの数・色の段)は `game/boot/title_world_config.gd` だけ。
 - 640 × 360 ドット(横は画面の形で広げる)の SubViewport に描き、`title_world.gdshader` で最近点の拡大・空のグラデーション・色あせ・まん中を暗く空ける・ランタンのにじみ・波紋・216 色+4×4 ディザにして出す。
 - 物の陰は `title_world_obj.gdshader`(点の色+4 段の陰)。暖かい光はともし守りのランタン 1 つだけ(拍で少し明るくなる)。
+- 題名は HAKO の「タイトルの字」(`TITLE_KEY`)。本体が big_ripple を呼ぶと、2D の題名の場所に灰色の字が 1 字ずつ立ち上がり、& に灯 → 左右へ色がもどる(2D の題名は見えなくするだけで、並びは同じ)。
 - 入り方・波紋・消え方は絵のときと同じ(fade_in・big_ripple・fade_out)。ゲームの間は描かない。`BG_MODE = "picture"` で絵にもどる。
 
 ## 動き(`game/boot/loading_bg.gdshader`)

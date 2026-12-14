@@ -90,3 +90,26 @@ const PROPS := [
 	{"key": "book_hill", "pos": Vector3(12.0, -0.6, -22.0), "rot": -30.0, "s": 7.5},
 	{"key": "book_hill", "pos": Vector3(4.0, -0.9, -26.0), "rot": 80.0, "s": 5.5},
 ]
+
+# ---- 題字(HAKO の「タイトルの字」= 1 字 1 パーツの GLB)----
+# タイトルで題名が浮かぶとき(本体が big_ripple を呼ぶとき)に、2D の題名の場所へ 3D の字を出す。
+# 字は灰色で 1 字ずつ立ち上がり、& に灯がともると、そこから左右へ 1 字ずつ色がもどる(作者 2026-12-14「色を取り戻していく系だとわかるタイトル」)。
+# 動きはどれも 1 回だけ・ゆっくり(点滅なし)。TITLE_KEY を "" にすると 3D の字は出さず、2D の題名にもどる。
+const TITLE_KEY := "title_letters"
+const TITLE_DIST := 6.0          # カメラからの きょり(m)
+const TITLE_CAP_H := 0.105       # 大文字の高さ(画面の高さに対して)。字の GLB は大文字 = 0.5 m
+const TITLE_MAX_W := 0.86        # 横はばの上限(画面のはばに対して。細い窓では小さくする)
+const TITLE_TILT := -8.0         # 少し上を向ける(度。上からの光で字の上のふちが明るくなる)
+const TITLE_SELF_LIGHT := 0.95  # 字が自分の色で少し光る(日は奥から当たるので、前の面が暗くならないように)
+const TITLE_GREY := 0.95         # 色がもどる前の灰色の明るさ(字の明るさに かける)
+const TITLE_SHADOW := Vector3(0.035, -0.05, -0.08)   # 字の うしろの 影の ずれ(字の大きさの単位 m・右下 奥)。背景がにぎやかでも字の形が読める
+const TITLE_SHADOW_COLOR := Color(0.07, 0.06, 0.11)
+const TITLE_POP_DELAY := 0.1     # 波紋から 1 字目が立ち上がるまで(秒)
+const TITLE_POP_GAP := 0.07      # 1 字ずつの間(秒)
+const TITLE_POP_SEC := 0.55      # 1 字が立ち上がる長さ(秒)
+const TITLE_POP_DROP := 0.25     # 立ち上がる前の下への ずれ(m)
+const TITLE_LIGHT_AT := 1.6      # & に灯がともる(秒・波紋から)
+const TITLE_LIGHT_SEC := 0.8
+const TITLE_AMP_GLOW := 0.55     # & の光る強さ
+const TITLE_COLOR_GAP := 0.16    # & から となりの字へ 色が うつる間(秒)
+const TITLE_COLOR_SEC := 0.7     # 1 字の色がもどる長さ(秒)

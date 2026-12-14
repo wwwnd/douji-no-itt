@@ -30,5 +30,6 @@
 | spool・street_lantern・needle_fence | 糸巻き・ランタンの街灯・針の柵(タイトル) | prop | 900・1,080・910 |
 | paper_house・far_tower | 紙の家・遠くの塔(タイトル) | building | 824・996 |
 | dead_tree・button_stone | 枯れかけの木・ボタンの石(タイトル) | deco | 2,098・472 |
+| title_letters | タイトルの字「Lantern & Thread」(1 字 = 1 パーツ・& は金。ブランチ claude/hako-title-letters-20261214) | prop | 2,036 |
 
 - 7(盤のまわりの景色)はまだ。タイトルの物を並べて試してから決める。

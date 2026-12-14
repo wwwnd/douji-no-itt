@@ -83,6 +83,8 @@ func _ready() -> void:
 	_name_mat.set_shader_parameter("prog", 1.0)
 	_name_box.material = _name_mat
 	col.add_child(_name_box)
+	if _amb and _amb.has_method("has_world_title") and _amb.call("has_world_title"):
+		name_l.modulate.a = 0.0     # 題名は背景の 3D の世界に HAKO の字で出る(並びと動きはそのまま・作者 2026-12-14)
 	var sub := UiTheme.label("", UiTheme.FS_SMALL, UiTheme.C_TEXT_SUB)     # 題名の下の小さな字の場所(いまは使わない。並びと動きをそろえるために残す)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)

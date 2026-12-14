@@ -134,6 +134,11 @@ func stop_now() -> void:
 func big_ripple(uv: Vector2 = Vector2(0.5, 0.4)) -> void:
 	_big_age = 0.0
 	_mat.set_shader_parameter("big_c", uv)
+	if _world: _world.reveal_title(uv)       # 3D の題字(HAKO)があれば、ここで立ち上がって色がもどる
+
+## 題名を 3D の世界の字(HAKO の題字)で出すか。出すなら本体は 2D の題名を見えなくする(場所と波紋はそのまま)
+func has_world_title() -> bool:
+	return _world != null and _world.has_title()
 
 func _go(to: float, sec: float) -> void:
 	if _tw: _tw.kill()

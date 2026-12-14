@@ -19,7 +19,12 @@ uniform float restore_sat = 1.22;
 uniform vec3 restore_warm = vec3(1.06, 1.0, 0.9);
 uniform float restore_steps = 6.0;
 uniform float restore_levels_add = 2.0;   // もどった所は色の段を足す
-uniform float fade_out = 0.0;     // 負け:色が ぬけて 暗くなる(0〜1)
+uniform float fade_out = 0.0;
+// 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)
+uniform float exposure = 1.0;       // 全体の明るさ
+uniform float gamma = 1.0;          // < 1 で 暗い所を 持ち上げる
+uniform vec3 mud = vec3(1.0);       // あせた所に かける 濁りの色(1 = なし)
+uniform float restore_gain = 1.0;   // もどった所の 明るさ     // 負け:色が ぬけて 暗くなる(0〜1)
 
 const int BAYER[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 
@@ -48,10 +53,11 @@ void fragment() {
 		inside = clamp(inside * 1.6, 0.0, 1.0);
 		edge = step(abs(rr - restore_r), 0.012) * (1.0 - smoothstep(0.6, 1.4, restore_r));
 	}
+	c = pow(max(c * exposure, vec3(0.0)), vec3(gamma));
 	float sat = mix(saturation, restore_sat, inside) * (1.0 - fade_out);
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(vec3(l), c, sat);
-	c *= mix(vec3(1.0), restore_warm, inside);
+	c *= mix(mud, restore_warm * restore_gain, inside);
 	c += vec3(0.30, 0.20, 0.10) * edge;
 	vec2 vd = (uv - 0.5) * vec2(aspect / 1.7778, 1.0);
 	float vig = vignette + 0.5 * fade_out;

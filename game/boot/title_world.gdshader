@@ -29,6 +29,11 @@ uniform float wave_k = 0.7;           // 波の所の 色の もどり(0〜1)
 uniform vec2 title_c = vec2(0.5, 0.35);
 uniform vec2 title_box = vec2(0.45, 0.11); // 題名のまわりの 色の 楕円(横・縦の半分)
 uniform float title_on = 0.0;
+// 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)
+uniform float exposure = 1.0;
+uniform float gamma = 1.0;
+uniform vec3 mud = vec3(1.0);
+uniform float near_gain = 1.0;      // 色のある所(ランタンのまわり・題名)の 明るさ
 
 const int BAYER[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};   // 4×4 の決まった模様(0〜15)
 
@@ -67,6 +72,7 @@ void fragment() {
 	sky = mix(sky, sky_low, smoothstep(horizon_y * 0.55, horizon_y, y));
 	vec3 c = mix(sky, w.rgb, w.a);
 	// 色あせ
+	c = pow(max(c * exposure, vec3(0.0)), vec3(gamma));
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	float col = 0.0;
 	if (halo_uv.x >= 0.0) {
@@ -79,6 +85,7 @@ void fragment() {
 	vec2 td = (uv - title_c) * vec2(aspect, 1.0) / (title_box * vec2(aspect, 1.0));
 	col = max(col, title_on * (1.0 - smoothstep(0.7, 1.0, length(td))));
 	c = mix(vec3(l), c, mix(saturation, sat_near, col));
+	c *= mix(mud, vec3(near_gain), col);
 	// ランタンのにじみ(拍で少し強く)
 	if (halo_uv.x >= 0.0) {
 		vec2 hd = (uv - halo_uv) * vec2(aspect, 1.0);

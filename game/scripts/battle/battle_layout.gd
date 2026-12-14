@@ -20,7 +20,7 @@ static func _layout(bs: BattleScreen) -> void:
 	var gap := T.px(T.TAP_GAP_PT)
 	var R := W - side_px
 	bs.view.position = Vector2.ZERO; bs.view.size = Vector2(W, H)
-	bs.board.fit(W / H)
+	bs.board.fit(W / H, bs.get_window().size.y)
 	bs.hud.position = Vector2.ZERO; bs.hud.size = Vector2(W, H)
 	bs.world.position = Vector2.ZERO; bs.world.size = Vector2(W, H)
 	# 上:左に自分・まん中に残り秒・右に相棒とメニュー

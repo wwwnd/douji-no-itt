@@ -4,10 +4,11 @@ extends RefCounted
 ## ドット絵の描き方はタイトルの世界と同じ考え(縦 360 ドットに描いて広げる・陰 4 段・色を減らしてディザ)。
 
 const MODEL_DIR := "res://assets/3d/"
-const PIX_H := 360               # 縦のドット数(横は画面の形で広げる)
+const PIX_H := 585               # 縦のドット数の目安(横は画面の形で広げる)。じっさいは 窓の縦 ÷ 整数 k(1 ドット = 画面の k ドットで そろう)
+const DOT_MIN := 2                # 1 ドットは 画面の 2 ドット以上(ドット絵の感じを残す。作者 2026-12-14「高画質で見せれる所は見せたい」→ 案 2)
 const COLOR_LEVELS := 12.0        # 1 色あたりの段(タイトルと同じ。点々のざらつきを減らす)
 const DITHER := 0.0
-const SATURATION := 0.88
+const SATURATION := 1.0
 const VIGNETTE := 0.45
 const SHADE_BANDS := 4.0
 const GLOW_GAIN := 2.4
@@ -51,7 +52,8 @@ const RIM_POWER := 2.6
 ## 1 ドットの縁(物を大きくした裏返しの殻)。敵 = くすんだ紙の色(明るさ 55 %)で暗いマスから形を浮かせる(見直し #1)、人形 = 墨
 const EDGE_ENEMY := Color(0.62, 0.55, 0.47)
 const EDGE_DOLL := Color(0.07, 0.05, 0.10)
-const EDGE_W := 0.028            # 縁の太さ(m。縦 360 ドットで約 1 ドット)
+const EDGE_W := 0.014            # 縁の太さ(m。縦 585 ドットで約 1 ドット。作者 2026-12-14「太すぎる」→ 半分)
+const EDGE_PUSH := 0.12          # 縁の殻を カメラから 奥へ ずらす(m)。同じ体の 手前の面に 線が かからない
 ## 地平の夕日のにじみ(盤のうしろの空)
 const HORIZON_GLOW := Color(0.20, 0.09, 0.06)
 ## ランタンのゆらぎ(火の明るさが ゆっくり ゆれる。「おさえる」の設定では止める)
@@ -79,7 +81,12 @@ const CAM_KICK_PX := 3.0
 ## 色がもどる(勝ったとき):勝った所から外へ、色が段々に広がる。盤の仕上げ shaders/battle_pixel.gdshader が描く
 const RESTORE_TILE_SEC := 0.12                  # 1 マス分 広がる秒
 const RESTORE_SEC := 1.2                        # 景色(街灯・祭壇)まで
-const RESTORE_SAT := 1.15                        # もどった色の あざやかさ(ふだんは SATURATION)
+const RESTORE_SAT := 1.6                        # もどった色の あざやかさ(ふだんは SATURATION)
+# 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)
+const EXPOSURE := 1.15                            # 全体の明るさ
+const GAMMA := 0.85                               # < 1 で 暗い所を 持ち上げる
+const MUD := Color(0.97, 0.92, 0.84)                      # あせた所に かける 濁りの色(白 = なし)
+const RESTORE_GAIN := 1.3                        # もどった所の 明るさ
 const RESTORE_WARM := Color(1.10, 1.02, 0.88)     # もどった所を少し暖かく
 const RESTORE_STEPS := 6.0                       # 1 段ずつ(なめらかでなく 段で広がる・ドットらしく)
 const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段を +2

@@ -12,13 +12,22 @@ const MARGIN := {"ui_plate": 15, "ui_plate_main": 15, "ui_panel": 28, "ui_card":
 const BUTTON_STATES := {"normal": "normal", "hover": "hover", "pressed": "pressed",
 	"hover_pressed": "pressed", "disabled": "disabled"}
 
+## 絵は bake_ui.gd の SCALE 倍の細かさ。ここで もとの大きさ(1/SCALE)として使う(高い解像度の画面で ぼやけない)
+const SCALE := 3
+
 static var _tex := {}
 
 static func texture(key: String, state: String) -> Texture2D:
 	var k := "%s_%s" % [key, state]
 	if not _tex.has(k):
 		var p := DIR + k + ".png"
-		_tex[k] = load(p) if ResourceLoader.exists(p) else null
+		_tex[k] = null
+		if ResourceLoader.exists(p):
+			var img: Image = (load(p) as Texture2D).get_image()
+			img.generate_mipmaps()        # パソコン(1 倍に近い画面)で 縫い目が ちらつかない
+			var t := ImageTexture.create_from_image(img)
+			t.set_size_override(img.get_size() / SCALE)
+			_tex[k] = t
 	return _tex[k]
 
 ## 絵の地(StyleBoxTexture)。pad = 中身のすき間(px。x = 左右・y = 上下)。絵が無ければ null

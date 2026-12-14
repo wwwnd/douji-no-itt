@@ -26,9 +26,11 @@ const TIERS := {
 }
 
 ## text_size = 字の大きさ(small/mid/large。scripts/ui/battle_theme.gd の TEXT_SIZES)・reduce_motion = 動きを減らす・
-## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)・strong_marks = 予告の模様を濃く(盤が読む)
+## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)・strong_marks = 予告の模様を濃く(盤が読む)・
+## sfx_volume = 効果音の大きさ(SFX_VOLUMES の % → Sfx.user_db)・sfx_mute = 音を消す(Sfx.muted)
 const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 30,
-	"strong_marks": false}
+	"strong_marks": false, "sfx_volume": 100, "sfx_mute": false}
+const SFX_VOLUMES := [25, 50, 75, 100]
 static var settings := DEFAULTS.duplicate()   # 言葉ははじめ English(作者)
 static var no_save := false      # 自動の試し・見本を撮るときは true
 static var _loaded := false
@@ -44,6 +46,7 @@ static func ensure_loaded() -> void:
 			if s.begins_with("--lang="): settings.lang = s.substr(7)
 			if s.begins_with("--text-size="): settings.text_size = s.substr(12)
 			if s == "--reduce-motion": settings.reduce_motion = true
+		apply_sound()
 		return
 	if not FileAccess.file_exists(PATH): return
 	var f := FileAccess.open(PATH, FileAccess.READ)
@@ -53,11 +56,18 @@ static func ensure_loaded() -> void:
 		for k in d.keys():
 			if settings.has(k): settings[k] = d[k]
 	if not TIERS.has(settings.tier): settings.tier = "high"
+	apply_sound()
+
+## 効果音の設定を Sfx(scripts/sfx.gd)に当てる
+static func apply_sound() -> void:
+	Sfx.user_db = linear_to_db(clampf(float(settings.get("sfx_volume", 100)) / 100.0, 0.01, 1.0))
+	Sfx.muted = bool(settings.get("sfx_mute", false))
 
 static func set_value(key: String, v, tree: SceneTree) -> void:
 	ensure_loaded()
 	settings[key] = v
-	apply(tree)
+	if key.begins_with("sfx_"): apply_sound()
+	else: apply(tree)
 	if no_save: return
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(settings)); f.close()

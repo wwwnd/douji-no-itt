@@ -169,10 +169,12 @@ func _refresh_keys() -> void:
 
 # ---- 押す ----
 func press_create() -> void:
+	Sfx.play(self, "ui_tap")
 	notice.text = ""
 	_connect("create")
 
 func press_join_menu() -> void:
+	Sfx.play(self, "ui_tap")
 	notice.text = ""
 	digits = ""
 	_set_mode(Mode.KEYPAD)
@@ -180,18 +182,23 @@ func press_join_menu() -> void:
 func press_digit(n: String) -> void:
 	if digits.length() >= NetData.CODE_DIGITS: return
 	digits += n
+	Sfx.play(self, "ui_tap")
 	_show_digits(digits); _refresh_keys()
 
 func press_delete() -> void:
+	if digits.is_empty(): return
 	digits = digits.substr(0, maxi(0, digits.length() - 1))
+	Sfx.play(self, "ui_back")
 	_show_digits(digits); _refresh_keys()
 
 func press_enter() -> void:
 	if digits.length() < NetData.CODE_DIGITS: return
+	Sfx.play(self, "card_decide")
 	notice.text = ""
 	_connect("join")
 
 func press_back() -> void:
+	Sfx.play(self, "ui_back")
 	if mode == Mode.MENU:
 		_close(); back_requested.emit(); return
 	_close()
@@ -241,6 +248,7 @@ func _process(_dt: float) -> void:
 					var f := FileAccess.open(auto_code_file, FileAccess.WRITE)
 					if f: f.store_string(net.code); f.close()
 			"start":
+				Sfx.play(self, "partner_decide")     # 相棒が来た(字の「相棒を待っている…」は画面が変わって分かる)
 				var n = net
 				net = null
 				started.emit(n, n.seat, msg)

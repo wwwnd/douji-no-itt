@@ -23,6 +23,8 @@ var _text_btns := {}         # 字の大きさ → Button
 var _turn_btns := {}         # ターンの秒 → Button
 var _motion: CheckButton
 var _marks: CheckButton
+var _vol_btns := {}          # 効果音の大きさ(%) → Button
+var _mute: CheckButton
 var _key_btns := {}          # 操作 → Button
 var _msg: Label
 var _bottom: HBoxContainer
@@ -62,9 +64,10 @@ func _ready() -> void:
 	v.add_child(_tabs)
 	_tabs.add_child(_gfx_tab())
 	_tabs.add_child(_play_tab())
+	_tabs.add_child(_sound_tab())
 	_tabs.add_child(_keys_tab())
 	for i in _tabs.get_tab_count():
-		_tabs.set_tab_title(i, {"gfx": "表示", "play": "遊びやすさ", "keys": "操作"}[str(_tabs.get_child(i).name)])
+		_tabs.set_tab_title(i, {"gfx": "表示", "play": "遊びやすさ", "sound": "音", "keys": "操作"}[str(_tabs.get_child(i).name)])
 	_msg = UiTheme.label("", UiTheme.FS_BODY, UiTheme.C_TEXT_ACCENT)
 	_msg.custom_minimum_size.y = UiTheme.FS_BODY + 6
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -199,6 +202,21 @@ func _play_tab() -> Control:
 	_refresh_play()
 	return v
 
+## ---- 音のタブ:効果音の大きさ・音を消す(user://graphics.json に覚える。音が無くても全部が目で分かる) ----
+func _sound_tab() -> Control:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", UiTheme.GAP)
+	v.name = "sound"
+	var names := {}
+	for p in Gfx.SFX_VOLUMES: names[p] = "%d %%" % p
+	v.add_child(_choice_row("効果音の大きさ", Gfx.SFX_VOLUMES, names, "sfx_volume", _vol_btns))
+	for k in _vol_btns: _vol_btns[k].pressed.connect(func(): Sfx.play(self, "ui_tap"))     # 押すと その大きさで鳴る
+	_mute = UiTheme.check("音を消す")
+	_mute.toggled.connect(func(b): Gfx.set_value("sfx_mute", b, get_tree()); Sfx.play(self, "ui_tap"))
+	v.add_child(_mute)
+	v.add_child(_note("音を消しても、決めた・相棒が決めた・ダメージ・残り秒・つながり は全部 画面の字と印で分かります。"))
+	_refresh_play()
+	return v
+
 func _choice_row(title: String, keys: Array, names: Dictionary, setting: String, store: Dictionary) -> HBoxContainer:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", UiTheme.GAP)
 	var l := UiTheme.label(title, UiTheme.FS_CONTROL); l.custom_minimum_size.x = 200
@@ -220,6 +238,8 @@ func _refresh_play() -> void:
 	for k in _turn_btns.keys(): _turn_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("turn_seconds", 30)))
 	_motion.set_pressed_no_signal(bool(Gfx.settings.get("reduce_motion", false)))
 	_marks.set_pressed_no_signal(bool(Gfx.settings.get("strong_marks", false)))
+	for k in _vol_btns.keys(): _vol_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("sfx_volume", 100)))
+	if _mute: _mute.set_pressed_no_signal(bool(Gfx.settings.get("sfx_mute", false)))
 
 func _set_tier(t: String) -> void:
 	Gfx.set_value("tier", t, get_tree())

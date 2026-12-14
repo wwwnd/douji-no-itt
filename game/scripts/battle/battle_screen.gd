@@ -47,6 +47,7 @@ var _queue := []           # 見せている間に届いたメッセージ
 var _auto_busy := false
 var _closed_why := ""
 var _warned := -1          # 残り秒の知らせを出した秒(10・5)
+var _ticked := -1          # 残り秒の時計の音(tick)を鳴らした秒
 var _timeout_note := 0.0   # 「時間切れ」を出している残り秒
 var _hit_times: Array[float] = []   # 画面のふちを出した時刻(1 秒 2 回まで)
 var _fan_k := 0.0          # 扇の下げ具合(0 = ふつう・1 = マスを選ぶあいだ)
@@ -311,7 +312,7 @@ func _build_hand() -> void:
 	add_child(btn_undo)
 	btn_deck = T.button("山札", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))
 	btn_deck.toggle_mode = true
-	btn_deck.toggled.connect(func(on): deck_card.visible = on; _refresh())
+	btn_deck.toggled.connect(func(on): deck_card.visible = on; Sfx.play(self, "page_turn" if on else "ui_back"); _refresh())
 	add_child(btn_deck)
 	for b in [btn_undo, btn_deck]:     # 48 pt の四角に 2 行(字を大きくしても入るよう、内のすき間を小さく)
 		b.add_theme_font_size_override("font_size", T.fs(T.FS_SMALL_PT + 1)); b.set_meta("fs_pt", T.FS_SMALL_PT + 1)
@@ -432,7 +433,9 @@ func _handle(msg: Dictionary) -> void:
 			_play_turn(msg)
 		"decided":
 			if msg["turn"] == turn: decided[msg["seat"]] = true
-			if msg["seat"] != seat: _log("相棒が決めた")
+			if msg["seat"] != seat:
+				_log("相棒が決めた")
+				Sfx.play(self, "partner_decide")
 			_refresh()
 		"undecided":
 			if msg["turn"] == turn: decided[msg["seat"]] = false
@@ -461,7 +464,7 @@ func _apply_state_msg(msg: Dictionary) -> void:
 	seconds_left = float(msg.get("seconds_left", turn_seconds))
 	decided = msg.get("decided", [false, false]).duplicate()
 	plays.clear(); pending.clear(); partner_plays.clear()
-	_warned = -1
+	_warned = -1; _ticked = -1
 	board.set_state(state)
 	_refresh()
 	if state.get("result", "") != "": _show_result(state["result"])
@@ -497,9 +500,11 @@ func tap_card(i: int) -> void:
 	if i >= hand.size(): return
 	if not pending.is_empty() and pending["idx"] == i:
 		pending.clear()                     # もう一度で外す
+		Sfx.play(self, "card_unselect")
 	elif _used(i):
 		for k in plays.size():
 			if plays[k]["idx"] == i: plays.remove_at(k); break
+		Sfx.play(self, "card_unselect")
 	else:
 		pending.clear()                     # ほかのカードの向き待ちはやめる
 		var card: String = hand[i]
@@ -517,6 +522,7 @@ func tap_card(i: int) -> void:
 					pending = {"card": card, "idx": i, "need": "target"}
 				else: return
 		if pending.is_empty(): plays.append(p)
+		Sfx.play(self, "card_select")
 	_changed()
 
 func tap_tile(t: Vector2i) -> void:
@@ -538,13 +544,16 @@ func tap_tile(t: Vector2i) -> void:
 			var c := _intent_center(pending["target"])
 			plays.append({"card": pending["card"], "idx": pending["idx"], "target": pending["target"], "dir": t - c})
 			pending.clear()
+	Sfx.play(self, "ui_tap")
 	_changed()
 
 ## ↶ 戻す:選びかけの札をやめる → なければ最後に選んだ札を 1 つ戻す
 func press_undo() -> void:
 	if not can_choose(): return
+	if pending.is_empty() and plays.is_empty(): return
 	if not pending.is_empty(): pending.clear()
 	elif not plays.is_empty(): plays.pop_back()
+	Sfx.play(self, "ui_back")
 	_changed()
 
 ## 決定(右下)。決めたあと相棒を待つあいだは「取り消す」(サーバーに unselect)
@@ -553,6 +562,7 @@ func press_decide() -> void:
 		if net.has_method("send_unselect"):
 			net.send_unselect(turn)
 			decided[seat] = false
+			Sfx.play(self, "ui_back")
 			_log("決定を取り消した")
 			_changed()
 		return
@@ -560,6 +570,7 @@ func press_decide() -> void:
 	pending.clear()
 	net.send_plays(turn, _wire_plays(plays))
 	decided[seat] = true
+	Sfx.play(self, "card_decide")
 	_log("決定した(%d 枚)" % plays.size())
 	_refresh()
 
@@ -715,6 +726,9 @@ func _refresh_timer() -> void:
 	timer_bar.queue_redraw()
 	lbl_timer.add_theme_color_override("font_color", T.C_TIMER_LOW if low else T.C_TEXT)
 	if busy or state.get("result", "") != "" or s <= 0: return
+	if s <= T.TIMER_WARN[-1] and s != _ticked:     # 残り 5 秒から 1 秒ごとに小さな時計の音(字と棒の色はそのまま)
+		_ticked = s
+		Sfx.play(self, "tick")
 	for w in T.TIMER_WARN:
 		if s <= w and (_warned < 0 or _warned > w):
 			_warned = w
@@ -852,6 +866,7 @@ func _play_turn(msg: Dictionary) -> void:
 		lbl_timer_note.text = tr("時間切れ:決めた札で動く"); _timeout_note = T.TIMEOUT_NOTE_SEC
 	plays.clear(); pending.clear(); partner_plays.clear()
 	_refresh()
+	Sfx.play(self, "cards_flip")
 	for ev in msg["events"]:
 		var d := _play_event(ev)
 		if d > 0.0: await get_tree().create_timer(minf(d, T.EV_MAX)).timeout
@@ -866,19 +881,23 @@ func _play_event(ev: Dictionary) -> float:
 	match ev["type"]:
 		"move":
 			ps[ev["who"]]["pos"] = ev["to"]
+			Sfx.play(self, "step")
 			_refresh()
 			return board.anim_move(ev["who"], ev["to"], T.EV_MOVE)
 		"bump":
 			for w in ev["who"]: board.anim_bump(w, T.EV_SHORT)
+			Sfx.play(self, "bump")
 			_log("ぶつかって、その場に")
 			return T.EV_SHORT
 		"guard":
 			ps[ev["who"]]["block"] = ev["block"]
+			Sfx.play(self, "kindle")
 			_float(board.dolls[ev["who"]].position, tr("守り %d") % ev["block"], T.C_TEXT_GOOD)
 			_refresh()
 			return T.EV_SHORT
 		"shift":
 			es[ev["enemy"]]["intent"] = ev["intent"]
+			Sfx.play(self, "shine")
 			_log(tr("%s が予告をずらした") % tr(_doll_name(ev["who"])))
 			_refresh()
 			return T.EV_SHORT
@@ -887,28 +906,37 @@ func _play_event(ev: Dictionary) -> float:
 			e["hp"] = maxi(0, e["hp"] - ev["damage"])
 			var s := "-%d" % ev["damage"]
 			board.anim_attack(ev["who"], ev["enemy"], T.EV_HIT)
+			Sfx.play(self, "combo" if ev["combo"] else "sew")
 			_float(board.enemies[ev["enemy"]].position, s, T.C_TEXT_WARM, tr("連携") if ev["combo"] else "")
 			_refresh()
 			return T.EV_HIT
 		"enemy_down":
 			_log(tr("%s をたおした") % tr(Data.ENEMIES[es[ev["enemy"]]["kind"]]["name"]))
+			Sfx.play(self, "enemy_restore")
 			return board.anim_enemy_down(ev["enemy"], T.EV_HIT)
 		"enemy_attack":
 			board.anim_enemy_strike(ev["enemy"], T.EV_HIT)
+			Sfx.play(self, "enemy_attack")
+			var hurt_me := false; var blocked_me := false
 			for h in ev["hits"]:
+				if h["who"] == seat: hurt_me = h["damage"] > 0; blocked_me = h["damage"] == 0 and h["blocked"] > 0
 				var p: Dictionary = ps[h["who"]]
 				p["hp"] = maxi(0, p["hp"] - h["damage"])
 				p["block"] = maxi(0, p["block"] - h["blocked"])
 				board.anim_player_hit(h["who"], false, T.EV_HIT)
 				_float(board.dolls[h["who"]].position, "-%d" % h["damage"], T.C_TEXT_BAD, (tr("守り %d") % h["blocked"]) if h["blocked"] > 0 else "")
 				if h["who"] == seat and h["damage"] > 0: _hit_edge()
+			if hurt_me: Sfx.play(self, "hurt")
+			elif blocked_me: Sfx.play(self, "block")
 			_refresh()
 			return T.EV_HIT
 		"player_down":
 			_log(tr("%s が倒れた") % tr(_doll_name(ev["who"])))
+			Sfx.play(self, "down")
 			return board.anim_player_hit(ev["who"], true, T.EV_HIT)
 		"intent":
 			es[ev["enemy"]]["intent"] = ev["tiles"]
+			if not ev["tiles"].is_empty(): Sfx.play(self, "enemy_warn")
 			_refresh()
 			return T.EV_SHORT * 0.5
 		"skip":
@@ -923,6 +951,7 @@ func _show_result(r: String) -> void:
 	if first: show_after = board.restore_colors() if r == "win" else (board.night_falls() if r == "lose" else 0.0)
 	if show_after > 0.0: await get_tree().create_timer(show_after).timeout   # 色がもどる所を窓で隠さない
 	if not is_inside_tree(): return
+	if first and r == "win": Sfx.play(self, "reward")
 	result_layer.visible = true
 	wait_layer.visible = false
 	deck_card.visible = false
@@ -973,6 +1002,7 @@ func press_again() -> void:
 	if net == null or not net.has_method("send_again") or _closed_why != "":
 		finished.emit("room"); return
 	again_sent = true
+	Sfx.play(self, "ui_tap")
 	net.send_again()
 	btn_again.disabled = true
 	lbl_result_sub.text = tr("相棒を待っている")

@@ -199,7 +199,7 @@ func _settings() -> void:
 	var sp := SettingsPanel.new(); sp.in_game = true
 	add_child(sp)
 	await _frames(2)
-	for tab in ["gfx", "play", "keys"]:
+	for tab in ["gfx", "play", "sound", "keys"]:
 		sp.open_tab(tab)
 		await _frames(3)
 		scr = "設定・" + tab

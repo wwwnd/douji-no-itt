@@ -27,11 +27,11 @@ const TIERS := {
 
 ## text_size = 字の大きさ(small/mid/large。scripts/ui/battle_theme.gd の TEXT_SIZES)・reduce_motion = 動きを減らす・
 ## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)・strong_marks = 予告の模様を濃く(盤が読む)・
-## sfx_volume = 効果音の大きさ(SFX_VOLUMES の % → Sfx.user_db)・bgm_volume = BGM の大きさ(BGM_VOLUMES の % → Bgm.user。0 = なし)・sfx_mute = 音を消す(Sfx.muted・Bgm.muted)
+## sfx_volume = 効果音の大きさ(SFX_VOLUMES の % → Sfx.user_db)・bgm_volume = BGM の大きさ(BGM_VOLUMES の % → Bgm.user。0 = なし)・sfx_mute = 前の「音を消す」(設定の窓には無い。読むと BGM・効果音の「なし」に移す)
 const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 20,
 	"strong_marks": false, "sfx_volume": 100, "bgm_volume": 100, "sfx_mute": false}
-const SFX_VOLUMES := [25, 50, 75, 100]
-const BGM_VOLUMES := [0, 25, 50, 100]
+const SFX_VOLUMES := [0, 50, 100]      # 設定の「効果音」なし・小・ふつう(0 = 鳴らさない)
+const BGM_VOLUMES := [0, 50, 100]      # 設定の「BGM」なし・小・ふつう
 static var settings := DEFAULTS.duplicate()   # 言葉ははじめ English(作者)
 static var no_save := false      # 自動の試し・見本を撮るときは true
 static var _loaded := false
@@ -57,20 +57,22 @@ static func ensure_loaded() -> void:
 		for k in d.keys():
 			if settings.has(k): settings[k] = d[k]
 	if not TIERS.has(settings.tier): settings.tier = "high"
+	if bool(settings.sfx_mute):      # 前の「音を消す」(いまは設定の窓に無い)→ BGM と効果音を「なし」に移す
+		settings.sfx_mute = false; settings.sfx_volume = 0; settings.bgm_volume = 0
 	apply_sound()
 
 ## 音の設定を Sfx(scripts/sfx.gd)と Bgm(scripts/bgm.gd)に当てる
 static func apply_sound() -> void:
 	Sfx.user_db = linear_to_db(clampf(float(settings.get("sfx_volume", 100)) / 100.0, 0.01, 1.0))
-	Sfx.muted = bool(settings.get("sfx_mute", false))
+	Sfx.muted = bool(settings.get("sfx_mute", false)) or int(settings.get("sfx_volume", 100)) <= 0
 	Bgm.user = clampf(float(settings.get("bgm_volume", 100)) / 100.0, 0.0, 1.0)
-	Bgm.muted = Sfx.muted
+	Bgm.muted = bool(settings.get("sfx_mute", false))
 
 static func set_value(key: String, v, tree: SceneTree) -> void:
 	ensure_loaded()
 	settings[key] = v
 	if key.begins_with("sfx_") or key.begins_with("bgm_"): apply_sound()
-	else: apply(tree)
+	elif key != "turn_seconds": apply(tree)      # ターンの時間は部屋を作るときに読むだけ(画面に当てる物は無い)
 	if no_save: return
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(settings)); f.close()

@@ -1,15 +1,22 @@
 extends Control
 ## タイトル画面。起動したとき(ロゴ・Loading のあと)と、メニューの「タイトルに戻る」で来る。
-## 背景が暗くなる → 題名が波紋とともに浮かぶ → Press Any Key → 枠なしのメニュー → ゲーム開始。ESC・Quit で丸い幕の終わる確認。
-## つづきから/はじめから(セーブを消すので 1 回確認・はい/いいえ)/設定/ゲームを終わる。
-## 題名・字は boot/opening_config.gd(GAME_TITLE・TEXT)。色と字の形は UiTheme から。動きの秒数はこのファイルの中(変えない)。
+## 背景が暗くなる → 題名が波紋とともに浮かぶ → Press Any Key → 右下に大きなボタン 2 つ →「あそぶ」で部屋の画面(タイトルの延長)。
+## 作者の決定(2026-12-14「スマホで選択するなら押しやすいボタン形式に・無駄な選択肢は省く」):
+##   テンプレートの字だけのメニュー(つづきから/はじめから/設定/ゲームを終わる)をやめ、「あそぶ」「設定」の 2 つだけの大きなボタン
+##   (BattleTheme.ROOM_BTN_PT・右下の親指の届く所・安全な場所の内)。続きは 2 人の部屋から始まるので「つづきから」は要らない。
+##   終わるのはネイティブの PC 版だけ:窓の × か Esc(丸い幕の終わる確認)。パソコンは矢印と Enter でも押せる。
+##   部屋の画面は別の画面にせず、この背景(3D の世界・題字・曲)を止めずに上に出す(main.gd・room_screen.gd)。
+##   部屋から「もどる」で来たとき(skip_intro)は、題名の出る動きを飛ばしてすぐボタンを出す。
+## 題名・字は boot/opening_config.gd(GAME_TITLE・TEXT)。ボタンの色と大きさは BattleTheme から。動きの秒数はこのファイルの中(変えない)。
 
 const Cfg := preload("res://boot/opening_config.gd")
+const T := preload("res://scripts/ui/battle_theme.gd")
 
-var _list: VBoxContainer
-var _confirm: VBoxContainer
-var _continue: Button
-var _saved_label: Label
+## 部屋の画面から「もどる」で来た:題名はもう出ているので、出る動きを飛ばす(main.gd が立てる)
+static var skip_intro := false
+
+var _list: VBoxContainer     # 右下の大きなボタン(あそぶ・設定)
+var _play: Button
 var _settings: SettingsPanel   # はじめて開くときに作る(部品が多く、タイトルの始まりで作ると一瞬止まる)
 var _amb: Node             # Loading から続く背景と環境音(入口の boot/ambience.gd。無いこともある)
 var _starting := false
@@ -97,35 +104,19 @@ func _ready() -> void:
 	_press.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_press.visible = false   # 背景が無いとき(自動の試し)は出さない。あるときは _intro で並びに入れて、見えないままにしておく
 	col.add_child(_press)
-	_list = VBoxContainer.new(); _list.add_theme_constant_override("separation", UiTheme.GAP)
-	col.add_child(_list)
-	_continue = UiTheme.menu_item(Cfg.ja("continue")); _continue.pressed.connect(_start.bind("continue"))
-	_list.add_child(_continue)
-	_saved_label = UiTheme.label("", UiTheme.FS_SMALL, UiTheme.C_TEXT_SUB)
-	_saved_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_list.add_child(_saved_label)
-	var new_b := UiTheme.menu_item(Cfg.ja("new_game")); new_b.pressed.connect(_ask_new)
-	_list.add_child(new_b)
-	var set_b := UiTheme.menu_item(Cfg.ja("settings")); set_b.pressed.connect(_open_settings)
-	_list.add_child(set_b)
-	if not OS.has_feature("web"):
-		var quit := UiTheme.menu_item(Cfg.ja("quit_game"), true); quit.pressed.connect(_ask_quit)
-		_list.add_child(quit)
-	# はじめからの確認(セーブを消す)
-	_confirm = VBoxContainer.new(); _confirm.add_theme_constant_override("separation", UiTheme.GAP)
-	var q := UiTheme.label(Cfg.ja("ask_new"), UiTheme.FS_BODY)
-	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm.add_child(q)
-	var yes := UiTheme.menu_item(Cfg.ja("yes"), true); yes.pressed.connect(_start.bind("new"))   # 消えて元に戻せないので、ここだけ赤い枠
-	_confirm.add_child(yes)
-	var no := UiTheme.menu_item(Cfg.ja("no")); no.pressed.connect(_cancel_new)
-	_confirm.add_child(no)
-	_confirm.visible = false
-	col.add_child(_confirm)
+	# 右下(右の親指):上に「設定」、いちばん下(親指のいちばん近く)に「あそぶ」
+	_list = VBoxContainer.new(); _list.add_theme_constant_override("separation", int(T.px(T.ROOM_BTN_GAP_PT)))
+	add_child(_list)
+	var set_b := T.keyable(T.button(Cfg.ja("settings"), T.ROOM_BTN_PT)); set_b.pressed.connect(_open_settings)
+	_play = T.keyable(T.button(Cfg.ja("play"), T.ROOM_BTN_PT, true)); _play.pressed.connect(press_play)
+	_list.add_child(set_b); _list.add_child(_play)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
 	# 言葉の切りかえは設定の中だけ(作者 2026-12-04「右下の EN JA は消していい。Settings の中だけで」)
 	_build_quit()
-	_refresh()
-	if _amb: _intro(sub)
+	if _amb and not skip_intro: _intro(sub)
+	else: _show_now()
+	skip_intro = false
 	for s in OS.get_cmdline_user_args():     # 試し用:--titleshot=ファイル で撮って終わる
 		if s.begins_with("--titleshot="):
 			await get_tree().create_timer(0.6).timeout
@@ -155,10 +146,11 @@ func _intro(sub: Control) -> void:
 			await get_tree().create_timer(float(arg.substr(14))).timeout
 			var k := InputEventKey.new(); k.keycode = KEY_SPACE; k.pressed = true
 			Input.parse_input_event(k)
-	for arg in OS.get_cmdline_user_args():     # 試し用:--title-start=秒 で、メニューが出てからその秒数のあとに、選ばれている項目(つづきから/はじめから)を押したことにする
+	for arg in OS.get_cmdline_user_args():     # 試し用:--title-start=秒 で、メニューが出てからその秒数のあとに、選ばれている項目(あそぶ)を押したことにする
 		if arg.begins_with("--title-start="):
 			while not _list.visible: await get_tree().process_frame
 			await get_tree().create_timer(float(arg.substr(14))).timeout
+			if not _play.has_focus(): press_play(); continue     # タッチの端末はキーの枠が無いので、指で押したことにする
 			var k3 := InputEventKey.new(); k3.keycode = KEY_ENTER; k3.physical_keycode = KEY_ENTER; k3.pressed = true
 			Input.parse_input_event(k3)
 			await get_tree().create_timer(0.1).timeout      # ボタンは「はなしたとき」に押されたことになる
@@ -197,19 +189,30 @@ func _input(e: InputEvent) -> void:
 	tw.tween_property(_press, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(_show_menu)
 
-## Press Any Key を消してメニューを出す。並びが変わって題名が上へ移るので、ガクッとさせずにゆっくり動かす(作者 2026-12-04)
+## Press Any Key を消してボタンを出す。ボタンは題名の並びの外(右下)なので、題名は動かない
+## (Press Any Key は見えないまま並びに残す:消すと題名がカクッと動く・作者 2026-12-04)
 func _show_menu() -> void:
-	var before := _col.position
-	_press.visible = false; _list.visible = true; _refresh()
-	# 並び直しは「あとで呼ぶ」で同じコマの描く前に行われる。そのあとに位置を戻す(1 コマだけ新しい位置が見えるのを防ぐ)
-	_slide_from.call_deferred(before)
+	_list.visible = true
+	if _play.focus_mode != Control.FOCUS_NONE: _play.grab_focus()
+	create_tween().tween_property(_list, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
 
-func _slide_from(before: Vector2) -> void:
-	var after := _col.position
-	_col.position = before
-	var tw := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(_col, "position", after, 1.1)
-	tw.tween_property(_list, "modulate:a", 1.0, 1.0).set_delay(0.35)
+## 部屋から戻ったとき・背景が無いとき(自動の試し):動きなしで、すぐボタン
+func _show_now() -> void:
+	if _dim: _dim.modulate.a = 1.0
+	_list.visible = true; _list.modulate.a = 1.0
+	if _play.focus_mode != Control.FOCUS_NONE: _play.grab_focus()
+
+## 右下(安全な場所の内)にボタンを置く
+func _layout() -> void:
+	var vs := get_viewport_rect().size
+	_list.reset_size()
+	var ls := _list.get_combined_minimum_size()
+	_list.size = ls
+	_list.position = Vector2(vs.x - T.side_px() - ls.x, vs.y - T.bottom_px() - ls.y)
+
+## 押せる物の一覧(点検のテストが使う)
+func tappables() -> Array:
+	return _list.get_children() if _list.visible else []
 
 ## ---- 終わる確認(終了/戻る) ----
 ## 字のうしろに、まん中が黒く外へ広がる幕(shaders/quit_veil)。はじめに選ばれているのは「戻る」。ESC でも戻る。
@@ -268,18 +271,6 @@ func _close_quit() -> void:
 		_quit_layer.visible = false
 		if is_instance_valid(_quit_return_focus) and _quit_return_focus.is_visible_in_tree(): _quit_return_focus.grab_focus())
 
-## 設定で言葉を変えたら、保存の字も入れかえる(ボタンの字は自動で入れかわる)
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSLATION_CHANGED and _saved_label and is_inside_tree():
-		var d := SaveGame.read()
-		_saved_label.text = (tr(Cfg.ja("saved_at")) % str(d.get("saved_at", "")).replace("T", " ")) if not d.is_empty() else tr(Cfg.ja("no_save"))
-
-func _refresh() -> void:
-	var d := SaveGame.read()
-	_continue.disabled = d.is_empty()
-	_saved_label.text = (tr(Cfg.ja("saved_at")) % str(d.get("saved_at", "")).replace("T", " ")) if not d.is_empty() else tr(Cfg.ja("no_save"))
-	(_continue if not d.is_empty() else _list.get_child(2)).grab_focus()
-
 ## タイトルの曲。Loading の環境音は曲と重なるとにごるので、別の音の道に移して小さくする(画面の脈は環境音の位置に合わせているので、止めない)
 func _start_bgm() -> void:
 	Bgm.play(self, "title", 2.4)
@@ -291,32 +282,20 @@ func _start_bgm() -> void:
 		if c is AudioStreamPlayer: c.bus = "Ambience"
 	create_tween().tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), AudioServer.get_bus_volume_db(bus), -80.0, 2.4)
 
-func _ask_new() -> void:
-	if not SaveGame.exists(): _start("new"); return
-	_list.visible = false; _confirm.visible = true
-	_confirm.get_child(2).grab_focus()
-
-func _cancel_new() -> void:
-	_confirm.visible = false; _list.visible = true
-	_refresh()
-
-func _start(mode: String) -> void:
+## 「あそぶ」:部屋の画面へ。背景(3D の世界・題字)と曲は止めない(部屋の画面はタイトルの延長・作者 2026-12-14)
+func press_play() -> void:
 	if _starting: return
 	_starting = true
-	SaveGame.start_mode = mode
-	Bgm.stop(self, 0.6)
-	if _amb:                    # 背景と音を消しながら、画面も暗くしてからゲームへ
-		_amb.call("fade_out", 0.6)
-		var tw := create_tween()
-		tw.tween_property(self, "modulate", Color(0, 0, 0, 1), 0.6)
-		tw.tween_callback(func(): get_tree().change_scene_to_file("res://main.tscn"))
-		return
-	get_tree().change_scene_to_file("res://main.tscn")
+	SaveGame.start_mode = "new"
+	Sfx.play(self, "ui_tap")
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_list, "modulate:a", 0.0, 0.25)
+	if _dim: tw.tween_property(_dim, "modulate:a", 0.0, 0.25)
+	tw.chain().tween_callback(func(): get_tree().change_scene_to_file("res://main.tscn"))
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("menu"):
 		if _quit_layer.visible: _close_quit()
 		elif _settings and _settings.is_open(): _settings.toggle()
-		elif _confirm.visible: _cancel_new()
 		elif not OS.has_feature("web"): _ask_quit()
 		get_viewport().set_input_as_handled()

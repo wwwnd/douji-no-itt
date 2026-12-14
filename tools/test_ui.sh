@@ -3,7 +3,7 @@
 #   iPhone の 3 つの大きさ(844×390・812×375・926×428 pt。タッチの端末として)と
 #   パソコンの 5 つの大きさ(1280×720・1920×1080(16:9)・1440×900・1280×800(16:10)・2560×1080(21:9) px。タッチなし)で開き、
 # 押せる物(iPhone 44 pt・パソコン 32 px 以上・安全な場所の内・間 8 以上。傾けた扇の札は 4 すみで)・盤のマス(手前の列と扇のすき間)・字の大きさ
-# (iPhone 11 pt・パソコン 12 px 以上。px は縦 720 の基準)・色の差・相棒の札と糸・残り秒の知らせ・画面のふち・設定の画面(4 つのタブ)・
+# (iPhone 11 pt・パソコン 12 px 以上。px は縦 720 の基準)・色の差・相棒の札と糸・残り秒の知らせ・画面のふち・タイトル(あそぶ・設定)・部屋(作る・あいことば)・設定の画面(1 枚)・
 # 縦に細い窓の「横長にしてください」、パソコンはキーボード(1〜5・WASD・Space・Enter・Backspace)とマウス(乗った・右クリック・ホイール)を数字で見て、画面を撮る。
 # 戦いの画面は 字の大きさ「小」と「大」の 2 回。
 # 撮った画面:/tmp/ui_<大きさ>_<画面>.png(パソコンは ui_pc<大きさ>_…)と 一覧 /tmp/ui_sheet.png・/tmp/ui_sheet_pc.png。最後に「OK n・NG m」。
@@ -45,8 +45,8 @@ def sheet(tags, shots, path, unit):
         for k, im in enumerate(r): sh.paste(im, (k * cw, y))
         y += max([i.height for i in r] + [1])
     sh.save(path); print("一覧", path)
-sheet(sizes, ["room", "room_keypad", "battle", "battle_pick", "battle_partner", "battle_large", "result", "wait", "settings_sound", "narrow"], f"{out}/ui_sheet.png", " pt")
-sheet(["pc" + s for s in pcs], ["room_keypad", "battle", "battle_pick", "pc_cursor", "pc_hover", "battle_large", "result", "settings_play", "narrow"], f"{out}/ui_sheet_pc.png", " px")
+sheet(sizes, ["title", "room", "room_keypad", "room_code", "battle", "battle_pick", "battle_partner", "battle_large", "result", "wait", "settings", "narrow"], f"{out}/ui_sheet.png", " pt")
+sheet(["pc" + s for s in pcs], ["title", "room_keypad", "battle", "battle_pick", "pc_cursor", "pc_hover", "battle_large", "result", "settings", "narrow"], f"{out}/ui_sheet_pc.png", " px")
 PY
 echo "OK $TOK・NG $TNG"
 [ $TNG -gt 0 ] && CODE=1

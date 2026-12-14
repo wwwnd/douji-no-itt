@@ -66,7 +66,7 @@ const KIND_ICON_PT := 14.0       # 札の種類の印(足あと・ランタン�
 const COST_DOT_PT := 16.0        # 札の左上の力の丸
 const DECIDE_PT := Vector2(80, 56)     # 右下のはし。決めたあとは「取り消す」
 const SIDE_BTN_PT := 48.0        # 左下(↶ 戻す・山札)
-const MENU_BTN_PT := Vector2(64, 44)   # 右上のメニュー
+const MENU_BTN_PT := Vector2(64, 48)   # 右上のメニュー
 const FLOAT_RISE_PT := 22.0      # 数字が浮かぶ高さ
 const FS_FLOAT_PT := 22.0        # 頭の上のダメージの数
 const THREAD_DOT_PT := 2.0       # 点線の糸:点の大きさと間(pt)
@@ -118,8 +118,13 @@ static func refont(root: Node) -> void:
 # ---- 部屋の画面(pt) ----
 const KEY_PT := 56.0             # 数字のボタン
 const KEY_GAP_PT := 10.0
-const ROOM_BTN_PT := Vector2(190, 56)   # 「部屋を作る」「あいことばで入る」
-const DIGIT_BOX_PT := Vector2(46, 60)   # あいことばの 1 けた
+const ROOM_BTN_PT := Vector2(220, 56)   # 「部屋を作る」「あいことばで入る」(タイトルの「あそぶ」「設定」も同じ大きさ)
+const ROOM_BTN_GAP_PT := 12.0           # その 2 つの間
+const TURN_SEG_PT := Vector2(64, 48)    # 部屋を作る人の「1 ターン 20・30・45 秒」の 1 つ
+const DIGIT_BOX_PT := Vector2(46, 60)   # あいことばの 1 けた(打つとき)
+const CODE_BOX_PT := Vector2(66, 86)    # 作ったあいことばの 1 けた(相棒に伝える。大きく)
+const FS_CODE_PT := 46.0                # その字
+const WINDOW_BTN_PT := Vector2(150, 56) # 大きな札の窓のボタン(勝ち負け・まつ・わかった)
 
 # ---- 動き(秒) ----
 const EV_MOVE := 0.35
@@ -157,7 +162,9 @@ const C_BAND := Color(0.05, 0.05, 0.09, 0.82)       # 上の帯・右の欄
 const C_PANEL := Color(0.07, 0.065, 0.11, 0.94)     # 窓
 const C_PANEL_BORDER := Color(0.42, 0.40, 0.48)
 const C_DIM := Color(0.02, 0.02, 0.05, 0.70)        # 窓の後ろを暗く
-const C_SCREEN_BG := Color(0.06, 0.055, 0.09)       # 部屋の画面の下地
+const C_SCREEN_BG := Color(0.06, 0.055, 0.09)       # 部屋の画面の下地(タイトルの 3D の世界が無いとき)
+const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.55)  # タイトルの世界の上に部屋を出すときの うす暗さ(字を読めるように)
+const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.78)   # あいことばを打つ・伝えるとき
 
 # ---- 色:押せる物(4 つの見た目:ふつう/乗った/押した/選ばれた/使えない) ----
 const C_BTN := Color(0.17, 0.16, 0.22)
@@ -216,8 +223,8 @@ const MAP_NODE_PT := Vector2(64, 70)      # 地図のマス(タロットの小�
 const MAP_GAP_PT := 22.0                  # 地図の列のすき間(線を引く所)
 const OFFER_CARD_PT := Vector2(132, 176)  # ごほうび・店の札
 const OFFER_GAP_PT := 14.0
-const RUN_BTN_PT := Vector2(150, 48)      # 下のボタン(飛ばす・OK・出る など)
-const LIST_BTN_PT := Vector2(124, 44)     # 札の名前のボタン(休む・店でけす)
+const RUN_BTN_PT := Vector2(160, 56)      # 下のボタン(飛ばす・OK・出る など)
+const LIST_BTN_PT := Vector2(124, 52)     # 札の名前のボタン(休む・店でけす)
 const C_MAP_LINE := Color(0.62, 0.56, 0.50)        # 地図のマスをつなぐ線
 const C_MAP_DONE := Color(0.32, 0.30, 0.36)        # 通ったマスの線
 const C_TAG_ME := Color(1.0, 0.80, 0.50)           # 「あなた」の札(地図の選び)
@@ -303,6 +310,14 @@ static func button(t: String, size_pt: Vector2 = Vector2(TAP_PT * 2, TAP_PT), ma
 	for k in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, C_TEXT_HI)
 	b.add_theme_color_override("font_disabled_color", C_TEXT_OFF)
+	return b
+
+## パソコンでは キーでも選べるボタンにする(タイトル・部屋・設定:矢印で移り Enter で押す)。キーの枠は「乗った」と同じ見た目。
+## タッチの端末では枠を出さない(押したあとに枠が残ると「選ばれた」に見える)
+static func keyable(b: Button) -> Button:
+	if Device.touch(): return b
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_stylebox_override("focus", box(Color(0, 0, 0, 0), C_BTN_HOVER_BORDER, 3))
 	return b
 
 ## 選ばれた見た目にする・戻す(カード・数字のボタンなど)

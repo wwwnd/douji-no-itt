@@ -220,7 +220,7 @@ func _layout() -> void:
 	floats.position = Vector2.ZERO; floats.size = Vector2(W, H)
 	hit_edge.position = Vector2.ZERO; hit_edge.size = Vector2(W, H)
 	# 窓(大きな札)と、そのボタン(左下・右下)
-	var rb := Vector2(T.px(140), T.px(T.TAP_PT))
+	var rb := Vector2(T.px(T.WINDOW_BTN_PT.x), T.px(T.WINDOW_BTN_PT.y))
 	for L in [result_layer, wait_layer]:
 		L.position = Vector2.ZERO; L.size = Vector2(W, H)
 	var ch := minf(T.px(T.BIG_CARD_PT.y), bottom - rb.y - gap - T.px(16))
@@ -390,9 +390,9 @@ func _build_wait() -> void:
 	wait_layer.add_child(dim)
 	wait_card = TarotCard.make(self, "― 糸が きれた ―", "まって いる")
 	wait_layer.add_child(wait_card)
-	btn_wait_leave = T.button("やめて戻る", Vector2(140, T.TAP_PT))
+	btn_wait_leave = T.button("やめて戻る", T.WINDOW_BTN_PT)
 	btn_wait_leave.pressed.connect(press_title)
-	btn_wait_ok = T.button("まつ", Vector2(140, T.TAP_PT), true)
+	btn_wait_ok = T.button("まつ", T.WINDOW_BTN_PT, true)
 	btn_wait_ok.pressed.connect(func(): wait_layer.visible = false)
 	wait_layer.add_child(btn_wait_leave); wait_layer.add_child(btn_wait_ok)
 
@@ -405,9 +405,9 @@ func _build_result() -> void:
 	result_layer.add_child(result_card)
 	lbl_result = result_card.band
 	lbl_result_sub = result_card.body
-	btn_again = T.button("もう一度", Vector2(140, T.TAP_PT), true)
+	btn_again = T.button("もう一度", T.WINDOW_BTN_PT, true)
 	btn_again.pressed.connect(press_again)
-	btn_title = T.button("タイトルへ", Vector2(140, T.TAP_PT))
+	btn_title = T.button("タイトルへ", T.WINDOW_BTN_PT)
 	btn_title.pressed.connect(press_title)
 	result_layer.add_child(btn_again); result_layer.add_child(btn_title)
 
@@ -419,7 +419,7 @@ func _build_new() -> void:
 	new_layer.add_child(dim)
 	new_card = TarotCard.make(self, "― あたらしい札 ―", "")
 	new_layer.add_child(new_card)
-	btn_new_ok = T.button("わかった", Vector2(140, T.TAP_PT), true)
+	btn_new_ok = T.button("わかった", T.WINDOW_BTN_PT, true)
 	btn_new_ok.pressed.connect(press_new_ok)
 	new_layer.add_child(btn_new_ok)
 

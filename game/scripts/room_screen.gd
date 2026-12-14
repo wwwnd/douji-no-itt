@@ -1,7 +1,8 @@
 extends Control
 class_name RoomScreen
-## 部屋の画面(メニューの「ゲーム開始」のあと)。「部屋を作る」/「あいことばで入る」(4 けたを大きな数字ボタンで打つ)、
-## 待っている間の表示、つながらないときの知らせ。2 人そろって "run"(地図)か "start"(戦い)が来たら started を出す。
+## 部屋の画面(タイトルの「あそぶ」のあと)。作者の決定(2026-12-14):別の画面にせず、タイトルの延長(背景の 3D の世界・題字・曲の上・over_title)。
+## 選ぶ物は 2 つの大きなボタンだけ:「部屋を作る」(その上に 1 ターンの秒を 1 行・ふつう 20 を選んだ状態)/「あいことばで入る」。
+## 作ったら あいことばを大きく出して待つ。入るなら数字のパッド(4 けた)。つながらないときの知らせ(そのときだけ つなぐ先も小さく)。2 人そろって "run"(地図)か "start"(戦い)が来たら started を出す。
 ## つなぐ先は net/net_client.gd の server_url()(--server=… > ページの ?server=… > net_data.gd の SERVER_URL)。
 ## 色・大きさは scripts/ui/battle_theme.gd(T)。
 
@@ -28,6 +29,7 @@ var auto := ""             # 試し:"create" / "join"
 var auto_code_file := ""
 var auto_input := ""       # 試し:"keys" = あいことばをキーボードの数字で打つ(クロスプレイの試し)   # 試し:作った人があいことばを書く・入る人が読むファイル
 var first_notice := ""     # はじめに出す知らせ(勝ち負けのあと相棒が出た など)
+var over_title := false    # タイトルの背景(BootAmbience)の上に出す:下地を塗らず、うす暗い幕だけ(main.gd が決める)
 
 var title: Label
 var notice: Label
@@ -40,12 +42,16 @@ var keypad: GridContainer
 var keys: Array[Button] = []
 var btn_enter: Button; var btn_del: Button
 var lbl_server: Label
+var veil: ColorRect
+var turn_row: HBoxContainer
+var turn_btns := {}        # 秒 → Button(部屋を作る人だけが使う)
 
 func _ready() -> void:
 	url = NetClient.server_url()
-	var bg := ColorRect.new(); bg.color = T.C_SCREEN_BG; bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	veil = ColorRect.new(); veil.color = T.C_ROOM_VEIL if over_title else T.C_SCREEN_BG
+	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(veil)
 	title = T.label("ふたりで あそぶ", T.FS_HEAD_PT, T.C_TEXT_HI)
 	add_child(title)
 	sub = T.label("", T.FS_BODY_PT, T.C_TEXT_SUB)
@@ -56,10 +62,19 @@ func _ready() -> void:
 	add_child(notice)
 	menu_box = VBoxContainer.new(); menu_box.add_theme_constant_override("separation", int(T.px(T.TAP_GAP_PT * 2)))
 	add_child(menu_box)
-	btn_create = T.button("部屋を作る", T.ROOM_BTN_PT, true)
+	# 1 ターンの秒(部屋を作る人だけが決める・2 章から):「部屋を作る」のすぐ上に 1 行(説明は左上の字。見出しの字は題字に重なるので置かない)
+	turn_row = HBoxContainer.new(); turn_row.add_theme_constant_override("separation", int(T.px(T.TAP_GAP_PT)))
+	turn_row.alignment = BoxContainer.ALIGNMENT_END
+	for t in Data.TURN_SECONDS_CHOICES:
+		var tb := T.keyable(T.button(tr("%d 秒") % t, T.TURN_SEG_PT))
+		tb.pressed.connect(press_turn.bind(t))
+		turn_row.add_child(tb); turn_btns[t] = tb
+	menu_box.add_child(turn_row)
+	btn_create = T.keyable(T.button("部屋を作る", T.ROOM_BTN_PT, true))
 	btn_create.pressed.connect(press_create)
-	btn_join = T.button("あいことばで入る", T.ROOM_BTN_PT)
+	btn_join = T.keyable(T.button("あいことばで入る", T.ROOM_BTN_PT))
 	btn_join.pressed.connect(press_join_menu)
+	for b in [btn_create, btn_join]: b.size_flags_horizontal = Control.SIZE_SHRINK_END
 	menu_box.add_child(btn_create); menu_box.add_child(btn_join)
 	code_row = HBoxContainer.new(); code_row.add_theme_constant_override("separation", int(T.px(8)))
 	add_child(code_row)
@@ -84,14 +99,16 @@ func _ready() -> void:
 		else:
 			b.pressed.connect(press_enter); btn_enter = b
 		keypad.add_child(b)
-	btn_back = T.button("もどる", Vector2(T.TAP_PT * 2, T.TAP_PT))
+	btn_back = T.keyable(T.button("もどる", Vector2(T.TAP_PT * 2, T.TAP_PT)))
 	btn_back.pressed.connect(press_back)
 	add_child(btn_back)
-	lbl_server = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB)
+	lbl_server = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB)     # つなぐ先(つながらないときだけ出す)
 	add_child(lbl_server)
+	_refresh_turn()
 	get_viewport().size_changed.connect(_layout)
 	_set_mode(Mode.MENU)
 	notice.text = first_notice
+	_layout()
 	if auto == "create": press_create.call_deferred()
 	elif auto == "join": _auto_join.call_deferred()
 
@@ -128,6 +145,12 @@ func _layout() -> void:
 	if mode == Mode.MENU or mode == Mode.CONNECTING:
 		sub.position.y = title.position.y + T.px(48)
 		notice.position.y = sub.position.y + T.px(64)
+	if mode == Mode.WAITING:       # 作ったあいことば:左のまん中に大きく、その下に説明
+		code_row.position = Vector2(side + maxf(0.0, (left_w - cs.x) * 0.5), (H - cs.y) * 0.5 - T.px(24))
+		sub.position = Vector2(side + maxf(0.0, (left_w - cs.x) * 0.5), code_row.position.y + cs.y + T.px(14))
+		sub.size = Vector2(maxf(cs.x, W * 0.4), T.px(60))
+		notice.position.y = sub.position.y + T.px(56)
+	lbl_server.visible = notice.text != ""
 
 ## 押せる物の一覧(点検のテストが使う)
 func tappables() -> Array:
@@ -135,10 +158,19 @@ func tappables() -> Array:
 	if menu_box.visible: out.append_array([btn_create, btn_join])
 	if keypad.visible:
 		for b in keypad.get_children(): out.append(b)
+	if menu_box.visible: out.append_array(turn_btns.values())
 	return out
 
 func _set_mode(m: Mode) -> void:
 	mode = m
+	if over_title: veil.color = T.C_ROOM_VEIL_DEEP if m in [Mode.KEYPAD, Mode.WAITING] else T.C_ROOM_VEIL
+	# あいことばの箱:打つときはふつう、作ったとき(相棒に伝える)は大きく
+	var big := m == Mode.WAITING
+	for l in digit_boxes:
+		var bs: Vector2 = T.CODE_BOX_PT if big else T.DIGIT_BOX_PT
+		l.custom_minimum_size = Vector2(T.px(bs.x), T.px(bs.y)); l.size = l.custom_minimum_size
+		l.set_meta("fs_pt", T.FS_CODE_PT if big else T.FS_BIG_PT)
+		l.add_theme_font_size_override("font_size", T.fs(T.FS_CODE_PT if big else T.FS_BIG_PT))
 	menu_box.visible = m == Mode.MENU
 	keypad.visible = m == Mode.KEYPAD
 	code_row.visible = m == Mode.KEYPAD or m == Mode.WAITING
@@ -148,11 +180,13 @@ func _set_mode(m: Mode) -> void:
 	match m:
 		Mode.MENU:
 			title.text = tr("ふたりで あそぶ")
-			sub.text = tr("1 人が部屋を作り、もう 1 人が あいことば(4 けた)で入る")
+			sub.text = tr("1 人が部屋を作り、もう 1 人が あいことば(4 けた)で入る") + "\n" + tr("作る人は 1 ターンの秒も選ぶ(2 章から)")
+			if Device.pc(): btn_create.grab_focus.call_deferred()
 		Mode.KEYPAD:
 			title.text = tr("あいことばで入る")
 			sub.text = tr("相棒から聞いた 4 けたの数字")
 			if Device.pc(): sub.text += "\n" + tr("キーボードの数字でも打てる(Backspace 消す・Enter 入る)")
+			if btn_back.has_focus() or btn_join.has_focus(): btn_back.release_focus()
 			_show_digits(digits)
 		Mode.CONNECTING:
 			title.text = tr("つないでいる…")
@@ -160,6 +194,7 @@ func _set_mode(m: Mode) -> void:
 		Mode.WAITING:
 			title.text = tr("相棒を待っている…")
 			sub.text = tr("この あいことば を相棒に伝える") + "\n" + tr("1 ターン %d 秒(2 章から)") % turn_seconds()
+			if Device.pc(): btn_back.grab_focus.call_deferred()
 	_refresh_keys()
 	_layout()
 
@@ -178,7 +213,16 @@ func _refresh_keys() -> void:
 	btn_del.disabled = digits.is_empty()
 	btn_enter.disabled = not full
 
+func _refresh_turn() -> void:
+	for t in turn_btns: T.set_selected(turn_btns[t], t == turn_seconds())
+
 # ---- 押す ----
+## 1 ターンの秒を選ぶ(覚えておき、次に作るときもこの秒)
+func press_turn(t: int) -> void:
+	Sfx.play(self, "ui_tap")
+	Gfx.set_value("turn_seconds", t, get_tree())
+	_refresh_turn()
+
 func press_create() -> void:
 	Sfx.play(self, "ui_tap")
 	notice.text = ""

@@ -3,7 +3,9 @@ extends Control
 ## → 勝ち負け →「次へ」(ごほうび・地図)/「もう一度」(章のはじめから)・「タイトルへ」でタイトル。相棒が出たら知らせて部屋の画面。
 ## オープニングとのつなぎで、することは 4 つ(テンプレートの決まり):
 ##  1. Keys.ensure() を最初に呼ぶ(操作の割り当て)。
-##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)を stop_now() で止める。
+##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)は、部屋の画面のあいだは止めない(作者の決定 2026-12-14:部屋はタイトルの延長。
+##     背景の 3D の世界・題字・タイトルの曲の上に部屋を出す)。地図・戦いへ幕を閉じるときに fade_out。--local(戦いへ直接)だけ stop_now()。
+##     題字が部屋の字に重なるので、BootAmbience に title_dock があれば呼ぶ(題字を小さく上へよける・グラフィックの担当が足す)。
 ##  3. SaveGame.start_mode("new" / "continue")を見て、始め方を決める(いまは 1 戦だけなので、どちらも部屋の画面から)。
 ##  4. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で保存して終わる。
 ## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join と --auto-code=ファイル(自動で部屋を作る・入る・カードを出す)/
@@ -29,8 +31,8 @@ func _ready() -> void:
 	if _args.has("auto") or _args.has("local"): Gfx.no_save = true    # 自動の試しは設定を書かない・窓のまま
 	if _args.has("fresh-cards") or _args.has("auto"): CardBook.forget()    # はじめての札の説明を全部出す(試しは毎回)
 	Keys.ensure()
-	var amb := get_node_or_null("/root/BootAmbience")   # Loading・タイトルの背景と環境音は、ゲームの中では出さない
-	if amb and amb.has_method("stop_now"): amb.call("stop_now")
+	var amb := _amb()
+	if amb and _args.has("local"): amb.call("stop_now"); amb = null    # 戦いへ直接入る試しは、いまのまま止める
 	Gfx.ensure_loaded(); I18n.set_lang(str(Gfx.settings.lang))   # 画面の字を作る前に言葉を決める
 	Gfx.apply(get_tree())                                         # 画質はゲームに入るときに当てる(タイトルでは当てない)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -41,8 +43,9 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 でも保存してから終わる
 	print("[device] %s %s" % ["touch" if Device.touch() else "pc", get_viewport().get_visible_rect().size])
 	add_child(NarrowNotice.new())                   # 縦に細い窓・縦持ち:「横長にしてください」
-	_wipe = ScreenWipe.new(); add_child(_wipe)      # はじめは うまった幕から明ける
-	_wipe.set_progress(1.0)
+	_wipe = ScreenWipe.new(); add_child(_wipe)      # はじめは うまった幕から明ける(タイトルの延長のときは幕なし)
+	_covered = not (amb and amb.is_on())
+	_wipe.set_progress(1.0 if _covered else 0.0)
 	if _args.has("local"): _start_local()
 	else: _open_room(); _reveal()
 	for arg in OS.get_cmdline_user_args():     # 試し用:--game-menu=秒 でメニューを開く/--game-title=秒 でタイトルに戻る
@@ -51,8 +54,24 @@ func _ready() -> void:
 		if arg.begins_with("--game-title="):
 			get_tree().create_timer(float(arg.substr(13))).timeout.connect(_to_title)
 
+## Loading・タイトルの背景と環境音(入口の部品。名前で探して call する)。無い・止まっているときは null
+func _amb() -> Node:
+	var a := get_node_or_null("/root/BootAmbience")
+	return a if a and a.has_method("fade_out") else null
+
+## 題字を小さく上へよける(on)/もどす。BootAmbience に title_dock が無い版では何もしない
+func _dock_title(on: bool) -> void:
+	var a := _amb()
+	if a and a.has_method("title_dock"): a.call("title_dock", on)
+
 func _open_room(note := "") -> void:
+	var amb := _amb()
+	if amb and not _args.has("local"):     # 部屋はタイトルの延長:背景の世界とタイトルの曲の上に出す(戦いのあとに戻ったときも)
+		if not amb.call("is_on"): amb.call("fade_in", 0.6)
+		Bgm.play(self, "title")
+		_dock_title(true)
 	room = RoomScreen.new()
+	room.over_title = amb != null
 	room.first_notice = note
 	room.auto = _args.get("auto", "")
 	room.auto_code_file = _args.get("auto-code", "")
@@ -77,7 +96,13 @@ func _route(net, seat: int, msg: Dictionary) -> void:
 	if msg.get("t", "") == "run": _start_run(net, seat, msg)
 	else: _start_battle(net, seat, msg)
 
+## 部屋の画面から地図・戦いへ:タイトルの背景と音を消しながら幕を閉じる
+func _leave_title() -> void:
+	var amb := _amb()
+	if amb and amb.call("is_on"): amb.call("fade_out", 0.6)
+
 func _start_run(net, seat: int, msg: Dictionary) -> void:
+	_leave_title()
 	await _cover()
 	if room: room.queue_free(); room = null
 	if battle: battle.queue_free(); battle = null
@@ -98,6 +123,7 @@ func _start_run(net, seat: int, msg: Dictionary) -> void:
 		if run_screen: get_viewport().get_texture().get_image().save_png(_args["shot-run"])
 
 func _start_battle(net, seat: int, msg: Dictionary) -> void:
+	_leave_title()
 	await _cover()
 	if room: room.queue_free(); room = null
 	if battle: battle.queue_free(); battle = null
@@ -165,6 +191,13 @@ func _save() -> void:
 
 func _to_title() -> void:
 	_save()
+	var amb := _amb()
+	if room and amb and amb.call("is_on"):      # 部屋から:タイトルの延長なので、幕も曲の切りかえもなしで戻る
+		_dock_title(false)
+		preload("res://scripts/title.gd").skip_intro = true
+		get_tree().auto_accept_quit = true
+		get_tree().change_scene_to_file("res://title.tscn")
+		return
 	Bgm.stop(self)
 	await _cover()
 	get_tree().auto_accept_quit = true

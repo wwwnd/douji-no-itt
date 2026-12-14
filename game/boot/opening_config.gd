@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## 起動 → コアラマテリアルのロゴ → Loading(更新)→ タイトル → メニュー → ゲーム開始 で使う、
 ## 名前・配る先・ロゴ・背景の絵・環境音・フォント・色・字を、全部ここに持つ。
-## 流れと動き(秒数・波紋・浮かび方・枠なしメニュー・丸い幕)はコードの中にあり、ここには無い。
+## 流れと動き(秒数・波紋・浮かび方・丸い幕)はコードの中にあり、ここには無い。タイトルのボタン(あそぶ・設定)は本体の title.gd が大きなボタンで出す。
 ##
 ## 書きかえたら、かならず:  python3 tools/apply_config.py
 ##   (project.godot の名前・アイコン・起動の色と、書き出しの「入口に入れるファイル」をここに合わせる)
@@ -110,16 +110,9 @@ const TEXT := {
 	"offline": ["Offline. Starting the current version", "つながらないので、いまの版で始めます"],
 	"wait": ["Waiting for a connection", "つながるのを待っています"],
 	"broken": ["Could not start. Please start the game again", "始められませんでした。もう一度起動してください"],
-	# タイトルのメニュー
-	"continue": ["Continue", "つづきから"],
-	"new_game": ["New Game", "はじめから"],
+	# タイトルのボタン(作者の決定 2026-12-14:スマホで押しやすい大きなボタン 2 つだけ。つづきから・はじめから・ゲームを終わる は無し)
+	"play": ["Play", "あそぶ"],
 	"settings": ["Settings", "設定"],
-	"quit_game": ["Quit Game", "ゲームを終わる"],
-	"saved_at": ["Saved: %s", "保存:%s"],
-	"no_save": ["No save yet", "セーブはまだありません"],
-	"ask_new": ["Delete your save and start over?\nThis cannot be undone.", "セーブを消して、はじめから始めますか?\nこれは元に戻せません。"],
-	"yes": ["Yes", "はい"],
-	"no": ["No", "いいえ"],
 	# 終わる確認(丸い幕)
 	"quit": ["Quit", "終了"],
 	"return": ["Return", "戻る"],

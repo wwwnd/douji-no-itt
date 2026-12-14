@@ -109,6 +109,9 @@ const EN := {
 	"ターンの時間": "Turn Time", "%d 秒": "%d s",
 	"ターンの時間は、部屋を作る人の設定を 2 人で使います(2 章から。1 章は練習で時間なし)。": "Turn time follows the room creator's setting (from Chapter 2; Chapter 1 is untimed practice).",
 	"― メニュー ―": "— Menu —",
+	# 設定の窓(1 枚・大きなボタン)と部屋の秒
+	"― 設定 ―": "— Settings —", "ゲームに戻る": "Resume", "閉じる": "Close",
+	"BGM": "Music", "効果音": "Sound", "ふつう": "Normal", "切": "Off", "入": "On", "作る人は 1 ターンの秒も選ぶ(2 章から)": "The creator also picks the seconds per turn (from Chapter 2)",
 	"相棒がタイトルへもどった": "Your partner left for the title screen", "時間が過ぎて部屋が閉じた": "Time ran out. The room was closed.",
 	# パソコン(マウスとキーボード)
 	"キーボードの数字でも打てる(Backspace 消す・Enter 入る)": "You can also type the digits (Backspace to delete, Enter to join)",

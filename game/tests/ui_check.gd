@@ -35,11 +35,19 @@ func _ready() -> void:
 	await _frames(3)
 	print("画面 %s %s → Godot の画面 %s(1 %s = %.2f px)" % [tag, "px" if pc else "pt", get_viewport().get_visible_rect().size, "px" if pc else "pt", 1.0 / _k()])
 	_contrast()
-	# ---- 部屋の画面 ----
+	# ---- タイトル(大きなボタン 2 つ)----
+	await _title()
+	# ---- 部屋の画面(タイトルの延長:作る/入る の 2 つ+作る人の 1 ターンの秒)----
 	var room := RoomScreen.new()
+	room.over_title = true
 	add_child(room)
 	await _frames(3)
 	scr = "部屋・はじめ"; _check_controls(room.tappables()); _check_fonts(room)
+	_ok(room.veil.color.a < 1.0, "部屋の画面はタイトルの世界の上(下地を塗らない・幕 %.2f)" % room.veil.color.a)
+	_ok(room.turn_btns.size() == Data.TURN_SECONDS_CHOICES.size() and room.turn_row.is_visible_in_tree(), "部屋を作る所に 1 ターンの秒を 1 行")
+	_ok(RoomScreen.turn_seconds() == Data.TURN_SECONDS, "はじめは %d 秒を選んだ状態" % Data.TURN_SECONDS)
+	_ok(not room.lbl_server.visible, "つなぐ先はつながらないときだけ出す")
+	_check_reach([room.btn_create, room.btn_join], "部屋")
 	await _shot("room")
 	room.press_join_menu(); room.press_digit("0"); room.press_digit("4")
 	await _frames(3)
@@ -71,7 +79,17 @@ func _ready() -> void:
 	scr = "部屋・つながらない"
 	_ok(room.notice.text != "" and room.mode == RoomScreen.Mode.MENU, "つながらないときに知らせが出る(「%s」)" % room.notice.text)
 	_check_controls(room.tappables())
+	_ok(room.lbl_server.visible, "つながらないときは つなぐ先も出す")
 	await _shot("room_error")
+	# 作った:あいことばを大きく(サーバーなしで、届いた形にする)
+	room._close(); room._last_want = "create"; room.notice.text = ""
+	room._set_mode(RoomScreen.Mode.WAITING); room._show_digits("4123")
+	await _frames(3)
+	scr = "部屋・あいことば"
+	var bx: Vector2 = room.digit_boxes[0].size * _k()
+	_ok(bx.y >= T.CODE_BOX_PT.y - 0.5, "作ったあいことばは大きく(%.0f×%.0f)" % [bx.x, bx.y])
+	_check_controls(room.tappables()); _check_fonts(room)
+	await _shot("room_code")
 	room.queue_free()
 	# ---- 戦いの画面(案 2:扇・決定・相棒の札)。字の大きさ「小」と「大」の 2 回 ----
 	_seen_all()
@@ -87,15 +105,6 @@ func _ready() -> void:
 	await _settings()
 	if pc: await _pc_battle()
 	await _narrow()
-	# ---- タイトルのメニューの字(日本語・英語):11 pt 以上 ----
-	scr = "タイトル"
-	for lang in ["ja", "en"]:
-		I18n.set_lang(lang)
-		var mi := UiTheme.menu_item(Cfg.ja("continue"))
-		add_child(mi); await _frames(1)
-		_ok(mi.get_theme_font_size("font_size") * _k() >= T.FS_SMALL_PT, "タイトルのメニューの字が 11 pt 以上(%s・%.1f pt)" % [lang, mi.get_theme_font_size("font_size") * _k()])
-		mi.queue_free()
-	I18n.set_lang("ja")
 	print("OK %d・NG %d" % [ok, ng])
 	get_tree().quit(1 if ng > 0 else 0)
 
@@ -370,22 +379,60 @@ func _new_card(ts: String) -> void:
 	_ok(not b2.new_layer.visible and b2.new_shown.is_empty(), "一度見た札は次から窓を出さない")
 	b2.queue_free(); await _frames(2)
 
+## タイトル:「あそぶ」「設定」の 2 つだけ・大きなボタン・右下の親指の届く所・パソコンは Enter で押せる
+func _title() -> void:
+	scr = "タイトル"
+	for lang in ["ja", "en"]:
+		I18n.set_lang(lang)
+		var tl = load("res://title.tscn").instantiate()
+		add_child(tl)
+		await _frames(3)
+		var bs: Array = tl.tappables()
+		_ok(bs.size() == 2, "タイトルの押せる物は「あそぶ」「設定」の 2 つ(%d・%s)" % [bs.size(), lang])
+		_check_controls(bs); _check_fonts(tl)
+		for b in bs:
+			_ok(b.size.y * _k() >= (T.PC_TAP_MIN_PX if pc else T.ROOM_BTN_PT.y) - 0.5, "タイトルのボタンの高さ(%.0f)" % (b.size.y * _k()))
+		_check_reach(bs, "タイトル")
+		if pc: _ok(tl._play.has_focus(), "パソコン:はじめは「あそぶ」が選ばれている(Enter・矢印でも押せる)")
+		else: _ok(bs.all(func(b): return b.focus_mode == Control.FOCUS_NONE), "タッチ:キーの枠を出さない")
+		if lang == "ja": await _shot("title")
+		tl.queue_free()
+		await _frames(2)
+	I18n.set_lang("ja")
+
+## 押す物が親指の届く所(下の左右の角から 画面の高さの 45 % の円の中に、ボタンの一部がかかる)
+func _check_reach(list: Array, where: String) -> void:
+	if pc: return
+	var vs := get_viewport().get_visible_rect().size
+	for b in list:
+		var r: Rect2 = b.get_global_rect()
+		var d := INF
+		for corner in [Vector2(0, vs.y), vs]:
+			d = minf(d, corner.distance_to(Vector2(clampf(corner.x, r.position.x, r.end.x), clampf(corner.y, r.position.y, r.end.y))))
+		_ok(d <= vs.y * 0.45, "%s「%s」が親指の届く所(角から %.0f %%)" % [where, b.text, d / vs.y * 100.0])
+
+## 設定:タブなしの 1 枚・6 つの項目だけ・どれも大きなボタンを横に並べて選ぶ
 func _settings() -> void:
 	var sp := SettingsPanel.new(); sp.in_game = true
 	add_child(sp)
 	await _frames(2)
-	for tab in ["gfx", "play", "sound", "keys"]:
-		sp.open_tab(tab)
-		await _frames(3)
-		scr = "設定・" + tab
-		var list := []
-		for n in _all(sp):
-			if (n is BaseButton) and n.is_visible_in_tree(): list.append(n)
-		_check_controls(list)
-		_check_fonts(sp)
-		var bar: Control = sp._tabs.get_tab_bar()
-		_ok(bar.size.y * _k() >= T.TAP_MIN_PT - 0.01, "タブが 44 pt 以上(%.0f pt)" % (bar.size.y * _k()))
-		await _shot("settings_" + tab)
+	sp.toggle()
+	await _frames(3)
+	scr = "設定"
+	var list := []
+	for n in _all(sp):
+		if (n is BaseButton) and n.is_visible_in_tree(): list.append(n)
+	_check_controls(list)
+	_check_fonts(sp)
+	_ok(sp.find_children("*", "TabContainer", true, false).is_empty() and sp.find_children("*", "CheckButton", true, false).is_empty() and sp.find_children("*", "HSlider", true, false).is_empty(), "タブ・スイッチ・つまみが無い(大きなボタンだけ)")
+	_ok(SettingsPanel.ROWS.size() == 6, "項目は 6 つ(%d)" % SettingsPanel.ROWS.size())
+	for k in ["lang", "text_size", "reduce_motion", "bgm_volume", "sfx_volume", "strong_marks"]:
+		_ok(sp.choice_buttons(k).size() >= 2, "「%s」を選べる" % k)
+	var bgm0: Button = sp.choice_buttons("bgm_volume")[0]
+	bgm0.emit_signal("pressed")
+	_ok(int(Gfx.settings.bgm_volume) == 0 and bgm0.button_pressed, "BGM「なし」を押すと 0 になって選ばれた見た目")
+	sp.choice_buttons("bgm_volume")[100].emit_signal("pressed")
+	await _shot("settings")
 	scr = "設定の色"
 	for p in [["C_TEXT", "C_PANEL"], ["C_TEXT_SUB", "C_PANEL"], ["C_TEXT", "C_BTN"], ["C_TEXT_HI", "C_BTN_HOVER"], ["C_TEXT_ACCENT", "C_PANEL"]]:
 		var cm: Dictionary = (UiTheme as Script).get_script_constant_map()

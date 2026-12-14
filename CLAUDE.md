@@ -22,7 +22,7 @@
 - ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方
-- **全部を 1 つで**:`bash tools/test_all.sh`(速い物 → 遅い物・最後に合計の「OK n・NG m」・記録 `/tmp/test_all/`)。ブラウザ版と入口の更新を省く:`--quick`(約 15 分)。下は 1 つずつ。
+- **全部を 1 つで**:`bash tools/test_all.sh`(速い物 → 遅い物・最後に合計の「OK n・NG m」・記録 `/tmp/test_all/`)。ブラウザ版と入口の更新を省く:`--quick`(約 5 分・全部は約 15 分)。下は 1 つずつ。
 - 新しい絵・GLB・シェーダー・`class_name` が入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。全部の .gd が読めるか・データの表のつながり `test_data`・保存の版 `test_save` も)
 - 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`

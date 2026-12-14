@@ -19,4 +19,4 @@
 - push の前に `git pull --rebase`。
 
 ## 確かめ方
-- (プログラマーがテストの道具を入れたら、ここに命令を 1 行で書く)
+- ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1)

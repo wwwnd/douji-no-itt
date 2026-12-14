@@ -1,0 +1,6 @@
+; Godot のプロジェクトの紙(最小)。
+config_version=5
+
+[application]
+config/name="douji-no-itte"
+config/features=PackedStringArray("4.7")

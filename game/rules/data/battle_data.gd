@@ -1,0 +1,39 @@
+# 戦いの数字はここだけに書く(すべて仮。遊んで直す)。
+extends RefCounted
+
+const BOARD_W := 5
+const BOARD_H := 5
+const TURN_SECONDS := 30      # 1 ターンの時間(画面とサーバーが使う)
+const HAND_SIZE := 5          # 毎ターン引く枚数
+const ENERGY := 3             # 毎ターンのエネルギー
+const COMBO_RATE := 1.5       # 2 人で同じ敵を攻撃したときの倍率(切り捨て)
+
+# カード 4 種。cost = 使うエネルギー
+const CARDS := {
+	"aruku": {"name": "歩く", "cost": 1, "kind": "move", "steps": 1},
+	"tomosu": {"name": "灯す", "cost": 1, "kind": "guard", "block": 5},
+	"terasu": {"name": "照らす", "cost": 1, "kind": "shift", "tiles": 1},
+	"nuu": {"name": "縫う", "cost": 1, "kind": "attack", "damage": 6},
+}
+
+# 人形 2 体。deck = はじめの山札 10 枚
+const DOLLS := {
+	"tomoshi": {"name": "ともし守り", "hp": 30, "start": Vector2i(1, 4),
+		"deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "tomosu", "tomosu",
+			"terasu", "nuu", "nuu"]},
+	"hariko": {"name": "針子", "hp": 30, "start": Vector2i(3, 4),
+		"deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu",
+			"nuu", "nuu", "nuu", "nuu", "nuu"]},
+}
+
+# 敵 2 種。intent = 予告の形(row = 横 1 列 / cross = 十字)
+const ENEMIES := {
+	"kage_nezumi": {"name": "影ねずみ", "hp": 14, "damage": 6, "intent": "row"},
+	"sabi_heitai": {"name": "錆びた兵隊", "hp": 20, "damage": 8, "intent": "cross"},
+}
+
+# はじめの戦い 1 つ分の敵の並び
+const FIRST_BATTLE := [
+	{"kind": "kage_nezumi", "pos": Vector2i(1, 0)},
+	{"kind": "sabi_heitai", "pos": Vector2i(3, 0)},
+]

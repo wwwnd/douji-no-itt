@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{SITE_TITLE}}</title>
+<!-- tools/release.py が作る。ダウンロードだけのページ。{{…}} は release.py が埋める(名前と題は game/boot/opening_config.gd)。色はこのファイルの :root -->
+<style>
+  :root { --bg:#0b0b0d; --panel:#16161a; --line:#5a5b60; --text:#ebebed; --sub:#a6a7ab; --accent:#ccd1db; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background: linear-gradient(#1a1a1b, var(--bg)); color:var(--text);
+         font-family: "Yu Gothic", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { width:min(520px, 92vw); padding:40px 36px; background:var(--panel); border:1px solid var(--line); }
+  h1 { margin:0 0 4px; font-weight:normal; font-size:40px; letter-spacing:.04em; color:var(--accent); }
+  .sub { color:var(--sub); font-size:14px; margin:0 0 28px; }
+  a.dl { display:block; text-align:center; padding:16px; border:1px solid var(--accent); color:var(--text);
+         text-decoration:none; font-size:20px; background:#1f2024; }
+  a.dl:hover { background:#2a2c31; }
+  .meta { color:var(--sub); font-size:14px; margin:12px 0 24px; text-align:center; }
+  h2 { font-size:15px; font-weight:normal; color:var(--accent); border-bottom:1px solid var(--line); padding-bottom:6px; margin:24px 0 8px; }
+  ul { margin:0; padding-left:1.2em; line-height:1.8; font-size:15px; }
+  ol { margin:0; padding-left:1.3em; line-height:1.8; font-size:14px; color:var(--sub); }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{NAME}}</h1>
+  <p class="sub">{{SITE_NOTE}}</p>
+  <a class="dl" href="{{ZIP}}" download>ダウンロード(Windows・{{ZIPMB}} MB)</a>
+  <p class="meta">Ver {{VERSION}} ・ {{DATE}}</p>
+  <h2>この版で変わったこと</h2>
+  <ul>{{NOTES}}</ul>
+  <h2>はじめて遊ぶとき</h2>
+  <ol>
+    <li>zip を右クリック →「すべて展開」({{NAME}} フォルダができます)。好きな所に置く</li>
+    <li>{{NAME}}.exe を開く(青い画面が出たら「詳細情報」→「実行」)</li>
+    <li>はじめの 1 回はゲームの中身をとってくるので少し待つ</li>
+    <li>次からは開くたびに新しい版を確かめて、自動で更新します</li>
+  </ol>
+</main>
+</body>
+</html>

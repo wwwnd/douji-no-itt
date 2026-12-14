@@ -1,0 +1,101 @@
+extends RefCounted
+class_name Gfx
+## 表示の設定(言葉・画質)。言葉は English / 日本語(はじめは English)。画質の段は 低・中・高・最高。はじめは「高」。user://graphics.json に覚えておく。
+## 「最高」は style_lab の --hq と同じ数字(1.5 倍で描く・MSAA 4x+TAA・影 8192・SSAO/SSIL 高)。
+## ブラウザ版(Compatibility の描き方)では TAA・影の細かさ・SSAO などは使えないので、描く大きさとギザギザ消しだけ当てる。
+## 自動の試し(クラウド)は「低」で回す(no_save = true にして、作者の設定ファイルは読まない・書かない)。
+
+const PATH := "user://graphics.json"
+const TIER_ORDER := ["low", "mid", "high", "ultra"]
+const TIER_NAMES := {"low": "低", "mid": "中", "high": "高", "ultra": "最高"}
+const TIER_NOTES := {      # 短い 1 行だけ(説明しすぎない)
+	"low": "軽さを優先。",
+	"mid": "ふつうの PC 向け。",
+	"high": "きれいさ優先(はじめの値)。",
+	"ultra": "いちばんきれい。とても重い。",
+}
+const TIERS := {
+	"low":   {"scale": 0.75, "msaa": Viewport.MSAA_DISABLED, "fxaa": true,  "taa": false, "aniso": Viewport.ANISOTROPY_4X,
+			  "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "ssao": false, "ssao_q": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssil": false},
+	"mid":   {"scale": 1.0, "msaa": Viewport.MSAA_2X, "fxaa": false, "taa": false, "aniso": Viewport.ANISOTROPY_8X,
+			  "shadow": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "ssao": true, "ssao_q": RenderingServer.ENV_SSAO_QUALITY_MEDIUM, "ssil": false},
+	"high":  {"scale": 1.0, "msaa": Viewport.MSAA_4X, "fxaa": false, "taa": true, "aniso": Viewport.ANISOTROPY_16X,
+			  "shadow": 4096, "soft": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "ssao": true, "ssao_q": RenderingServer.ENV_SSAO_QUALITY_HIGH, "ssil": false},
+	"ultra": {"scale": 1.5, "msaa": Viewport.MSAA_4X, "fxaa": false, "taa": true, "aniso": Viewport.ANISOTROPY_16X,
+			  "shadow": 8192, "soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "ssao": true, "ssao_q": RenderingServer.ENV_SSAO_QUALITY_HIGH, "ssil": true},
+}
+
+static var settings := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en"}   # 言葉ははじめ English(作者)
+static var no_save := false      # 自動の試し・見本を撮るときは true
+static var _loaded := false
+
+static func ensure_loaded() -> void:
+	if _loaded: return
+	_loaded = true
+	if OS.has_feature("web"): settings.fullscreen = false
+	if no_save:
+		settings = {"tier": "low", "fullscreen": false, "vsync": false, "lang": "en"}
+		for s in OS.get_cmdline_user_args():      # 試しで日本語の画面を撮る:--lang=ja
+			if s.begins_with("--lang="): settings.lang = s.substr(7)
+		return
+	if not FileAccess.file_exists(PATH): return
+	var f := FileAccess.open(PATH, FileAccess.READ)
+	if f == null: return
+	var d = JSON.parse_string(f.get_as_text()); f.close()
+	if d is Dictionary:
+		for k in d.keys():
+			if settings.has(k): settings[k] = d[k]
+	if not TIERS.has(settings.tier): settings.tier = "high"
+
+static func set_value(key: String, v, tree: SceneTree) -> void:
+	ensure_loaded()
+	settings[key] = v
+	apply(tree)
+	if no_save: return
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(settings)); f.close()
+
+static func full_renderer() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus"
+
+## タイトル用の軽い版:言葉と窓(全画面・vsync)だけ。画質(MSAA・TAA・描く大きさ)は当てない。
+## タイトルは 2D なので画質はいらず、当てると描く準備がやり直しになって、Loading からタイトルへの切りかわりで一瞬止まる(作者 2026-12-04「Loading が終わったあと一瞬カクつく」)。
+static func apply_light(tree: SceneTree) -> void:
+	ensure_loaded()
+	I18n.set_lang(str(settings.lang))
+	_apply_window()
+
+static func _apply_window() -> void:
+	if not OS.has_feature("web") and not no_save:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
+		var fs := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		if bool(settings.fullscreen) != fs:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+## いまの段を、画面(viewport)・影・空気(Environment)に当てる。場面が変わったら呼び直す
+static func apply(tree: SceneTree) -> void:
+	ensure_loaded()
+	I18n.set_lang(str(settings.lang))
+	var p: Dictionary = TIERS[settings.tier]
+	var vp := tree.root
+	vp.msaa_3d = p.msaa
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if p.fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.scaling_3d_scale = p.scale
+	if full_renderer():
+		vp.use_taa = p.taa
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if p.scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+		vp.anisotropic_filtering_level = p.aniso
+		vp.positional_shadow_atlas_size = p.shadow
+		RenderingServer.directional_shadow_atlas_set_size(p.shadow, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(p.soft)
+		RenderingServer.positional_soft_shadow_filter_set_quality(p.soft)
+		RenderingServer.environment_set_ssao_quality(p.ssao_q, true, 0.5, 2, 50, 300)
+		RenderingServer.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50, 300)
+		for we in tree.root.find_children("*", "WorldEnvironment", true, false):
+			var env: Environment = we.environment
+			if env: env.ssao_enabled = p.ssao; env.ssil_enabled = p.ssil
+	if not OS.has_feature("web") and not no_save:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
+		var fs := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+		if bool(settings.fullscreen) != fs:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)

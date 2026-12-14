@@ -1,6 +1,29 @@
-; Godot のプロジェクトの紙(最小)。
+; Engine configuration file.
 config_version=5
 
 [application]
-config/name="douji-no-itte"
-config/features=PackedStringArray("4.7")
+
+config/name="DoujiNoItte"
+config/description="2 人で同時にカードを出して進むダンジョン(仮)"
+run/main_scene="res://logo.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://assets/icon/koala_material_mark_256.png"
+config/windows_native_icon="res://assets/icon/koala_material.ico"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Updater="*res://boot/updater.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

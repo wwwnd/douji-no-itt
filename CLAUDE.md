@@ -17,6 +17,12 @@
 - ルールの仕組みは、先に合格の条件をテストに書いてから作る。
 - main に入れるのはディレクター。ほかの役は `<役>/<内容>` のブランチで出す。
 - push の前に `git pull --rebase`。
+- 起動〜タイトルはオープニングのテンプレート(wwwnd/GameDev-Notes)。差しかえは `game/boot/opening_config.gd` だけ(書いたら `python3 tools/apply_config.py`)。流れと動き・ロゴとアイコンは変えない。入口 `game/boot/` から `game/scripts/` の class を使わない。くわしくは `docs/別のゲームにする手順.md`・`docs/auto_update.md`。
+- ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1)
+- オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)
+- オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)
+- 入口・更新のしくみをさわったとき:`python3 tools/test_hot_update.py`(約 5 分・終わりに「OK 17・NG 0」)
+- ブラウザ版の書き出し:`cd game && godot --headless --path . --export-release "Web" ../build/web/index.html`(build/ は commit しない)

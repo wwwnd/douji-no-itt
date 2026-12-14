@@ -154,11 +154,14 @@ func set_state(s: Dictionary) -> void:
 			var d := _actor(C.DOLL_KEYS[p["doll"]], C.RIM_DOLL, C.EDGE_DOLL, p["doll"] == "tomoshi", i)
 			if p["doll"] == "tomoshi": _add_lantern(d)
 			dolls.append(d); i += 1
-		for e in s["enemies"]:
-			var look := C.enemy_look(e["kind"], EnemyAI.size_of(e))
+		var kings := _king_roles(s["enemies"])
+		for ki in s["enemies"].size():
+			var e: Dictionary = s["enemies"][ki]
+			var look := C.enemy_look(kings.get(ki, e["kind"]), EnemyAI.size_of(e))
 			var a := _actor(look["key"], C.RIM_ENEMY, C.EDGE_ENEMY, true, i); i += 1
 			(a.get_meta("mat") as ShaderMaterial).set_shader_parameter("tint", look["tint"])
 			a.set_meta("look_scale", float(look["scale"]))
+			if _king_mirror.has(ki): a.set_meta("mirror", true)
 			enemies.append(a)
 	for i in s["players"].size():
 		var p: Dictionary = s["players"][i]
@@ -170,9 +173,57 @@ func set_state(s: Dictionary) -> void:
 		var e: Dictionary = s["enemies"][k]
 		enemies[k].position = enemy_world(e)
 		enemies[k].rotation = Vector3(0, deg_to_rad(C.ENEMY_ROT), 0)
-		_body(enemies[k]).scale = Vector3(-1.0 if e.get("mirror", false) else 1.0, 1.0, 1.0) * _scale_of(enemies[k])
+		var mir: bool = e.get("mirror", false) or enemies[k].get_meta("mirror", false)
+		_body(enemies[k]).scale = Vector3(-1.0 if mir else 1.0, 1.0, 1.0) * _scale_of(enemies[k])
 		_body(enemies[k]).rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, 0)
 		enemies[k].visible = e["hp"] > 0
+		var w: bool = e.get("winding", false) and e["hp"] > 0     # ねじを巻くターン:鍵が回り、足もとに印
+		if w != enemies[k].get_meta("winding", false):
+			enemies[k].set_meta("winding", w)
+			wind_key(k, w)
+			if w: fx_enemy("winding", k)
+	_set_king_knots(s)
+	if s.has("gears"):
+		var cells := []
+		for g in s["gears"]: cells.append(g["pos"])
+		set_gear_tiles(cells)
+
+## ねずみの王さま 3 体:x の順に 左 = 家来・まん中 = 王冠の王さま・右 = 家来(左右反転。しっぽが王さまの方へ)。{敵の番号: GLB の kind}
+func _king_roles(es: Array) -> Dictionary:
+	_king_mirror.clear()
+	var ks := []
+	for k in es.size():
+		if es[k]["kind"] == "rat_king": ks.append(k)
+	if ks.size() < 2: return {}
+	ks.sort_custom(func(a, b): return es[a]["pos"].x < es[b]["pos"].x)
+	var out := {}
+	for j in ks.size():
+		var mid := ks.size() % 2 == 1 and j == ks.size() / 2
+		out[ks[j]] = "rat_king" if mid else "rat_king_side"
+		if not mid and j > ks.size() / 2: _king_mirror[ks[j]] = true
+	return out
+
+var _king_mirror := {}
+var _knots: Array[Node3D] = []
+
+## しっぽでつながっている間:となりあう王さまの間に しっぽの結び目(rat_king_tail)を置く
+func _set_king_knots(s: Dictionary) -> void:
+	var tied: bool = s.get("tied", false)
+	var ps := []
+	for k in s["enemies"].size():
+		var e: Dictionary = s["enemies"][k]
+		if e["kind"] == "rat_king" and e["hp"] > 0: ps.append(enemy_world(e))
+	ps.sort_custom(func(a, b): return a.x < b.x)
+	var want := ps.size() - 1 if tied else 0
+	while _knots.size() > maxi(want, 0): _knots.pop_back().queue_free()
+	for j in maxi(want, 0):
+		if j >= _knots.size():
+			var n := _model(C.KING_TAIL_KEY, false)
+			n.scale = Vector3.ONE * C.ACTOR_SCALE
+			_knots.append(n)
+		var a: Vector3 = ps[j]; var b: Vector3 = ps[j + 1]
+		_knots[j].position = (a + b) * 0.5
+		_knots[j].scale = Vector3(maxf(0.5, (b.x - a.x) * 0.5), 1.0, 1.0) * C.ACTOR_SCALE
 
 func _set_down(d: Node3D, down: bool) -> void:
 	var b := _body(d)

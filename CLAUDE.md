@@ -4,7 +4,7 @@
 
 ## 読む順
 1. 自分の役の指示:`docs/指示/`(ディレクター・プログラマー・デザイナー)。自分の役の 1 枚だけ読む。
-2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
+2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき。パソコンは `画面とボタン_PC.md`)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
 3. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
 
 ## 文書の決まり
@@ -24,7 +24,8 @@
 - 新しい絵・GLB・シェーダーが入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。game/ の全部の .gd が読めるかも見る)
 - 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`
-- 画面の点検(3 つの iPhone の大きさ×字の大きさ「小」「大」で押せる物・扇・盤のマス・字・色の差・設定の画面を数字で・画面を撮る):`bash tools/test_ui.sh`(最後に「OK n・NG m」・一覧 `/tmp/ui_sheet.png`)
+- 画面の点検(3 つの iPhone の大きさ+パソコン 5 つ(16:9・16:10・21:9)×字の大きさ「小」「大」で押せる物・扇・盤のマス・字・色の差・設定・キーとマウス・縦に細い窓を数字で・画面を撮る):`bash tools/test_ui.sh`(最後に「OK n・NG m」・一覧 `/tmp/ui_sheet.png`・`/tmp/ui_sheet_pc.png`)
+- クロスプレイの試し(Web 版=スマホ 844×390・タッチ ⇄ サーバー ⇄ ネイティブ=PC 1920×1080・キーボードで 1 戦):`bash tools/test_crossplay.sh`(最後に「OK n・NG m」・絵 `/tmp/cross/phone_*.png`・`pc_*.png`)
 - 画面つきの通し(サーバー + 窓つきの客 2 つが自動で部屋 → 勝ち負け → もう一度で 2 戦目、通信なしでわざと負ける `--lose` → /tmp/lose.png):`bash tools/test_play2.sh`/ブラウザ版も:`bash tools/test_web.sh`(書き出し → 頭なしの Chrome ⇄ サーバー ⇄ Godot)
 - 盤の見た目と演出を撮る(入り・攻撃・色がもどる・夜・切り替わり・敵とマスの明るさの差):`xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 1688x780 res://tests/board_shot.tscn -- --out=/tmp/fx`
 - 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒)

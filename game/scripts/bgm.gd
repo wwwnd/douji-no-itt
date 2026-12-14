@@ -61,6 +61,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.volume_db = -80.0
+		p.playback_type = AudioServer.PLAYBACK_TYPE_STREAM     # ブラウザ版の既定(sample)では OGG がくり返さない
 		add_child(p); _pl.append(p)
 
 func _ready() -> void:

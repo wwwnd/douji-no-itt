@@ -41,4 +41,5 @@
 - オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)
 - 入口・更新のしくみをさわったとき:`python3 tools/test_hot_update.py`(約 5 分・終わりに「OK 17・NG 0」)
 - 公開の形(Web 版どうし:スマホ 844×390 タッチ ⇄ サーバー ⇄ PC 1920×1080 キー・効果音が鳴るか):`bash tools/test_web_pair.sh`。置き場所(Pages・Render・Docker)は `docs/設計図/公開.md`
+- ブラウザ版で戦いに入るときの止まり(頭なしの Chrome・スマホのつもり。部屋→1 章の 1 戦目・地図→戦い・2 章のボス):`bash tools/test_web_stall.sh`(最後に「一番長い止まり n ms」・目標 300 ms 未満・「OK n・NG m」)。止まりをなくす温めは `scripts/battle/battle_warm.gd`(戦いの物を足したら そこに入るか見る)
 - ブラウザ版の書き出し:`cd game && godot --headless --path . --export-release "Web" ../build/web/index.html`(build/ は commit しない)

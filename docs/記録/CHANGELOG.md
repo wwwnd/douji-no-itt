@@ -14,3 +14,5 @@
 - 2026-12-14 オープニング(programmer/opening・テスト OK 17・ルール OK 48・Web 書き出し OK)を main に入れた。題名は作者が決めた「ともしといと」英題 Lantern & Thread。
 - 2026-12-14 作者:iPhone 11〜14 の横持ちをねらう → 画面とボタン.md を書いた。
 - 2026-12-14 デザイナー:HAKO で 15 点(人 2・盤のマス 2・祭壇・敵 2・タイトルの小さな世界 8)を作り、点検 NG 0、GLB を game/assets/3d/ に置いた(designer/hako-objects)。
+- 2026-12-14 プログラマー:Loading〜タイトルの背景を、絵から HAKO の物 15 点だけの 3D の夕暮れの世界に(BG_MODE = "world"・置き方は boot/title_world_config.gd・640×360 ドット+216 色ディザ)。programmer/title-scene。
+- 2026-12-14 プログラマー:opening_config.gd のコメント壊れで全部止まったのに --check が OK だった件 → ルールのテストに「game/ の全部の .gd が読めるか」を足した(tests/test_scripts.gd)。

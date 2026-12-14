@@ -37,6 +37,7 @@ const ICON := "res://assets/icon/koala_material_mark_256.png"    # アプリの�
 const ICON_ICO := "res://assets/icon/koala_material.ico"         # Windows の exe のアイコン(ico・16〜256。mark_1024 から作った)
 
 # ---- 4. 背景の絵(Loading からタイトルまで続く) ----
+const BG_MODE := "world"         # "world" = HAKO の物を並べた小さな 3D の世界(置き方は boot/title_world_config.gd)/"picture" = 下の BG_FILES の絵
 const BG_DIR := "res://boot/bg/"
 const BG_FILES := ["sample_bg_1.jpg", "sample_bg_2.jpg", "sample_bg_3.jpg"]   # この順にめぐる(16:9 の JPEG。1 枚だけでもよい。左下は字を置くので暗く)
 const BG_HOLD := 11.0            # 絵が 2 枚以上あるとき、次の絵へ移るまでの秒数

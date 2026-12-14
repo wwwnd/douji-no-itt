@@ -62,7 +62,7 @@ const BATTLES := {
 	"c2_cannon": {"name": "ブリキの大砲", "fray": true, "gears": 2,
 		"lineup": [{"kind": "wind_dog", "pos": Vector2i(0, 0)}, {"kind": "tin_cannon", "pos": Vector2i(2, 1)}]},
 	"c2_boss": {"name": "ぜんまい将軍", "fray": true, "gears": 2, "boss": "general",
-		"lineup": [{"kind": "wind_general", "pos": Vector2i(1, 0)}],
+		"lineup": [{"kind": "wind_general", "pos": Vector2i(1, 1)}],   # 2×2 は奥から 2・3 段目(いちばん奥だと残り秒の札に隠れる)
 		"talk": ["十字が出ないターンは ねじを巻いている。歯車のマスも伝えよう", "「ねじまで あと n」を伝えよう。巻くターンに 2 人で攻めると 2 倍"]},
 }
 

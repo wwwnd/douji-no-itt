@@ -170,14 +170,14 @@ func set_state(s: Dictionary) -> void:
 		var e: Dictionary = s["enemies"][k]
 		enemies[k].position = enemy_world(e)
 		enemies[k].rotation = Vector3(0, deg_to_rad(C.ENEMY_ROT), 0)
-		_body(enemies[k]).scale = Vector3.ONE * C.ACTOR_SCALE * float(enemies[k].get_meta("look_scale", 1.0))
+		_body(enemies[k]).scale = Vector3.ONE * _scale_of(enemies[k])
 		_body(enemies[k]).rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, 0)
 		enemies[k].visible = e["hp"] > 0
 
 func _set_down(d: Node3D, down: bool) -> void:
 	var b := _body(d)
 	b.rotation = Vector3(deg_to_rad(C.ACTOR_LEAN), 0, deg_to_rad(C.DOWN_TILT) if down else 0.0)
-	b.scale = Vector3(1.0, C.DOWN_SQUASH if down else 1.0, 1.0) * C.ACTOR_SCALE
+	b.scale = Vector3(1.0, C.DOWN_SQUASH if down else 1.0, 1.0) * _scale_of(d)
 	d.set_meta("down", down)
 
 ## 敵の立つ所(2×2 の敵は 4 マスのまん中)
@@ -195,6 +195,10 @@ func anim_enemy_move(k: int, e: Dictionary, dur: float) -> float:
 
 static func _body(n: Node3D) -> Node3D:
 	return n.get_child(0)
+
+## 体の大きさ(人形・敵の ACTOR_SCALE × 代わりの形の大きさ look_scale。のびちぢみの動きのあとも この大きさにもどす)
+static func _scale_of(n: Node3D) -> float:
+	return C.ACTOR_SCALE * float(n.get_meta("look_scale", 1.0))
 
 ## 「動きを減らす」の設定(設定の画面が作る。無ければ ふだんの動き)
 static func calm() -> bool:
@@ -246,7 +250,7 @@ func _process(dt: float) -> void:
 	for n in dolls + enemies:
 		if n.get_meta("down", false) or n.get_meta("busy", false) or not n.visible: continue
 		var k := 0.0 if quiet else sin(_t * TAU / C.IDLE_SEC + n.get_meta("phase", 0.0))
-		_body(n).scale = Vector3(1.0 - k * C.IDLE_BOB * 0.5, 1.0 + k * C.IDLE_BOB, 1.0 - k * C.IDLE_BOB * 0.5) * C.ACTOR_SCALE
+		_body(n).scale = Vector3(1.0 - k * C.IDLE_BOB * 0.5, 1.0 + k * C.IDLE_BOB, 1.0 - k * C.IDLE_BOB * 0.5) * _scale_of(n)
 	# ランタン:長さのちがう波を重ねた、ゆるい ゆらぎ(点滅でなく)
 	if _lamp:
 		var f := 0.0
@@ -334,13 +338,13 @@ func anim_attack(who: int, enemy: int, _dur: float = 0.0, combo := false) -> flo
 	var toward := base + (target.position - base).normalized() * C.ATK_REACH
 	a.set_meta("busy", true)
 	var tw := create_tween()
-	tw.tween_property(b, "scale", Vector3(1.06, C.ATK_SQUAT, 1.06) * C.ACTOR_SCALE, C.ATK_WIND).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "scale", Vector3(1.06, C.ATK_SQUAT, 1.06) * _scale_of(a), C.ATK_WIND).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(a, "position", toward + Vector3(0, C.HOP_H * 0.5, 0), C.ATK_HIT).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(b, "scale", Vector3(0.94, 1.08, 0.94) * C.ACTOR_SCALE, C.ATK_HIT)
+	tw.parallel().tween_property(b, "scale", Vector3(0.94, 1.08, 0.94) * _scale_of(a), C.ATK_HIT)
 	tw.tween_callback(func(): flash_hit(target); anim_shake(target, C.ATK_BACK); kick(0.12); vfx("combo" if combo else "sew", target.position, target.position - base))
 	tw.tween_interval(C.ATK_STOP)
 	tw.tween_property(a, "position", base, C.ATK_BACK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, C.ATK_BACK)
+	tw.parallel().tween_property(b, "scale", Vector3.ONE * _scale_of(a), C.ATK_BACK)
 	tw.tween_callback(func(): a.set_meta("busy", false))
 	return C.ATK_WIND + C.ATK_HIT + C.ATK_STOP + C.ATK_BACK
 
@@ -363,8 +367,8 @@ func _squash(n: Node3D, dur: float) -> void:
 	var b := _body(n)
 	n.set_meta("busy", true)
 	var tw := create_tween()
-	tw.tween_property(b, "scale", Vector3(1.12, 0.86, 1.12) * C.ACTOR_SCALE, dur * 0.35)
-	tw.tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, dur * 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "scale", Vector3(1.12, 0.86, 1.12) * _scale_of(n), dur * 0.35)
+	tw.tween_property(b, "scale", Vector3.ONE * _scale_of(n), dur * 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func(): n.set_meta("busy", false))
 
 ## 画面を少しゆらす(秒)。動きを減らす設定では ゆらさない
@@ -377,7 +381,7 @@ func anim_enemy_down(enemy: int, dur: float) -> float:
 	n.set_meta("busy", true)
 	flash_hit(n)
 	var tw := create_tween()
-	tw.tween_property(b, "scale", Vector3(1.25, 0.05, 1.25) * C.ACTOR_SCALE, dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_property(b, "scale", Vector3(1.25, 0.05, 1.25) * _scale_of(n), dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func(): n.visible = false; n.set_meta("busy", false))
 	return dur
 
@@ -385,9 +389,9 @@ func anim_enemy_strike(enemy: int, dur: float) -> float:
 	var n := enemies[enemy]; var base := n.position; var b := _body(n)
 	n.set_meta("busy", true)
 	var tw := create_tween()
-	tw.tween_property(b, "scale", Vector3(1.08, 0.88, 1.08) * C.ACTOR_SCALE, dur * 0.25)
+	tw.tween_property(b, "scale", Vector3(1.08, 0.88, 1.08) * _scale_of(n), dur * 0.25)
 	tw.tween_property(n, "position", base + Vector3(0, C.HOP_H, 0.3), dur * 0.3).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(b, "scale", Vector3.ONE * C.ACTOR_SCALE, dur * 0.3)
+	tw.parallel().tween_property(b, "scale", Vector3.ONE * _scale_of(n), dur * 0.3)
 	tw.tween_callback(kick.bind(0.2))
 	tw.tween_property(n, "position", base, dur * 0.45).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func(): n.set_meta("busy", false))
@@ -401,7 +405,7 @@ func anim_player_hit(who: int, down: bool, dur: float) -> float:
 		var b := _body(d)
 		d.set_meta("down", true)
 		var tw := create_tween().set_parallel()
-		tw.tween_property(b, "scale", Vector3(1.1, C.DOWN_SQUASH, 1.1) * C.ACTOR_SCALE, dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(b, "scale", Vector3(1.1, C.DOWN_SQUASH, 1.1) * _scale_of(d), dur).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(b, "rotation:z", deg_to_rad(C.DOWN_TILT), dur).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	return dur
 

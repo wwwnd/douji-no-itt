@@ -101,7 +101,7 @@ const ENEMY_STAND_IN := {
 	"tin_cannon": {"key": "rust_soldier", "tint": Color(0.85, 0.95, 1.10), "scale": 1.3},
 	"wind_general": {"key": "rust_soldier", "tint": Color(1.25, 0.95, 0.70), "scale": 1.0},
 }
-const ENEMY_BIG_SCALE := 1.7     # 2×2 の敵(ぜんまい将軍)の大きさ
+const ENEMY_BIG_SCALE := 1.35    # 2×2 の敵(ぜんまい将軍)の大きさ
 const GEAR_TILE_KEY := "gear_tile"   # 歯車のマスの GLB(まだ無ければ 2D の印だけ)
 
 ## 敵の見た目:{key, tint, scale}。GLB があればそれ(色はそのまま)、無ければ ENEMY_STAND_IN

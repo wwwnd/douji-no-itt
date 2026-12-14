@@ -12,7 +12,8 @@ func _ready() -> void:
 		if a.begins_with("--out="): out_dir = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	Gfx.ensure_loaded(); Gfx.settings.lang = "ja"; I18n.set_lang("ja")
-	var net := LocalNet.new(7, 0)
+	for c in BattleScreen.Data.CARDS: CardBook.mark(c)   # はじめての札の窓を出さない(盤を撮る)
+	var net := LocalNet.new(7, 0, "c1_second")   # 影ねずみ・錆びた兵隊の戦いから
 	var b := BattleScreen.new()
 	add_child(b)
 	b.start(net, 0, net.start_msg())

@@ -15,6 +15,7 @@ func _ready() -> void:
 		if a.begins_with("--out="): out = a.substr(6)
 	DirAccess.make_dir_recursive_absolute(out)
 	var shots := []
+	for c in BattleScreen.Data.CARDS: CardBook.mark(c)   # はじめての札の窓を出さない(盤を撮る)
 	for stage in ["c1_first", "c2_march"]:
 		for seat in [0, 1]:
 			var net := LocalNet.new(11, seat, stage)

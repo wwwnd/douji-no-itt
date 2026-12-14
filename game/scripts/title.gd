@@ -271,16 +271,9 @@ func _close_quit() -> void:
 		_quit_layer.visible = false
 		if is_instance_valid(_quit_return_focus) and _quit_return_focus.is_visible_in_tree(): _quit_return_focus.grab_focus())
 
-## タイトルの曲。Loading の環境音は曲と重なるとにごるので、別の音の道に移して小さくする(画面の脈は環境音の位置に合わせているので、止めない)
+## タイトルの曲(Loading の環境音は AMBIENCE_DB で無音。前は音の道(バス)を足して下げていたが、無音になったので要らない)
 func _start_bgm() -> void:
 	Bgm.play(self, "title", 2.4)
-	if _amb == null: return
-	var bus := AudioServer.get_bus_index("Ambience")
-	if bus < 0:
-		bus = AudioServer.bus_count; AudioServer.add_bus(bus); AudioServer.set_bus_name(bus, "Ambience")
-	for c in _amb.get_children():
-		if c is AudioStreamPlayer: c.bus = "Ambience"
-	create_tween().tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), AudioServer.get_bus_volume_db(bus), -80.0, 2.4)
 
 ## 「あそぶ」:部屋の画面へ。背景(3D の世界・題字)と曲は止めない(部屋の画面はタイトルの延長・作者 2026-12-14)
 func press_play() -> void:

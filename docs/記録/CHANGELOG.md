@@ -16,3 +16,5 @@
 - 2026-12-14 デザイナー:HAKO で 15 点(人 2・盤のマス 2・祭壇・敵 2・タイトルの小さな世界 8)を作り、点検 NG 0、GLB を game/assets/3d/ に置いた(designer/hako-objects)。
 - 2026-12-14 プログラマー:Loading〜タイトルの背景を、絵から HAKO の物 15 点だけの 3D の夕暮れの世界に(BG_MODE = "world"・置き方は boot/title_world_config.gd・640×360 ドット+216 色ディザ)。programmer/title-scene。
 - 2026-12-14 プログラマー:opening_config.gd のコメント壊れで全部止まったのに --check が OK だった件 → ルールのテストに「game/ の全部の .gd が読めるか」を足した(tests/test_scripts.gd)。
+- 2026-12-14 プログラマー B:敵の予告を人のいる所に寄せた(aim_rate 0.5・敵の番号で 2 人に分ける)。ねずみ HP14→20・6→8 ダメ、兵隊 HP20→28・8→11 ダメ。はじめの戦いの HP の減り 0.5 → 9.0(試しの道具 game/tools/balance_sim.gd)。ランダムに 1 人をねらう形は 2 人が同じ 1 歩でよけられ、減りが半分ほどだった。
+- 2026-12-14 プログラマー B:2 人がつながる部屋とサーバー(game/net/・game/server/、WebSocket、版 1)。あいことば 4 けた・30 秒で時間切れ・60 秒まで戻れる・こわれた/送りすぎは切る。テスト tools/test_online.sh(OK 118・NG 0)。使い方は docs/設計図/通信.md。

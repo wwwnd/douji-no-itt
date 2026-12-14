@@ -28,7 +28,7 @@ const TIERS := {
 ## text_size = 字の大きさ(small/mid/large。scripts/ui/battle_theme.gd の TEXT_SIZES)・reduce_motion = 動きを減らす・
 ## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)・strong_marks = 予告の模様を濃く(盤が読む)・
 ## sfx_volume = 効果音の大きさ(SFX_VOLUMES の % → Sfx.user_db)・sfx_mute = 音を消す(Sfx.muted)
-const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 30,
+const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 20,
 	"strong_marks": false, "sfx_volume": 100, "sfx_mute": false}
 const SFX_VOLUMES := [25, 50, 75, 100]
 static var settings := DEFAULTS.duplicate()   # 言葉ははじめ English(作者)

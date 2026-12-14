@@ -198,7 +198,7 @@ func _play_tab() -> Control:
 	var names := {}
 	for t in Data.TURN_SECONDS_CHOICES: names[t] = tr("%d 秒") % t
 	v.add_child(_choice_row("ターンの時間", Data.TURN_SECONDS_CHOICES, names, "turn_seconds", _turn_btns))
-	v.add_child(_note("ターンの時間は、部屋を作る人の設定を 2 人で使います(相棒にも出ます)。"))
+	v.add_child(_note("ターンの時間は、部屋を作る人の設定を 2 人で使います(ステージ 3 から。1・2 は練習で時間なし)。"))
 	_refresh_play()
 	return v
 
@@ -235,7 +235,7 @@ func _choice_row(title: String, keys: Array, names: Dictionary, setting: String,
 func _refresh_play() -> void:
 	if _motion == null: return
 	for k in _text_btns.keys(): _text_btns[k].set_pressed_no_signal(k == str(Gfx.settings.get("text_size", "small")))
-	for k in _turn_btns.keys(): _turn_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("turn_seconds", 30)))
+	for k in _turn_btns.keys(): _turn_btns[k].set_pressed_no_signal(k == RoomScreen.turn_seconds())
 	_motion.set_pressed_no_signal(bool(Gfx.settings.get("reduce_motion", false)))
 	_marks.set_pressed_no_signal(bool(Gfx.settings.get("strong_marks", false)))
 	for k in _vol_btns.keys(): _vol_btns[k].set_pressed_no_signal(k == int(Gfx.settings.get("sfx_volume", 100)))

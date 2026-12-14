@@ -97,7 +97,7 @@ const EN := {
 	"やめて戻る": "Leave", "まつ": "Wait",
 	"%s との つながりが切れました。\nつなぎ直すのを待っています…": "Lost the link with %s.\nWaiting for them to reconnect…",
 	"サーバーとの つながりが切れました。\nつなぎ直しています…": "Lost the link to the server.\nReconnecting…",
-	"あと %d 秒 待ちます。": "Waiting %d more seconds.", "1 ターン %d 秒": "%d s per turn",
+	"あと %d 秒 待ちます。": "Waiting %d more seconds.", "1 ターン %d 秒": "%d s per turn", "1 ターン %d 秒(ステージ 3 から)": "%d s per turn (from Stage 3)",
 	# 設定:遊びやすさ
 	"遊びやすさ": "Accessibility", "字の大きさ": "Text Size", "小": "Small", "大": "Large",
 	"動きを減らす(ゆれ・画面のふちの赤・数の動きを止める)": "Reduce Motion (no shake, red edge or moving numbers)",
@@ -106,7 +106,7 @@ const EN := {
 	"動きを減らす": "Reduce Motion", "ゆれ・画面のふちの赤・数の動きを止める": "No shake, red edge or moving numbers",
 	"予告の模様を濃く": "Strong Warning Patterns", "敵の予告のしま・格子をはっきり": "Bolder stripes and grids on enemy warnings",
 	"ターンの時間": "Turn Time", "%d 秒": "%d s",
-	"ターンの時間は、部屋を作る人の設定を 2 人で使います(相棒にも出ます)。": "Turn time follows the room creator's setting (your partner sees it too).",
+	"ターンの時間は、部屋を作る人の設定を 2 人で使います(ステージ 3 から。1・2 は練習で時間なし)。": "Turn time follows the room creator's setting (from Stage 3; Stages 1-2 are untimed practice).",
 	"― メニュー ―": "— Menu —",
 	"相棒がタイトルへもどった": "Your partner left for the title screen", "時間が過ぎて部屋が閉じた": "Time ran out. The room was closed.",
 	# パソコン(マウスとキーボード)

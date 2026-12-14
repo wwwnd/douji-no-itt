@@ -11,6 +11,7 @@ signal back_requested
 const T := preload("res://scripts/ui/battle_theme.gd")
 const NetClient := preload("res://net/net_client.gd")
 const NetData := preload("res://net/net_data.gd")
+const Data := preload("res://rules/data/battle_data.gd")
 
 enum Mode { MENU, KEYPAD, CONNECTING, WAITING }
 
@@ -158,9 +159,14 @@ func _set_mode(m: Mode) -> void:
 			sub.text = ""
 		Mode.WAITING:
 			title.text = tr("相棒を待っている…")
-			sub.text = tr("この あいことば を相棒に伝える") + "\n" + tr("1 ターン %d 秒") % int(Gfx.settings.get("turn_seconds", 30))
+			sub.text = tr("この あいことば を相棒に伝える") + "\n" + tr("1 ターン %d 秒(ステージ 3 から)") % turn_seconds()
 	_refresh_keys()
 	_layout()
+
+## 部屋を作るときの 1 ターンの秒(設定。選べない古い値は TURN_SECONDS)。ステージ 1・2 は練習で時間なし
+static func turn_seconds() -> int:
+	var t := int(Gfx.settings.get("turn_seconds", Data.TURN_SECONDS))
+	return t if Data.TURN_SECONDS_CHOICES.has(t) else Data.TURN_SECONDS
 
 func _show_digits(s: String) -> void:
 	for i in digit_boxes.size():
@@ -263,7 +269,7 @@ func _process(_dt: float) -> void:
 	var msgs: Array = net.poll()
 	if _want != "" and net.is_open():
 		_last_want = _want
-		if _want == "create": net.create_room(int(Gfx.settings.get("turn_seconds", 0)))
+		if _want == "create": net.create_room(turn_seconds())
 		else: net.join_room(digits)
 		if _wake_from >= 0.0: print("[room] サーバーが起きた(%d 秒)" % int(Time.get_ticks_msec() / 1000.0 - _wake_from))
 		_wake_from = -1.0

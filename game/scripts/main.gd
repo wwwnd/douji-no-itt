@@ -97,7 +97,7 @@ func _start_local() -> void:
 	var LocalNet := load("res://scripts/battle/local_net.gd")
 	var n = LocalNet.new(int(_args.get("seed", "7")), 0, int(_args.get("stage", "1")))
 	n.lose = _args.has("lose")
-	n.turn_seconds = int(Gfx.settings.get("turn_seconds", n.turn_seconds))
+	n.turn_seconds = RoomScreen.turn_seconds()
 	_start_battle(n, 0, n.start_msg())
 
 func _watch_result() -> void:

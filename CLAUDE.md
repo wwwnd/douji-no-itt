@@ -21,6 +21,7 @@
 - ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方
+- 新しい絵・GLB・シェーダーが入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。game/ の全部の .gd が読めるかも見る)
 - 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`
 - 画面の点検(3 つの iPhone の大きさで押せる物・字・色の差を数字で・画面を撮る):`bash tools/test_ui.sh`(最後に「OK n・NG m」・一覧 `/tmp/ui_sheet.png`)

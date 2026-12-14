@@ -90,7 +90,7 @@ def main():
         check("A 起動は 1 回だけ(プロセス 1 つ)", len(pids(t)) == 1, " ".join(pids(t)))
         check("A タイトルまで来た", "タイトルまで来た" in t and "本体を読んだ" in t)
         # B. 本体の字を 1 つ変える:差分だけとって、閉じずに入れかわる
-        edit("game/scripts/i18n.gd", '"The game starts here"', '"The game starts here B"')
+        edit("game/scripts/i18n.gd", '"Play Together"', '"Play Together B"')
         out = release("試し B"); m = manifest(); v2 = m["version"]
         patch = next((f for f in m["files"] if f["path"] == "_update/patch.pck"), None)
         check("B 配る道具が「閉じずに更新」と言う(入口と土台はそのまま)", "閉じずに更新" in out and "土台 そのまま" in out and patch is not None, f"差分 {patch['size'] / 1e3:.0f}KB" if patch else out[-200:])

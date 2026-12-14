@@ -51,6 +51,7 @@ const FACE_MATE_PT := 26.0
 const HP_BAR_PT := Vector2(104, 6)     # 自分の HP の棒(相棒は 0.7 倍)
 const LANTERN_PT := 12.0         # 力のランタン 1 つ
 const TIMER_BAR_PT := Vector2(120, 4)  # 残り秒のろうそくの棒
+const TOP_PLATE_PAD_PT := 4.0    # 残り秒・「ターン n」の字の下地のゆとり(奥の敵の頭が字にかかっても読める)
 const BOARD_TOP_PT := 42.0       # 盤の置き場所の上(残り秒の棒の下)
 const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
 const CARD_PT := Vector2(64, 86) # 手札 1 枚

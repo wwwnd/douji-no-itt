@@ -68,6 +68,7 @@ var me_face: Face; var lbl_me: Label; var me_hp: Bar; var lbl_me_hp: Label; var 
 var mate_face: Face; var lbl_partner: Label; var mate_hp: Bar; var lbl_mate_hp: Label; var lbl_mate_state: Label
 var lbl_timer: Label; var timer_bar: Bar; var lbl_timer_note: Label
 var banner: Label
+var timer_plate: Panel; var banner_plate: Panel; var note_plate: Panel   # 上の字の下地(奥の列の敵の頭が字にかかっても読める)
 var lbl_hint: Label; var lbl_steps: Label; var hint_box: VBoxContainer
 var world: WorldUi
 var cards: Array[Button] = []
@@ -178,6 +179,10 @@ func _layout() -> void:
 	lbl_timer_note.size = Vector2(lbl_timer.position.x - T.px(8) - nl, T.fs(T.FS_BODY_PT) * 2.6)
 	lbl_timer_note.position = Vector2(nl, top)
 	banner.size = lbl_timer_note.size; banner.position = lbl_timer_note.position
+	var pad := T.px(T.TOP_PLATE_PAD_PT)
+	timer_plate.position = lbl_timer.position - Vector2(pad, 0)
+	timer_plate.size = Vector2(tw + pad * 2.0, timer_bar.position.y + timer_bar.size.y + pad - lbl_timer.position.y)
+	_hug_plate(banner, banner_plate); _hug_plate(lbl_timer_note, note_plate)
 	# 右下のはし:決定
 	var dsz := Vector2(T.px(T.DECIDE_PT.x), T.px(T.DECIDE_PT.y)).max(btn_decide.get_combined_minimum_size())
 	btn_decide.size = dsz; btn_decide.position = Vector2(R - dsz.x, bottom - dsz.y)
@@ -274,14 +279,17 @@ func _build_hud() -> void:
 	mate_hp = Bar.new(); mate_hp.c = T.C_HP_MATE; hud.add_child(mate_hp)
 	lbl_mate_hp = T.label("", T.FS_SMALL_PT, T.C_TEXT); lbl_mate_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_mate_hp)
 	lbl_mate_state = T.label("", T.FS_SMALL_PT, T.C_TEXT_GOOD); lbl_mate_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_mate_state)
+	timer_plate = _plate(hud)
 	lbl_timer = T.label("", T.FS_BIG_PT, T.C_TEXT); lbl_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hud.add_child(lbl_timer)
 	timer_bar = Bar.new(); timer_bar.c = T.C_TIMER; hud.add_child(timer_bar)
 	lbl_timer_note = T.label("", T.FS_BODY_PT, T.C_TEXT_BAD); lbl_timer_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; hud.add_child(lbl_timer_note)
 	lbl_timer_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_plate = _plate(lbl_timer_note)
 	banner = T.label("", T.FS_HEAD_PT, T.C_TEXT_HI)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	banner.modulate.a = 0.0
 	hud.add_child(banner)
+	banner_plate = _plate(banner)
 	hint_box = VBoxContainer.new(); hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_box.alignment = BoxContainer.ALIGNMENT_END
 	hint_box.add_theme_constant_override("separation", 0)
@@ -425,6 +433,8 @@ func _process(dt: float) -> void:
 	if _timeout_note > 0.0:
 		_timeout_note -= dt
 		if _timeout_note <= 0.0: lbl_timer_note.text = ""
+	if note_plate.visible != (lbl_timer_note.text != "") or note_plate.get_meta("t", "") != lbl_timer_note.text:
+		_hug_plate(lbl_timer_note, note_plate)
 	for msg in net.poll():
 		if _rematch_msg.is_empty() and not (busy and msg["t"] in ["turn", "state", "start"]): _handle(msg)
 		else: _queue.append(msg)
@@ -912,11 +922,38 @@ func _log(s: String) -> void:
 	if log_lines.size() > 30: log_lines.pop_front()
 	print("[battle %d] %s" % [seat, s])
 
+## 上の字の下地(帯の色)。parent の後ろに描く
+func _plate(parent: Control) -> Panel:
+	var p := Panel.new(); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_theme_stylebox_override("panel", T.band_box())
+	if parent == hud:
+		hud.add_child(p)
+	else:
+		p.show_behind_parent = true
+		parent.add_child(p)
+	return p
+
+## 右ぞろえの字の幅だけに下地を合わせる(字が無いときは出さない)
+func _hug_plate(l: Label, p: Panel) -> void:
+	p.set_meta("t", l.text)
+	p.visible = l.text != ""
+	if not p.visible: return
+	var pad := T.px(T.TOP_PLATE_PAD_PT)
+	var f := l.get_theme_font("font"); var fsz := l.get_theme_font_size("font_size")
+	var w := 0.0
+	for line in l.text.split("\n"):
+		w = maxf(w, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x)
+	w = minf(w, l.size.x)
+	var h := l.get_line_height() * maxi(l.get_line_count(), 1)
+	p.size = Vector2(w + pad * 2.0, h + pad)
+	p.position = Vector2(l.size.x - w - pad, -pad * 0.5)
+
 ## ターンの知らせ:上の残り秒の下に 0.8 秒(盤の上に字を置かない)
 var _banner_tw: Tween
 func _show_banner(s: String) -> void:
 	banner.text = s
 	lbl_timer_note.text = ""; _timeout_note = 0.0
+	_hug_plate(banner, banner_plate); _hug_plate(lbl_timer_note, note_plate)
 	if _banner_tw: _banner_tw.kill()
 	var tw := create_tween()
 	_banner_tw = tw

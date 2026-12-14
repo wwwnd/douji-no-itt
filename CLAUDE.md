@@ -4,7 +4,7 @@
 
 ## 読む順
 1. 自分の役の指示:`docs/指示/`(ディレクター・プログラマー・デザイナー)。自分の役の 1 枚だけ読む。
-2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき)・`HAKOで作る物.md`・`VFXで作る物.md`。
+2. 要る設計図だけ:`docs/設計図/ルール.md`・`作り方.md`・`見た目.md`・`画面とボタン.md`(UI をさわるとき)・`HAKOで作る物.md`・`VFXで作る物.md`・`通信.md`(つなぐ所をさわるとき)。
    - 先の構想(まだ決まっていない案・作者が選ぶ):`docs/設計図/構想/`。入口は `構想/足りない物.md`(ゲームに要る物の一覧と、どこまで有るか)。
 3. `docs/記録/` はふだん読まない(同じ失敗をしたとき・昔の理由を聞かれたときだけ)。
 
@@ -18,12 +18,17 @@
 - ルールの仕組みは、先に合格の条件をテストに書いてから作る。
 - main に入れるのはディレクター。ほかの役は `<役>/<内容>` のブランチで出す。
 - push の前に `git pull --rebase`。
-- 起動〜タイトルはオープニングのテンプレート(wwwnd/GameDev-Notes)。差しかえは `game/boot/opening_config.gd` だけ(書いたら `python3 tools/apply_config.py`)。流れと動き・ロゴとアイコンは変えない。入口 `game/boot/` から `game/scripts/` の class を使わない。くわしくは `docs/別のゲームにする手順.md`・`docs/auto_update.md`。
+- 起動〜タイトルはオープニングのテンプレート(wwwnd/GameDev-Notes)。差しかえは `game/boot/opening_config.gd` だけ(書いたら `python3 tools/apply_config.py`)。流れと動き・ロゴとアイコンは変えない。入口 `game/boot/` から `game/scripts/` の class を使わない。くわしくは `docs/別のゲームにする手順.md`・`docs/auto_update.md`。背景の 3D の世界の置き方は `game/boot/title_world_config.gd`(`docs/loading_bg.md`)。
 - ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方
-- ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1)
-- 釣り合いの試し(AI で 300 回ずつ戦う):`~/.tools/godot/godot --headless --path game -s res://../tools/balance_sim.gd 2>&1 | grep ターン`
+- 新しい絵・GLB・シェーダーが入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
+- ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1。game/ の全部の .gd が読めるかも見る)
+- 通信のテスト(サーバーを立てて 2 人で勝ち負けまで):`bash tools/test_online.sh`(最後に「OK n・NG m」)。サーバーだけ動かす:`~/.tools/godot/godot --headless --path game -s res://server/server_main.gd -- --port 8910`
+- 画面の点検(3 つの iPhone の大きさで押せる物・字・色の差を数字で・画面を撮る):`bash tools/test_ui.sh`(最後に「OK n・NG m」・一覧 `/tmp/ui_sheet.png`)
+- 画面つきの通し(サーバー + 窓つきの客 2 つが自動で部屋 → 勝ち負け):`bash tools/test_play2.sh`/ブラウザ版も:`bash tools/test_web.sh`(書き出し → 頭なしの Chrome ⇄ サーバー ⇄ Godot)
+- 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒)
+- 釣り合いの試し(敵の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd 2>&1 | grep ターン`(平均ターン・2 人の HP の減り)
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)
 - オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)
 - 入口・更新のしくみをさわったとき:`python3 tools/test_hot_update.py`(約 5 分・終わりに「OK 17・NG 0」)

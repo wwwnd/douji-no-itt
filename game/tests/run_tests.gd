@@ -2,7 +2,8 @@
 # test_*.gd の中の test_ で始まる関数を全部呼ぶ。最後に「OK n・NG m」。
 extends SceneTree
 
-const FILES := ["res://tests/test_turn.gd", "res://tests/test_deck.gd", "res://tests/test_end.gd"]
+const FILES := ["res://tests/test_turn.gd", "res://tests/test_deck.gd", "res://tests/test_end.gd",
+	"res://tests/test_intent.gd", "res://tests/test_scripts.gd"]
 
 var ok := 0
 var ng := 0

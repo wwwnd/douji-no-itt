@@ -21,7 +21,7 @@ static func new_battle(seed_value: int, lineup: Array = Data.FIRST_BATTLE) -> Di
 		s["players"].append(p)
 	for e in lineup:
 		var enemy := {"kind": e["kind"], "hp": Data.ENEMIES[e["kind"]]["hp"], "pos": e["pos"], "intent": []}
-		enemy["intent"] = EnemyAI.choose_intent(enemy, rng)
+		enemy["intent"] = EnemyAI.choose_intent(enemy, rng, s["players"], s["enemies"].size())
 		s["enemies"].append(enemy)
 	s["rng_state"] = rng.state
 	return s

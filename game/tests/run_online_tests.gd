@@ -1,0 +1,284 @@
+# 通信の通しの試し。godot --headless --path game -s res://tests/run_online_tests.gd [-- --url ws://...]
+# 手もとにサーバーを立て(テストごとに新しく)、頭なしの客 2 つ(WebSocketPeer)でつなぐ。
+# --url があれば、外で動いているサーバー(server_main)にも 通しの 1 戦 をする。最後に「OK n・NG m」。
+extends SceneTree
+
+const RoomServer = preload("res://net/room_server.gd")
+const NetClient = preload("res://net/net_client.gd")
+const NetData = preload("res://net/net_data.gd")
+const Data = preload("res://rules/data/battle_data.gd")
+
+var ok := 0
+var ng := 0
+var current := ""
+var server = null        # 手もとのサーバー(外のときは null)
+var url := ""
+var offset := 0.0        # テストで進めた時間(秒)
+var clients := []
+
+class Cl:
+	var net = NetClient.new()
+	var inbox := []
+	var name := ""
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var k := args.find("--url")
+	var ext := args[k + 1] if k >= 0 and k + 1 < args.size() else ""
+	for m in get_method_list():
+		if m["name"].begins_with("test_"):
+			_run(m["name"], "")
+	if ext != "":
+		_run("test_full_battle", ext)
+	print("OK %d・NG %d" % [ok, ng])
+	quit(1 if ng > 0 else 0)
+
+func _run(name: String, ext: String) -> void:
+	current = name + (" (外のサーバー)" if ext != "" else "")
+	offset = 0.0
+	clients.clear()
+	if ext == "":
+		server = RoomServer.new()
+		server.log_lines = false
+		server.listen(0, "127.0.0.1")
+		url = "ws://127.0.0.1:%d" % server.port()
+	else:
+		server = null
+		url = ext
+	call(name)
+	for c in clients:
+		c.net.close()
+	pump_for(0.1)
+	if server != null:
+		server.stop()
+
+# ---- 小道具 ----
+
+func check(cond: bool, what: String) -> void:
+	if cond:
+		ok += 1
+	else:
+		ng += 1
+		print("NG: %s — %s" % [current, what])
+
+func same(got, want, what: String) -> void:
+	check(got == want, "%s(出た %s / ほしい %s)" % [what, str(got), str(want)])
+
+func now() -> float:
+	return Time.get_ticks_msec() / 1000.0 + offset
+
+func pump() -> void:
+	if server != null:
+		server.poll(now())
+	for c in clients:
+		c.inbox.append_array(c.net.poll())
+	OS.delay_msec(2)
+
+func pump_for(sec: float) -> void:
+	var end := Time.get_ticks_msec() + int(sec * 1000)
+	while Time.get_ticks_msec() < end:
+		pump()
+
+func client(name: String) -> Cl:
+	var c := Cl.new()
+	c.name = name
+	c.net.open(url)
+	clients.append(c)
+	var end := Time.get_ticks_msec() + 3000
+	while not c.net.is_open() and Time.get_ticks_msec() < end:
+		pump()
+	check(c.net.is_open(), "%s がつながる" % name)
+	return c
+
+# 種類 t のメッセージが来るまで待って取り出す(来なければ {})
+func wait(c: Cl, t: String, sec := 3.0) -> Dictionary:
+	var end := Time.get_ticks_msec() + int(sec * 1000)
+	while true:
+		for i in c.inbox.size():
+			if c.inbox[i]["t"] == t:
+				var m: Dictionary = c.inbox[i]
+				c.inbox.remove_at(i)
+				return m
+		if Time.get_ticks_msec() >= end:
+			return {}
+		pump()
+	return {}
+
+func closed_soon(c: Cl, sec := 3.0) -> bool:
+	var end := Time.get_ticks_msec() + int(sec * 1000)
+	while not c.net.is_closed() and Time.get_ticks_msec() < end:
+		pump()
+	return c.net.is_closed()
+
+# 部屋を作って 2 人入るまで。[A, B, start(A), start(B)]
+func pair() -> Array:
+	var a := client("A")
+	var b := client("B")
+	a.net.create_room()
+	var room := wait(a, "room")
+	same(str(room.get("code", "")).length(), NetData.CODE_DIGITS, "あいことばは 4 けた")
+	b.net.join_room(room.get("code", ""))
+	var rb := wait(b, "room")
+	same(rb.get("seat"), 1, "入った人は席 1")
+	return [a, b, wait(a, "start"), wait(b, "start")]
+
+# 手札から決める簡単な AI(縫う → 生きている最初の敵、歩くは上下に 1 枚)
+static func pick(state: Dictionary, seat: int) -> Array:
+	var p: Dictionary = state["players"][seat]
+	var target := -1
+	for k in state["enemies"].size():
+		if state["enemies"][k]["hp"] > 0:
+			target = k
+			break
+	var out := []
+	var energy: int = p["energy"]
+	if p["hand"].has("aruku"):
+		out.append({"card": "aruku", "dir": Vector2i.UP if state["turn"] % 2 == 1 else Vector2i.DOWN})
+		energy -= 1
+	for c in p["hand"]:
+		if energy > 0 and c == "nuu" and target >= 0:
+			out.append({"card": "nuu", "target": target})
+			energy -= 1
+	return out
+
+# ---- テスト ----
+
+func test_full_battle() -> void:
+	var r := pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	var sa: Dictionary = r[2]
+	var sb: Dictionary = r[3]
+	check(not sa.is_empty() and not sb.is_empty(), "2 人そろうと 2 人に start が届く")
+	if sa.is_empty() or sb.is_empty():
+		return
+	same(var_to_str(sa["state"]), var_to_str(sb["state"]), "2 人に同じ状態")
+	check(not sa["state"].has("rng_state") and not sa["state"].has("seed"), "乱数の種は送らない")
+	check(not sa["state"]["players"][0].has("draw") and sa["state"]["players"][0].has("draw_count"), "山札の並びは送らない(枚数だけ)")
+	check(sa["state"]["players"][0]["pos"] is Vector2i, "場所は Vector2i に戻る")
+	same(sa["seconds_left"], float(Data.TURN_SECONDS), "持ち時間")
+	var state: Dictionary = sa["state"]
+	var turns := 0
+	while state["result"] == "" and turns < 30:
+		turns += 1
+		a.net.send_plays(state["turn"], pick(state, 0))
+		check(not wait(b, "decided").is_empty(), "相棒が決めたことが届く(%d)" % turns)
+		b.net.send_plays(state["turn"], pick(state, 1))
+		var ta := wait(a, "turn")
+		var tb := wait(b, "turn")
+		if ta.is_empty() or tb.is_empty():
+			check(false, "ターン %d の結果が届かない" % turns)
+			return
+		same(var_to_str(ta), var_to_str(tb), "2 人に同じ結果(%d)" % turns)
+		same(ta["resolved"], state["turn"], "解決したターンの番号")
+		check(ta["events"].size() > 0, "できごとがある(%d)" % turns)
+		if turns <= 3:
+			check(ta["state"]["turn"] == state["turn"] + 1 or ta["state"]["result"] != "", "ターンが進む(%d)" % turns)
+		state = ta["state"]
+	check(turns >= 3, "3 ターン以上つづいた(%d)" % turns)
+	check(state["result"] in ["win", "lose"], "勝ち負けまで行く(%s)" % state["result"])
+	if server != null:
+		same(server.rooms.size(), 0, "終わった部屋は消える")
+
+func test_join_bad_code() -> void:
+	var a := client("A")
+	a.net.join_room("12345")
+	same(wait(a, "error").get("why"), "no_room", "ない部屋には入れない")
+	a.net.join_room("0000" if server.rooms.is_empty() else "x")
+	same(wait(a, "error").get("why"), "no_room", "ない部屋には入れない(2)")
+
+func test_room_full() -> void:
+	var r := pair()
+	var c := client("C")
+	c.net.join_room(r[0].net.code)
+	same(wait(c, "error").get("why"), "room_full", "3 人目は入れない")
+
+func test_wrong_turn() -> void:
+	var r := pair()
+	r[0].net.send_plays(99, [])
+	same(wait(r[0], "error").get("why"), "wrong_turn", "ちがうターンの選択は受けない")
+	r[0].net.send_plays(1, [])
+	r[0].net.send_plays(1, [])
+	same(wait(r[0], "error").get("why"), "already_decided", "2 回目の決定は受けない")
+
+func test_timeout_is_pass() -> void:
+	var r := pair()
+	var a: Cl = r[0]
+	a.net.send_plays(1, [])
+	wait(r[1], "decided")
+	offset += Data.TURN_SECONDS + 1
+	var t := wait(a, "turn")
+	check(not t.is_empty(), "30 秒で時間切れ → ターンが進む")
+	var passed: Array = t.get("events", []).filter(func(e): return e["type"] == "pass" and e["who"] == 1)
+	same(passed.size(), 1, "出さなかった人は「何もしない」")
+
+func test_preview_relayed() -> void:
+	var r := pair()
+	r[0].net.send_preview([{"card": "nuu", "target": 0}])
+	var p := wait(r[1], "preview")
+	same(p.get("plays"), [{"card": "nuu", "target": 0}], "選んでいるカードが相棒に届く")
+
+func test_rejoin_within_time() -> void:
+	var r := pair()
+	var a: Cl = r[0]
+	var b: Cl = r[1]
+	var code: String = b.net.code
+	var token: String = b.net.token
+	b.net.close()
+	same(wait(a, "partner").get("status"), "left", "相棒が切れたと知らせる")
+	offset += NetData.REJOIN_SECONDS - 5
+	var c := client("B2")
+	c.net.code = code
+	c.net.token = "wrong"
+	c.net.rejoin()
+	same(wait(c, "error").get("why"), "bad_token", "合いかぎがちがえば戻れない")
+	c.net.token = token
+	c.net.rejoin()
+	same(wait(c, "room").get("seat"), 1, "同じ席に戻る")
+	var st := wait(c, "state")
+	check(st.has("state") and st["state"]["players"].size() == 2, "戻ったら今の状態が届く")
+	same(wait(a, "partner").get("status"), "back", "相棒が戻ったと知らせる")
+
+func test_rejoin_too_late() -> void:
+	var r := pair()
+	var b: Cl = r[1]
+	var code: String = b.net.code
+	var token: String = b.net.token
+	b.net.close()
+	wait(r[0], "partner")
+	offset += NetData.REJOIN_SECONDS + 1
+	same(wait(r[0], "closed").get("why"), "partner_timeout", "60 秒を過ぎたら部屋を閉じる")
+	var c := client("B2")
+	c.net.code = code
+	c.net.token = token
+	c.net.rejoin()
+	same(wait(c, "error").get("why"), "no_room", "閉じた部屋には戻れない")
+
+func test_broken_message_kicked() -> void:
+	var a := client("A")
+	a.net.ws.send_text("{こわれた")
+	same(wait(a, "error").get("why"), "bad_message", "こわれたメッセージ")
+	check(closed_soon(a), "こわれたメッセージで切る")
+	var b := client("B")
+	b.net.ws.send_text(JSON.stringify({"v": NetData.VERSION, "t": "select", "turn": 1, "plays": "x"}))
+	check(closed_soon(b), "形のおかしい選択で切る")
+	var c := client("C")
+	c.net.ws.send_text(JSON.stringify({"v": NetData.VERSION, "t": "dance"}))
+	check(closed_soon(c), "知らない種類で切る")
+
+func test_version_kicked() -> void:
+	var a := client("A")
+	a.net.ws.send_text(JSON.stringify({"v": NetData.VERSION + 1, "t": "create"}))
+	same(wait(a, "error").get("why"), "version", "版がちがう")
+	check(closed_soon(a), "版がちがえば切る")
+
+func test_flood_kicked() -> void:
+	var a := client("A")
+	for i in int(NetData.RATE_BURST) + 10:
+		a.net.send("ping")
+	same(wait(a, "error").get("why"), "too_many", "送りすぎ")
+	check(closed_soon(a), "送りすぎで切る")
+	var b := client("B")
+	b.net.ws.send_text("x".repeat(NetData.MAX_MSG_BYTES + 10))
+	same(wait(b, "error").get("why"), "too_big", "大きすぎ")
+	check(closed_soon(b), "大きすぎで切る")

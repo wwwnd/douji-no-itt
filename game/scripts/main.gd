@@ -1,52 +1,90 @@
 extends Control
-## サンプルのゲーム画面(ここを自分のゲームに置きかえる)。タイトルの「つづきから」「はじめから」で来る。
-## オープニングとのつなぎで、自分のゲームでも同じことをする所は 4 つ:
+## ゲームの本体の入口(タイトルの「ゲーム開始」で来る)。部屋の画面(scripts/room_screen.gd)→ 戦いの画面(scripts/battle/battle_screen.gd)
+## → 勝ち負け →「もう一度」で部屋の画面・「タイトルへ」でタイトル。
+## オープニングとのつなぎで、することは 4 つ(テンプレートの決まり):
 ##  1. Keys.ensure() を最初に呼ぶ(操作の割り当て)。
 ##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)を stop_now() で止める。
-##  3. SaveGame.start_mode("new" / "continue")を見て、始め方を決める。
+##  3. SaveGame.start_mode("new" / "continue")を見て、始め方を決める(いまは 1 戦だけなので、どちらも部屋の画面から)。
 ##  4. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で保存して終わる。
+## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join と --auto-code=ファイル(自動で部屋を作る・入る・カードを出す)/
+##   --auto-quit(勝ち負けが出たら終わる)/--local(通信なしで、手もとのルールと自動の相棒で 1 戦)/--shot=ファイル(勝ち負けで画面を撮る)/--shot-battle=ファイル(戦いの途中の画面)
 
 var settings: SettingsPanel
 var _fade: ColorRect
+var room: RoomScreen
+var battle: BattleScreen
+var _args := {}
 
 func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=", true, 1)
+		_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if _args.has("auto") or _args.has("local"): Gfx.no_save = true    # 自動の試しは設定を書かない・窓のまま
 	Keys.ensure()
 	var amb := get_node_or_null("/root/BootAmbience")   # Loading・タイトルの背景と環境音は、ゲームの中では出さない
 	if amb and amb.has_method("stop_now"): amb.call("stop_now")
 	Gfx.ensure_loaded(); I18n.set_lang(str(Gfx.settings.lang))   # 画面の字を作る前に言葉を決める
 	Gfx.apply(get_tree())                                         # 画質はゲームに入るときに当てる(タイトルでは当てない)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new(); bg.color = UiTheme.C_TITLE_BG_BOTTOM
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(bg)
-	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", UiTheme.GAP)
-	col.set_anchors_preset(Control.PRESET_CENTER)
-	col.grow_horizontal = Control.GROW_DIRECTION_BOTH; col.grow_vertical = Control.GROW_DIRECTION_BOTH
-	add_child(col)
-	var how := "はじめから始めました" if SaveGame.start_mode == "new" else "つづきから始めました"
-	if SaveGame.start_mode == "new": SaveGame.erase()
 	SaveGame.start_mode = "auto"
-	for t in [["ここからゲームが始まります", UiTheme.FS_TITLE, UiTheme.C_TEXT_ACCENT], [how, UiTheme.FS_BODY, UiTheme.C_TEXT],
-			["(サンプルの場面です。Esc でメニュー)", UiTheme.FS_SMALL, UiTheme.C_TEXT_SUB]]:
-		var l := UiTheme.label(t[0], t[1], t[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(l)
 	settings = SettingsPanel.new(); settings.in_game = true; add_child(settings)
 	settings.title_requested.connect(_to_title)
 	settings.quit_requested.connect(_quit)
-	settings.closed.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_HIDDEN)
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 でも保存してから終わる
 	_fade = ColorRect.new(); _fade.color = UiTheme.C_FADE     # 暗い所から明ける
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT); _fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_fade)
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.8)
+	if _args.has("local"): _start_local()
+	else: _open_room()
 	for arg in OS.get_cmdline_user_args():     # 試し用:--game-menu=秒 でメニューを開く/--game-title=秒 でタイトルに戻る
 		if arg.begins_with("--game-menu="):
 			get_tree().create_timer(float(arg.substr(12))).timeout.connect(settings.toggle)
 		if arg.begins_with("--game-title="):
 			get_tree().create_timer(float(arg.substr(13))).timeout.connect(_to_title)
 
+func _open_room() -> void:
+	room = RoomScreen.new()
+	room.auto = _args.get("auto", "")
+	room.auto_code_file = _args.get("auto-code", "")
+	room.started.connect(_start_battle)
+	room.back_requested.connect(_to_title)
+	add_child(room); move_child(room, 0)
+
+func _start_battle(net, seat: int, msg: Dictionary) -> void:
+	if room: room.queue_free(); room = null
+	battle = BattleScreen.new()
+	battle.auto = _args.has("auto") or _args.has("local")
+	battle.finished.connect(_battle_done)
+	battle.menu_requested.connect(settings.toggle)
+	add_child(battle); move_child(battle, 0)
+	battle.start(net, seat, msg)
+	if _args.has("auto-quit") or _args.has("shot"): _watch_result()
+	if _args.has("shot-battle"):      # 試し:戦いが始まって少しあとの画面
+		await get_tree().create_timer(float(_args.get("shot-battle-sec", "2.0"))).timeout
+		if battle: get_viewport().get_texture().get_image().save_png(_args["shot-battle"])
+
+func _start_local() -> void:
+	var LocalNet := load("res://scripts/battle/local_net.gd")
+	var n = LocalNet.new(int(_args.get("seed", "7")), 0)
+	_start_battle(n, 0, n.start_msg())
+
+func _watch_result() -> void:
+	while battle != null and battle.result_action == "":
+		await get_tree().create_timer(0.2).timeout
+	await get_tree().create_timer(0.8).timeout
+	if _args.has("shot"):
+		get_viewport().get_texture().get_image().save_png(_args["shot"])
+	print("AUTO RESULT ", battle.result_action if battle else "none")
+	if _args.has("auto-quit"): get_tree().quit(0 if battle and battle.result_action in ["win", "lose"] else 1)
+
+func _battle_done(action: String) -> void:
+	if battle: battle.queue_free(); battle = null
+	if action == "title": _to_title()
+	else: _open_room()
+
 func _save() -> void:
-	SaveGame.write({"sample": true})     # 自分のゲームでは、いまの場所と状態を入れる
+	SaveGame.write({"version": 1})     # いまは 1 戦だけ(持ちこす物はまだ無い)
 
 func _to_title() -> void:
 	_save()

@@ -2,6 +2,7 @@
 extends RefCounted
 
 const H = preload("res://tests/helpers.gd")
+const Data = preload("res://rules/data/battle_data.gd")
 
 func test_win_when_all_enemies_down(t) -> void:
 	var s := H.simple()
@@ -31,7 +32,7 @@ func test_one_down_not_lose(t) -> void:
 	var s2: Dictionary = r["state"]
 	H.give(s2, 0, ["nuu"])
 	var r2 := H.run(s2, [[{"card": "nuu", "target": 0}], []])
-	t.same(r2["state"]["enemies"][0]["hp"], 14, "倒れた人は何も出せない")
+	t.same(r2["state"]["enemies"][0]["hp"], Data.ENEMIES["kage_nezumi"]["hp"], "倒れた人は何も出せない")
 
 func test_no_change_after_end(t) -> void:
 	var s := H.simple()

@@ -111,7 +111,7 @@ static func enemies_act(s: Dictionary, rng: RandomNumberGenerator, events: Array
 				downs.append({"type": "player_down", "who": i})
 		events.append({"type": "enemy_attack", "enemy": k, "tiles": e["intent"], "hits": hits})
 		events.append_array(downs)
-		e["intent"] = EnemyAI.choose_intent(e, rng)
+		e["intent"] = EnemyAI.choose_intent(e, rng, s["players"], k)
 		events.append({"type": "intent", "enemy": k, "tiles": e["intent"]})
 	if s["players"].all(func(p): return p["hp"] <= 0):
 		s["result"] = "lose"

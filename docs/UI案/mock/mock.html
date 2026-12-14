@@ -440,8 +440,8 @@ function v1lobby() {
 }
 
 // ═════════════════ 案 2「タロットの扇」 ═════════════════
-function v2battle() {
-  const s = battleScene(389, 64, 250, 290, 460, 86);
+function v2battle(o = {}) {
+  const s = battleScene(389, 54, 236, 296, 476, 78);
   // 上:左に自分、右に相棒(左右対称でなく、相棒は小さめ)
   iconAt('doll', 50, 8, 36, P['me']).style.border = `2px solid ${P.ink}`;
   el('div', 'abs onsky lbl', { left: '92px', top: '6px', fontWeight: 700 }, 'ともし守り');
@@ -463,8 +463,9 @@ function v2battle() {
   thread([[ex + 14, ey + 26], [tx, ty - 4]], P['me'], 2, '2 4');
   enemyTag(s.rat, 6, 14, 14); enemyTag(s.sol, 8, 20, 20);
   // 手札:扇(下のまん中)
+  if (o.noHand) return s;
   const kinds = ['walk', 'lamp', 'lamp', 'shine', 'sew'];
-  kinds.forEach((k, i) => card(k, 262 + i * 60, 262 + Math.abs(i - 2) * 2, { w: 66, h: 92, rot: (i - 2) * 2, sel: i < 2, order: i === 0 ? '1' : i === 1 ? '2' : null }));
+  kinds.forEach((k, i) => card(k, 262 + i * 60, 276 + Math.abs(i - 2) * 1, { w: 64, h: 86, rot: (i - 2) * 2, sel: i < 2, order: i === 0 ? '1' : i === 1 ? '2' : null }));
   // 決定=丸いランタン(右下)
   const d = btn(717, 289, 80, 64, '<span style="font-size:var(--fs-l)">決定</span>', 'main');
   // 左下:山札・戻す
@@ -670,6 +671,64 @@ function cHowto() {
   btn(677, 297, 120, 56, 'つぎ', 'main');
 }
 F[0] = { map: cMap, reward: cReward, settings: cSettings, howto: cHowto };
+// ═════════════════ 案 2 の続き:待つ・切れた・負け ═════════════════
+function dim(a = .55) { return el('div', 'abs', { left: 0, top: 0, width: '844px', height: '390px', background: P.ink, opacity: a }); }
+function bigCard(x, y, w, h, num, title, rot = 0) { // タロットの大きな札(窓の代わり)
+  const c = el('div', 'abs', { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', background: P.paper, border: `3px solid ${P.ink}`, boxShadow: `0 4px 0 ${P.ink}`, transform: `rotate(${rot}deg)` });
+  el('div', 'abs', { left: x + 'px', top: (y + 8) + 'px', width: w + 'px', textAlign: 'center', fontSize: 'var(--fs-s)', letterSpacing: '3px', color: P['ink-soft'] }, num);
+  el('div', 'abs', { left: x + 'px', top: (y + h - 40) + 'px', width: w + 'px', height: '40px', borderTop: `2px solid ${P.ink}`, textAlign: 'center', lineHeight: '38px', fontSize: 'var(--fs-xl)', fontWeight: 700, letterSpacing: '4px' }, title);
+  return c;
+}
+function v2wait() {
+  const s = v2battle({ noHand: true });
+  // 出した札は 自分の人形の横に 伏せて重ねる(裏は同じ黒枠の模様)
+  const [ex, ey] = toPt(s.me);
+  [0, 1].forEach(i => el('div', 'abs', { left: (ex - 40 + i * 6) + 'px', top: (ey - 30 - i * 4) + 'px', width: '26px', height: '36px', background: P['sky-1'], border: `2px solid ${P.ink}`,
+    backgroundImage: `repeating-linear-gradient(45deg, ${P['sky-2']} 0 2px, transparent 2px 6px)` }));
+  // 残りの手札はうすく・下げる(押せない)
+  ['lamp', 'shine', 'sew'].forEach((k, i) => card(k, 322 + i * 60, 300, { w: 64, h: 86, tap: false, ghost: true }));
+  el('div', 'abs onsky', { left: '262px', top: '262px', width: '320px', textAlign: 'center', fontSize: 'var(--fs-m)' }, '札を出した ・ <b style="color:' + P.mate + '">針子</b> を待っています');
+  btn(717, 297, 80, 56, '<span style="font-size:var(--fs-s)">取り消す</span>', '');
+  // 相棒の札のうすい表示が「決めた」に変わる見本は相棒側に:点が 3 つ ゆっくり光る(ここでは 2 つ目)
+  const [mx, my] = toPt(s.mate);
+  el('div', 'abs num onsky', { left: (mx - 2) + 'px', top: (my - 80) + 'px', fontSize: 'var(--fs-l)' }, '・<span style="color:' + P.lantern + '">・</span>・');
+}
+function v2disc() {
+  v2battle({ noHand: true });
+  dim(.6);
+  bigCard(282, 26, 280, 300, '― 糸が きれた ―', 'まって いる', -1);
+    // 切れた糸(ドット)
+
+  el('div', 'abs', { left: 0, top: 0, width: '844px', height: '390px' }, `<svg width="844" height="390"><path d="M330,120 Q380,150 410,128" fill="none" stroke="${P.thread}" stroke-width="3" stroke-dasharray="3 3"/><path d="M436,136 Q470,160 512,122" fill="none" stroke="${P.thread}" stroke-width="3" stroke-dasharray="3 3"/></svg>`);
+  iconAt('doll', 300, 96, 36, P['me']).style.border = `2px solid ${P.ink}`;
+  const d = iconAt('doll', 510, 96, 36, P['paper-2']); d.style.border = `2px solid ${P['ink-soft']}`; d.style.opacity = .5;
+  el('div', 'abs lbl', { left: '300px', top: '158px', width: '244px', lineHeight: 1.7, textAlign: 'left' },
+    '針子 とのつながりが 切れました。<br>つなぎ直しています…<br>あと <span class="num" style="font-size:var(--fs-l)">47</span> 秒 待ちます。ターンの時間は 止まっています。');
+  btn(50, 305, 140, 48, 'やめて 戻る', '', { fontSize: 'var(--fs-m)' });
+  btn(677, 297, 120, 56, 'まつ', 'main');
+}
+function v2defeat() {
+  // 色がすべて あせる(夕暮れ→夜。もどった色は 0)
+  ['sky-0','sky-1','sky-2','sky-3','sky-4'].forEach((k, i) => P[k] = ['#1c2030','#262a3c','#34364a','#45455a','#56536a'][i]);
+  P['ground-1'] = '#3a384a'; P['ground-0'] = '#2c2b3a';
+  sky(250); ground(250);
+  // 2 人とも たおれている(横向き)
+  g.save(); g.translate(300, 262); g.rotate(-Math.PI / 2); g.globalAlpha = .8; sprite('tomoshi', 0, 0, 3); g.restore();
+  g.save(); g.translate(360, 262); g.rotate(-Math.PI / 2); g.globalAlpha = .8; sprite('hariko', 0, 0, 3); g.restore();
+  g.globalAlpha = 1;
+  // ランタンの火だけ 小さく残る(次の回への つなぎ)
+  glow(318, 250, 10, P['lantern']);
+  bigCard(482, 20, 232, 266, '― 一の階 ・ うすれた庭 ―', '夜が きた', 2);
+  el('div', 'abs', { left: '506px', top: '58px', width: '190px', fontSize: 'var(--fs-m)', lineHeight: 2 },
+    'たどりついた所 <span class="num">4 / 8</span><br>連携 <span class="num">6</span> 回<br>もどした色 <span class="num">3</span> マス<br>' +
+    `<span style="display:inline-block;margin-top:6px;padding:0 6px;background:${P.lantern};border:2px solid ${P.ink}">記憶のかけら <span class="num">+5</span></span>`);
+  el('div', 'abs onsky lbl', { left: '50px', top: '24px', width: '360px', lineHeight: 1.7 }, '2 人とも たおれた。<br>かけらで 新しい札や人形を 開けられます。');
+  btn(50, 305, 120, 48, 'メニュー', '', { fontSize: 'var(--fs-m)' });
+  btn(180, 305, 120, 48, 'かけらを 使う', '', { fontSize: 'var(--fs-s)' });
+  btn(657, 297, 140, 56, 'もう一度', 'main');
+}
+Object.assign(F[2], { wait: v2wait, disconnect: v2disc, defeat: v2defeat });
+
 
 document.fonts.load('16px Mincho').then(() => document.fonts.load('16px Hand')).then(() => document.fonts.load('16px Dot')).then(() => {
   g.imageSmoothingEnabled = false;

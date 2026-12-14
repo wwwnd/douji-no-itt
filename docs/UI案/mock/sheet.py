@@ -1,6 +1,6 @@
 from PIL import Image, ImageDraw, ImageFont
 import os
-os.chdir('/home/claude/douji-no-itt/docs/UI案/img')
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'img'))
 F=ImageFont.truetype('../mock/fonts/ShipporiMincho-Bold.ttf',40)
 names={1:'案1 挿絵と本文の欄',2:'案2 タロットの扇',3:'案3 糸でつなぐ見開き'}
 rows=[('battle','戦い'),('menu','メニュー'),('lobby','ロビー')]

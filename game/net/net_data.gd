@@ -3,6 +3,7 @@ extends RefCounted
 
 const VERSION := 1               # メッセージの形の版。変えたら上げる(ちがう版の客は切る)
 const PORT := 8910               # サーバーの WebSocket のポート(手もとの試し)
+const SERVER_URL := "ws://127.0.0.1:8910"  # 画面がつなぐサーバーの既定(変えるのはここだけ。試しは --server=…、ブラウザ版はページの ?server=…)
 const REJOIN_SECONDS := 60.0     # 切れた人が同じあいことばで戻れる時間
 const HANDSHAKE_SECONDS := 5.0   # つないでから WebSocket が開くまでの待ち
 const MAX_MSG_BYTES := 4096      # 1 通の大きさの上限(超えたら切る)

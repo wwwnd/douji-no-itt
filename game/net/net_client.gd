@@ -8,10 +8,25 @@ var ws := WebSocketPeer.new()
 var code := ""    # あいことば(room を受けたら入る)
 var seat := -1    # 自分の席(0 = ともし守り・1 = 針子)
 var token := ""   # 戻るときの合いかぎ(room を受けたら入る)
+var url := ""     # つないだ先(切れたときに同じ所へ戻る)
 
-func open(url: String) -> Error:
+const NetData = preload("res://net/net_data.gd")
+
+# つなぐ先:起動の引数 --server=ws://… > ブラウザ版のページの ?server=… > net_data.gd の SERVER_URL
+static func server_url() -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--server="):
+			return a.substr(9)
+	if OS.has_feature("web"):
+		var q = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('server') || ''", true)
+		if q is String and q != "":
+			return q
+	return NetData.SERVER_URL
+
+func open(to: String) -> Error:
+	url = to
 	ws = WebSocketPeer.new()
-	return ws.connect_to_url(url)
+	return ws.connect_to_url(to)
 
 func is_open() -> bool:
 	return ws.get_ready_state() == WebSocketPeer.STATE_OPEN

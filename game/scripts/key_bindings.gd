@@ -65,7 +65,8 @@ func spec_name(spec: String) -> String:
 		KEY_SHIFT: return "Shift"
 		KEY_ALT: return "Alt"
 		KEY_TAB: return "Tab"
-	var kc := DisplayServer.keyboard_get_keycode_from_physical(code)
+	# ブラウザ版の画面のしくみはこれを持たず、毎回エラーを出す → ブラウザでは物理キーの名前をそのまま使う
+	var kc: int = KEY_NONE if OS.has_feature("web") else DisplayServer.keyboard_get_keycode_from_physical(code)
 	var s := OS.get_keycode_string(kc if kc != KEY_NONE else code)
 	return s if s != "" else tr("キー %d") % code
 

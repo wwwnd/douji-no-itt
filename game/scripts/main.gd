@@ -13,7 +13,7 @@ extends Control
 ##   --auto-input=touch|keys(自動の手を、画面へのタッチ・キーボードの入力として送る。クロスプレイの試し)/--device=touch|pc(端末の種類を決め打ち)/
 ##   --auto-again(勝ち負けのあと「もう一度」を押し、2 戦目が始まったら --shot-again=ファイル を撮って終わる)/--lose(自動の手がわざと負ける。--local なら相棒も)/
 ##   --auto-stages=n(--auto-again のとき:n 戦目が始まるまで「次へ」「もう一度」と地図を押しつづける)/--stage=戦いの名前(--local のはじめ。chapter_data の BATTLES・"map2" = 2 章の地図)
-##   --fresh-cards(はじめての札の説明を全部もう一度出す)
+##   --fresh-cards(はじめての札の説明を全部もう一度出す)/--prologue(試しでも はじめの話を出す。自動の手は 1 行ずつ進める)/--fresh-story(見た話をわすれる)
 
 var settings: SettingsPanel
 var _wipe: ScreenWipe     # 画面の切り替わりの幕(scripts/fx/screen_wipe.gd)
@@ -21,6 +21,7 @@ var _covered := true
 var room: RoomScreen
 var battle: BattleScreen
 var run_screen: RunScreen
+var prologue: Prologue     # はじめの話(1 章の地図の上にかぶせる。scripts/ui/prologue.gd)
 var _args := {}
 var _round := 0
 
@@ -30,6 +31,7 @@ func _ready() -> void:
 		_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	if _args.has("auto") or _args.has("local"): Gfx.no_save = true    # 自動の試しは設定を書かない・窓のまま
 	if _args.has("fresh-cards") or _args.has("auto"): CardBook.forget()    # はじめての札の説明を全部出す(試しは毎回)
+	if _args.has("fresh-story") or _args.has("prologue"): StoryBook.forget()
 	Keys.ensure()
 	var amb := _amb()
 	if amb and _args.has("local"): amb.call("stop_now"); amb = null    # 戦いへ直接入る試しは、いまのまま止める
@@ -117,15 +119,44 @@ func _start_run(net, seat: int, msg: Dictionary) -> void:
 	run_screen.menu_requested.connect(settings.toggle)
 	add_child(run_screen); move_child(run_screen, 0)
 	run_screen.start(net, seat, msg)
-	Bgm.play(self, "explore")      # 地図・ごほうび・休む・店・ふしぎ
+	_drop_prologue()
+	var auto_any := _args.has("auto") or _args.has("local")
+	if Prologue.wanted(msg["run"]) and (_args.has("prologue") or not auto_any):
+		_open_prologue()          # 曲はタイトルのまま。読み終えたら地図の曲
+	else:
+		Bgm.play(self, "explore")      # 地図・ごほうび・休む・店・ふしぎ
 	_reveal()
 	print("AUTO RUN %s chapter %d" % [msg["run"]["phase"], int(msg["run"]["chapter"])])
 	if _args.has("shot-run") and str(msg["run"]["phase"]) == str(_args.get("shot-run-phase", "map")):
 		await get_tree().create_timer(1.0).timeout
 		if run_screen: get_viewport().get_texture().get_image().save_png(_args["shot-run"])
 
+## はじめの話を地図の上にかぶせる。地図は 2 人が同じマスを押すまで進まないので、読み終えた人は地図で相棒を待つ
+func _open_prologue() -> void:
+	prologue = Prologue.new()
+	var rs := run_screen
+	var was_auto := rs.auto
+	rs.auto = false           # 話のあいだは自動の手も止める
+	prologue.finished.connect(func(skipped: bool):
+		print("AUTO PROLOGUE %s" % ("skip" if skipped else "read"))
+		_drop_prologue()
+		if is_instance_valid(rs): rs.auto = was_auto
+		Bgm.play(self, "explore"))
+	add_child(prologue); move_child(prologue, 1)    # 地図(0)の上・メニューと幕の下
+	if was_auto: _auto_prologue(prologue)
+
+## 試し:1 行ずつ進める
+func _auto_prologue(p: Prologue) -> void:
+	while is_instance_valid(p) and not p.is_queued_for_deletion():
+		await get_tree().create_timer(0.4).timeout
+		if is_instance_valid(p): p.next()
+
+func _drop_prologue() -> void:
+	if prologue: prologue.queue_free(); prologue = null
+
 func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	print("[go] battle")
+	_drop_prologue()
 	_leave_title()
 	await _cover()
 	await BattleWarm.finish(self)     # 温め終わっていなければ、残りを幕の裏で
@@ -188,6 +219,7 @@ func _watch_rematch() -> void:
 func _battle_done(action: String) -> void:
 	var note := battle.leave_note if battle else (run_screen.leave_note if run_screen else "")
 	await _cover()
+	_drop_prologue()
 	if battle: battle.queue_free(); battle = null
 	if run_screen: run_screen.queue_free(); run_screen = null
 	if action == "title": _to_title()

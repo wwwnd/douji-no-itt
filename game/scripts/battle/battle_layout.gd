@@ -82,7 +82,12 @@ static func _layout(bs: BattleScreen) -> void:
 	# 横は左下のボタン(↶・山札)と右下の決定の列をよける(16:9・16:10 のパソコンでは盤が横で決まり、手前のすみのマスが決定に重なるため)
 	var col := maxf(bs.btn_deck.position.x + ss.x - side_px, dsz.x) + gap
 	var board_area := Rect2(side_px + col, T.px(T.BOARD_TOP_PT), R - side_px - col * 2.0, fan_top - T.px(T.BOARD_FAN_GAP_PT) - T.px(T.BOARD_TOP_PT))
-	bs.board.frame(board_area, Vector2(W, H))
+	# 奥の敵の頭:画面の上で見切れない・下地のない上の帯(自分・相棒)の真下なら その下へ(盤を小さく・見下ろしを上げる。マス 44 pt は守る)。
+	# まん中の残り秒は字に下地があるので、頭が重なってもよい(下地ごしに見え、字も読める)
+	var hg := T.px(T.BOARD_HEAD_GAP_PT)
+	var blocks := [_ink_rect([bs.me_face, bs.lbl_me, bs.me_hp, bs.lbl_me_hp, bs.lanterns, bs.lbl_energy, bs.lbl_block]).grow(hg),
+		_ink_rect([bs.btn_menu, bs.mate_face, bs.lbl_partner, bs.mate_hp, bs.lbl_mate_hp, bs.lbl_mate_state]).grow(hg)]
+	bs.board.frame(board_area, Vector2(W, H), -1.0, T.px(T.BOARD_HEAD_TOP_PT), blocks)
 	bs.set_meta("board_area", board_area)
 	# 左(自分の下・盤の左):見える物・相棒に聞く物・話してみよう(練習のステージ)
 	var br := bs.board.board_rect(Vector2(W, H))
@@ -118,6 +123,27 @@ static func _layout(bs: BattleScreen) -> void:
 	bs.lbl_keys.size = Vector2(maxf(dsz.x, T.px(T.KEY_HINT_W_PT)), kh)
 	bs.lbl_keys.position.y = bs.btn_decide.position.y - T.px(T.KEY_HINT_GAP_PT) - kh
 	bs._place_keys()
+
+## 物が じっさいに描く所を合わせた四角(字は字の幅だけ。箱の広い字の札で盤を小さくしすぎない)
+static func _ink_rect(list: Array) -> Rect2:
+	var out := Rect2()
+	var first := true
+	for c in list:
+		var r := (c as Control).get_rect()
+		if c is Label:
+			var l := c as Label
+			var w := 0.0
+			for line in l.text.split("\n"):
+				w = maxf(w, l.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x)
+			w = minf(w, r.size.x)
+			if w <= 0.0: continue
+			match l.horizontal_alignment:
+				HORIZONTAL_ALIGNMENT_RIGHT: r = Rect2(r.end.x - w, r.position.y, w, r.size.y)
+				HORIZONTAL_ALIGNMENT_CENTER: r = Rect2(r.position.x + (r.size.x - w) * 0.5, r.position.y, w, r.size.y)
+				_: r.size.x = w
+		if first: out = r; first = false
+		else: out = out.merge(r)
+	return out
 
 ## 扇のまん中の札の下のふち:いちばん外の札も(傾けた角まで)下の安全な場所の内に
 static func _fan_bottom(bs: BattleScreen) -> float:

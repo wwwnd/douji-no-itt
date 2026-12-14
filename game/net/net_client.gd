@@ -6,7 +6,7 @@ const Protocol = preload("res://net/protocol.gd")
 
 var ws := WebSocketPeer.new()
 var code := ""    # あいことば(room を受けたら入る)
-var seat := -1    # 自分の席(0 = ともし守り・1 = 針子)
+var seat := -1    # 自分の席(0 = ランタ・1 = ツムギ)
 var token := ""   # 戻るときの合いかぎ(room を受けたら入る)
 var url := ""     # つないだ先(切れたときに同じ所へ戻る)
 

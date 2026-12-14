@@ -9,7 +9,7 @@ const Deck = preload("res://rules/deck.gd")
 const EnemyAI = preload("res://rules/enemy_ai.gd")
 const Phases = preload("res://rules/battle_phases.gd")
 
-const DOLL_ORDER := ["tomoshi", "hariko"]  # プレイヤー 0 = ともし守り、1 = 針子
+const DOLL_ORDER := ["tomoshi", "hariko"]  # プレイヤー 0 = ランタ、1 = ツムギ
 
 # info:hp_rate(敵の HP の倍率)・fray(ほつれ)・safe・talk・script・gears・timed・relics・chapter・stage・stages・name・boss
 # carry:1 回の 2 人 [{doll, hp, max_hp, deck, next_block?}](無ければはじめの山札・HP 最大)

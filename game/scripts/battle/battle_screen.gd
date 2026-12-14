@@ -3,7 +3,7 @@ class_name BattleScreen
 ## 戦いの画面 — 案 2「タロットの扇」(docs/設計図/画面とボタン.md)。サーバーが正:選んだカードを送り、届いた {state, events} を見せるだけ。
 ##  まん中:3D の盤(横いっぱい。マスをタップしてねらう)/下のまん中:手札の扇/右下のはし:決定(決めたあとは「取り消す」)/
 ##  左下:↶ 戻す・山札/上:左に自分(顔・HP・力のランタン)とその下に「見える物・相棒に聞く物」、まん中にステージと残り秒、右に相棒とメニュー。
-##  見える情報は 2 人で分ける(rules/seat_view.gd。サーバーが席ごとに送る):ともし守り = 予告のマス/針子 = 次のダメージ・ねらう人・ほつれ。
+##  見える情報は 2 人で分ける(rules/seat_view.gd。サーバーが席ごとに送る):ランタ = 予告のマス/ツムギ = 次のダメージ・ねらう人・ほつれ。
 ##  見えない所は「?」。相棒の札は見えない(「選んでいる…」「✓ 決めた」だけ)。
 ##  盤の上(世界の UI):敵の頭の上に HP と次のダメージ(とねらう人・ほつれ)、予告のマスに敵の種類ごとの形の印、
 ##  自分の立つマスが予告なら受けるダメージの数。窓(勝ち負け・つながらない・山札)は大きなタロットの札。
@@ -266,7 +266,7 @@ func _handle(msg: Dictionary) -> void:
 
 func _apply_state_msg(msg: Dictionary) -> void:
 	state = msg["state"]
-	for e in state["enemies"]:     # 針子には予告のマスが来ない(見えない = 空)
+	for e in state["enemies"]:     # ツムギには予告のマスが来ない(見えない = 空)
 		if not e.has("intent"): e["intent"] = []
 	turn = int(msg.get("turn", state.get("turn", 1)))
 	turn_seconds = float(msg.get("turn_seconds", turn_seconds))
@@ -274,7 +274,7 @@ func _apply_state_msg(msg: Dictionary) -> void:
 	decided = msg.get("decided", [false, false]).duplicate()
 	plays.clear(); pending.clear(); partner_n = 0
 	_warned = -1; _ticked = -1
-	board.set_state(state)
+	if board.set_state(state): _layout()     # 敵の頭の高さが分かったら盤を置き直す(奥の敵が見切れない)
 	_refresh()
 	if state.get("result", "") != "": _show_result(state["result"])
 	else: _check_new_cards()
@@ -443,7 +443,7 @@ func _planned_pos(who: int, ps: Array) -> Vector2i:
 			if EnemyAI.inside(n) and _enemy_at(n) < 0: pos = n
 	return pos
 
-## そのマスに立つと敵の一撃で受けるダメージ(予告に入っている敵の合計)。数が見えない(ともし守り)なら -1
+## そのマスに立つと敵の一撃で受けるダメージ(予告に入っている敵の合計)。数が見えない(ランタ)なら -1
 func intent_damage_at(t: Vector2i) -> int:
 	var dmg := 0
 	for e in state["enemies"]:
@@ -452,7 +452,7 @@ func intent_damage_at(t: Vector2i) -> int:
 			dmg += int(e["dmg"])
 	return dmg
 
-## 敵の頭の札の 2 行目:針子は「次 8→あなた」(ねらいなし は「→どこか」・ためている「ため あと 1」・将軍「ねじを巻く」)/ともし守り(数が見えない)は「次 ?」
+## 敵の頭の札の 2 行目:ツムギは「次 8→あなた」(ねらいなし は「→どこか」・ためている「ため あと 1」・将軍「ねじを巻く」)/ランタ(数が見えない)は「次 ?」
 func next_text(e: Dictionary) -> String:
 	if not e.has("dmg"): return tr("次 ?")
 	if e.get("winding", false): return tr("ねじを巻く")
@@ -468,7 +468,7 @@ static func mark_of(e: Dictionary) -> int:
 static func shape_of(e: Dictionary) -> String:
 	return str(Data.ENEMIES[e["kind"]].get("shape", "circle"))
 
-## 針子だけ:頭の札の 3 行目(ねじまで あと n)
+## ツムギだけ:頭の札の 3 行目(ねじまで あと n)
 func wind_text(e: Dictionary) -> String:
 	if not e.has("wind_in") or e.get("winding", false) or int(e["wind_in"]) < 0: return ""
 	return tr("ねじまで あと %d") % int(e["wind_in"])

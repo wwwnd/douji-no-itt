@@ -46,11 +46,11 @@ const AMBIENT_ENERGY := 2.2
 const SUN_COLOR := Color(0.85, 0.55, 0.45)      # 沈みかけの日(奥の左から・弱い)
 const SUN_ENERGY := 1.9
 const SUN_ROT := Vector3(-14.0, -150.0, 0.0)    # 日の向き(度)
-const LANTERN_COLOR := Color(1.0, 0.62, 0.28)   # ともし守りのランタンの光(画面でただ 1 つの暖かい光)
+const LANTERN_COLOR := Color(1.0, 0.62, 0.28)   # ランタのランタンの光(画面でただ 1 つの暖かい光)
 const LANTERN_ENERGY := 2.2
 const LANTERN_RANGE := 3.2
 const LANTERN_PULSE := 0.04                      # 環境音の拍ごとに、ランタンが少しだけ明るくなる(0 = なし)
-const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)  # ともし守りの足もとから見たランタンの火の場所(向きは置いた向きで回る)
+const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)  # ランタの足もとから見たランタンの火の場所(向きは置いた向きで回る)
 const HALO_COLOR := Color(1.0, 0.60, 0.25)      # ランタンのまわりのにじみ(画面の上で足す)
 const HALO_SIZE := 0.05                          # にじみの大きさ(画面の高さに対して)
 const HALO_STRENGTH := 0.55
@@ -73,7 +73,7 @@ const GROUND_NEAR := {"x0": -6, "x1": 6, "z0": -3, "z1": 4, "scale": 1.0}
 const GROUND_FAR := {"x0": -11, "x1": 11, "z0": -9, "z1": -2, "scale": 2.4}
 
 # ---- 物 ----
-# key = GLB の名前・pos = 足もとの場所・rot = 向き(度)・s = 大きさ・glow = 光る所を光らせる(ランタンの火・ねずみの目)・lamp = 暖かい光を置く(ともし守りだけ)
+# key = GLB の名前・pos = 足もとの場所・rot = 向き(度)・s = 大きさ・glow = 光る所を光らせる(ランタンの火・ねずみの目)・lamp = 暖かい光を置く(ランタだけ)
 const PROPS := [
 	# 手前:人形 2 体(メニューのある画面のまん中を空けて、左右に)
 	{"key": "tomoshi_mori", "pos": Vector3(-1.9, 0.15, 2.4), "rot": 18.0, "s": 1.0, "glow": true, "lamp": true},

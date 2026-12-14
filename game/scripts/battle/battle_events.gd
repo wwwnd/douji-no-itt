@@ -43,7 +43,7 @@ static func _play_event(bs: BattleScreen, ev: Dictionary) -> float:
 			bs._refresh()
 			return T.EV_SHORT
 		"shift":
-			es[ev["enemy"]]["intent"] = ev.get("intent", [])     # 針子には新しいマスは来ない
+			es[ev["enemy"]]["intent"] = ev.get("intent", [])     # ツムギには新しいマスは来ない
 			Sfx.play(bs, "shine")
 			bs.board.fx_tiles("shine", es[ev["enemy"]]["intent"])
 			bs._log(bs.tr("%s が予告をずらした") % bs.tr(bs._doll_name(ev["who"])))

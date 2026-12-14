@@ -1,4 +1,4 @@
-# 見える情報を 2 人で分けた画面を並べて撮る:同じ場面(同じ種・同じステージ)の「ともし守りの画面」(左)と「針子の画面」(右)。
+# 見える情報を 2 人で分けた画面を並べて撮る:同じ場面(同じ種・同じステージ)の「ランタの画面」(左)と「ツムギの画面」(右)。
 # 上の段 = ステージ 1(練習・時間なし)、下の段 = ステージ 3(秒あり)。スマホ 844×390 pt の大きさ。
 #   xvfb-run -a godot --path game --rendering-driver opengl3 --resolution 1688x780 res://tests/split_shot.tscn -- --out=/tmp/split
 # 一覧 <out>/sheet.png・1 枚ずつ <out>/split_s<ステージ>_<席>.png
@@ -42,5 +42,5 @@ func _ready() -> void:
 		im.resize(w, h, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(im, Rect2i(0, 0, w, h), Vector2i((i % 2) * (w + 8), (i / 2) * (h + 8)))
 	sheet.save_png(out + "/sheet.png")
-	print("一覧 %s/sheet.png(左 = ともし守り・右 = 針子/上 = ステージ 1・下 = ステージ 3)" % out)
+	print("一覧 %s/sheet.png(左 = ランタ・右 = ツムギ/上 = ステージ 1・下 = ステージ 3)" % out)
 	get_tree().quit(0)

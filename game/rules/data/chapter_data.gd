@@ -4,20 +4,20 @@ extends RefCounted
 
 # ---- 戦いの組み合わせ ----
 # lineup = 敵の並び(hp を書くとその数。奥の列のまん中 (2, 0) は残り秒の札に隠れるので使わない)・fray = ほつれ・safe = 練習(HP が 1 より下がらない)
-# talk = 上に出す「話してみよう」(席 0 ともし守り・席 1 針子)・gears = 歯車のマスの数(2 章)
+# talk = 上に出す「話してみよう」(席 0 ランタ・席 1 ツムギ)・gears = 歯車のマスの数(2 章)
 # script = 筋書き(1 章のボスの前まで。ターンごと):hand = 引く札(席ごと)・at = 予告の中心(敵の番号 → マス か 人の番号)・fray = ほつれの敵・talk
 # gift = この戦いの前に山札に入る札(席ごと。はじめて手札に出たとき説明の窓)・unlock = 勝ったあとのごほうびに出るようになる札
 const BATTLES := {
 	"c1_first": {"name": "はじめの一歩", "fray": false, "safe": true,
 		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(2, 1), "hp": 30}],
-		"talk": ["光るマスを針子に伝えよう", "ダメージの数とねらう人を伝えよう"],
+		"talk": ["光るマスをツムギに伝えよう", "ダメージの数とねらう人を伝えよう"],
 		"script": [
 			{"hand": [["aruku", "aruku", "tomosu", "tomosu", "tomosu"], ["aruku", "aruku", "nuu", "tomosu", "tomosu"]], "at": {0: 0},
-				"talk": ["光る列から 上へ 1 歩 にげよう。針子にも「上へ」と伝えて", "「次 8」を伝えて、どこへ歩くか聞こう。縫うで攻撃も"]},
+				"talk": ["光る列から 上へ 1 歩 にげよう。ツムギにも「上へ」と伝えて", "「次 8」を伝えて、どこへ歩くか聞こう。縫うで攻撃も"]},
 			{"hand": [["tomosu", "tomosu", "tomosu", "aruku", "aruku"], ["nuu", "tomosu", "tomosu", "aruku", "aruku"]], "at": {0: 1},
-				"talk": ["またねらわれた。灯すの守り 5 で ダメージが へる", "針子も灯すで守れる。縫うも 1 枚"]},
+				"talk": ["またねらわれた。灯すの守り 5 で ダメージが へる", "ツムギも灯すで守れる。縫うも 1 枚"]},
 			{"hand": [["nuu", "nuu", "tomosu", "aruku", "tomosu"], ["nuu", "nuu", "nuu", "aruku", "tomosu"]], "at": {0: 0},
-				"talk": ["針子と同じ敵を縫うと 1.5 倍(連携)", "ともし守りと同じ敵を縫おう(連携 1.5 倍)"]},
+				"talk": ["ツムギと同じ敵を縫うと 1.5 倍(連携)", "ランタと同じ敵を縫おう(連携 1.5 倍)"]},
 		],
 		"unlock": ["kakeashi", "itoakari", "nuitome"]},
 	"c1_second": {"name": "はじめの戦い", "fray": true, "safe": true,
@@ -26,16 +26,16 @@ const BATTLES := {
 		"talk": ["どちらを照らすか相談しよう", "ほつれた敵を 2 人で縫おうと伝えよう"],
 		"script": [
 			{"hand": [["terasu", "tomosu", "tomosu", "aruku", "aruku"], ["aruku", "nuu", "nuu", "tomosu", "aruku"]], "at": {0: Vector2i(1, 4), 1: Vector2i(3, 3)}, "fray": 0,
-				"talk": ["照らすで ねずみの列を 上へずらそう。兵隊の十字は針子に", "ほつれの敵は縫うが 2 倍。十字にいるなら 左へ"]},
+				"talk": ["照らすで ねずみの列を 上へずらそう。兵隊の十字はツムギに", "ほつれの敵は縫うが 2 倍。十字にいるなら 左へ"]},
 			{"hand": [["terasu", "tomosu", "nuu", "tomosu", "aruku"], ["nuu", "nuu", "nuu", "aruku", "tomosu"]], "at": {0: 1, 1: 0}, "fray": 1,
-				"talk": ["照らすか歩くで よけよう。ほつれは針子に聞く", "ほつれは兵隊。ともし守りにも伝えて 2 人で縫おう"]},
+				"talk": ["照らすか歩くで よけよう。ほつれはツムギに聞く", "ほつれは兵隊。ランタにも伝えて 2 人で縫おう"]},
 			{"hand": [["nuu", "nuu", "tomosu", "terasu", "aruku"], ["nuu", "nuu", "nuu", "tomosu", "aruku"]], "at": {0: 0, 1: 1}, "fray": 0,
 				"talk": ["のこりを 2 人で縫おう", "ほつれの敵を ねらおう"]},
 		],
 		"unlock": ["rounokabe", "matsuri", "hitoyasumi"]},
 	"c1_moth": {"name": "蛾とインク", "fray": true, "safe": true,
 		"lineup": [{"kind": "shimi_moth", "pos": Vector2i(0, 1)}, {"kind": "ink_hand", "pos": Vector2i(2, 1)}, {"kind": "shimi_moth", "pos": Vector2i(4, 1)}],
-		"talk": ["インクの手のマスは 2 ターン光る。いつ来るか針子に聞こう", "「ため あと 1」= 次のターンは来ない。ともし守りに伝えよう"],
+		"talk": ["インクの手のマスは 2 ターン光る。いつ来るかツムギに聞こう", "「ため あと 1」= 次のターンは来ない。ランタに伝えよう"],
 		"script": [
 			{"at": {0: 0, 1: 1, 2: 1}, "fray": 1,
 				"talk": ["インクの手の 3×3 は 2 ターン光る。蛾は 1 マスずつ とぶ", "インクの手は「ため」。次のターンは来ない、と伝えよう"]},
@@ -50,7 +50,7 @@ const BATTLES := {
 		"unlock": ["yuragi"]},
 	"c1_boss": {"name": "ねずみの王さま", "fray": true, "boss": "king",
 		"lineup": [{"kind": "rat_king", "pos": Vector2i(0, 1)}, {"kind": "rat_king", "pos": Vector2i(2, 1)}, {"kind": "rat_king", "pos": Vector2i(4, 1)}],
-		"talk": ["しっぽのマス(光る輪)を針子に伝えよう。そこで攻撃すると切れる", "つながっている間は 1 体が まとめてたたく。しっぽを切ろう"]},
+		"talk": ["しっぽのマス(光る輪)をツムギに伝えよう。そこで攻撃すると切れる", "つながっている間は 1 体が まとめてたたく。しっぽを切ろう"]},
 	"c2_patrol": {"name": "見回り", "fray": true, "gears": 2,
 		"lineup": [{"kind": "sabi_heitai", "pos": Vector2i(0, 0)}, {"kind": "wind_dog", "pos": Vector2i(2, 1)}, {"kind": "sabi_heitai", "pos": Vector2i(4, 0)}]},
 	"c2_dance": {"name": "踊り場", "fray": true, "gears": 2,

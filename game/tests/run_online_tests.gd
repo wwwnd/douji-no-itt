@@ -247,20 +247,20 @@ static func _deep_has(v, key: String) -> bool:
 			if _deep_has(x, key): return true
 	return false
 
-# 席ごとに送られる物を確かめる(ともし守り = マスだけ・針子 = 数とねらう人とほつれだけ・相手の手札なし)
+# 席ごとに送られる物を確かめる(ランタ = マスだけ・ツムギ = 数とねらう人とほつれだけ・相手の手札なし)
 func _check_seat_body(m: Dictionary, seat: int, what: String) -> void:
 	var st: Dictionary = m["state"]
 	var evs: Array = m.get("events", [])
 	check(not st["players"][1 - seat].has("hand") and st["players"][1 - seat].has("hand_count"), "%s:相手の手札は送らない(席 %d)" % [what, seat])
 	check(st["players"][seat].has("hand"), "%s:自分の手札は届く(席 %d)" % [what, seat])
 	if seat == 0:
-		check(not _deep_has(st, "dmg") and not _deep_has(st, "aim") and not _deep_has(st, "fray"), "%s:ともし守りに dmg・aim・ほつれを送らない" % what)
-		check(not _deep_has(evs, "dmg") and not _deep_has(evs, "aim"), "%s:ともし守りのできごとに dmg・aim が無い" % what)
+		check(not _deep_has(st, "dmg") and not _deep_has(st, "aim") and not _deep_has(st, "fray"), "%s:ランタに dmg・aim・ほつれを送らない" % what)
+		check(not _deep_has(evs, "dmg") and not _deep_has(evs, "aim"), "%s:ランタのできごとに dmg・aim が無い" % what)
 	else:
-		check(not _deep_has(st, "intent"), "%s:針子に予告のマスを送らない" % what)
-		check(evs.filter(func(e): return e["type"] in ["intent", "shift"]).all(func(e): return not e.has("tiles") and not e.has("intent")), "%s:針子のできごとに予告のマスが無い" % what)
-		check(st["enemies"].all(func(e): return e["hp"] <= 0 or (e.has("dmg") and e.has("aim"))), "%s:針子に次のダメージとねらう人" % what)
-		check(st.has("fray"), "%s:針子にほつれ" % what)
+		check(not _deep_has(st, "intent"), "%s:ツムギに予告のマスを送らない" % what)
+		check(evs.filter(func(e): return e["type"] in ["intent", "shift"]).all(func(e): return not e.has("tiles") and not e.has("intent")), "%s:ツムギのできごとに予告のマスが無い" % what)
+		check(st["enemies"].all(func(e): return e["hp"] <= 0 or (e.has("dmg") and e.has("aim"))), "%s:ツムギに次のダメージとねらう人" % what)
+		check(st.has("fray"), "%s:ツムギにほつれ" % what)
 	for e in evs:
 		if e["type"] == "draw" and e["who"] != seat:
 			check(not e.has("cards"), "%s:相手の引いた札は送らない" % what)
@@ -375,7 +375,7 @@ func test_chapter_one_flow() -> void:
 			same(m[0]["turn_seconds"], 0, "1 章の戦いは時間なし(%s)" % st["kind"])
 			same(server.rooms[code]["deadline"], INF, "1 章の戦いは締め切りなし(%s)" % st["kind"])
 			if st["kind"] == "boss":
-				check(st.has("tails") and not m[1]["state"].has("tails") and m[1]["state"].get("tail_count", 0) > 0, "ボス:しっぽのマスはともし守りだけ・針子は数だけ")
+				check(st.has("tails") and not m[1]["state"].has("tails") and m[1]["state"].get("tail_count", 0) > 0, "ボス:しっぽのマスはランタだけ・ツムギは数だけ")
 				same(m[0]["state"]["enemies"].size(), 3, "ねずみの王さまは 3 体")
 			m = end_battle(a, b, "win")
 			continue
@@ -449,7 +449,7 @@ func test_preview_relayed() -> void:
 	r[0].net.send("preview", {"plays": [{"card": "nuu", "target": 0}]})
 	check(closed_soon(r[0]), "札を送る古い preview は切る")
 
-# 席ごとに送る物(始まり):ともし守り = マス・針子 = 数とねらう人とほつれ
+# 席ごとに送る物(始まり):ランタ = マス・ツムギ = 数とねらう人とほつれ
 func test_seat_views_at_start() -> void:
 	var r := pair()
 	to_battle(r[0].net.code, "c1_second")
@@ -465,7 +465,7 @@ func test_seat_views_at_start() -> void:
 	_check_seat_body(st, 1, "戻ったときの状態")
 	_check_seat_body(r[3], 1, "始まり")
 	_check_seat_body(r[2], 0, "始まり")
-	check(r[2]["state"]["enemies"].all(func(e): return e["intent"].size() > 0), "ともし守りに予告のマス")
+	check(r[2]["state"]["enemies"].all(func(e): return e["intent"].size() > 0), "ランタに予告のマス")
 
 func test_rejoin_within_time() -> void:
 	var r := pair()

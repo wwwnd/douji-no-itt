@@ -43,3 +43,22 @@ func test_newer_version_does_not_crash(t) -> void:
 	var d := SaveFile.read(P, Gfx.VERSION, Gfx._migrate)
 	t.check(d.get("lang") == "ja", "新しい版で書いた物も、知っている項目は読める")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(P))
+
+func test_seen_story_shape(t) -> void:
+	t.check(StoryBook._migrate({"prologue": true}, 0)["seen"].has("prologue"), "版のない形({話: true})は seen に移る")
+	t.check(StoryBook._migrate({"seen": {"prologue": true}}, 1)["seen"].has("prologue"), "今の版はそのまま")
+
+func test_prologue_only_at_first_map(t) -> void:
+	var Run := preload("res://rules/run.gd")
+	StoryBook.forget()
+	var run := Run.new_run(5)
+	t.check(Prologue.wanted(run), "1 章のはじめの地図で、まだ見ていなければ はじめの話を出す")
+	t.check(not Prologue.wanted(Run.new_run(5, 2)), "2 章からは出さない")
+	var moved := run.duplicate(true); moved["visited"] = [0]; moved["at"] = 0
+	t.check(not Prologue.wanted(moved), "地図を進んだあとは出さない")
+	var was := Gfx.no_save
+	Gfx.no_save = true
+	StoryBook.mark(Prologue.KEY)
+	t.check(not Prologue.wanted(run), "見たら次の回からは出さない")
+	Gfx.no_save = was
+	StoryBook.forget()

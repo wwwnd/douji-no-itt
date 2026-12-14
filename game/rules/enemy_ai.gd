@@ -53,7 +53,7 @@ static func choose_intent(enemy: Dictionary, rng: RandomNumberGenerator, players
 static func prepare(enemy: Dictionary, rng: RandomNumberGenerator, players: Array, slot: int,
 		seed_value: int, turn: int, s: Dictionary = {}) -> void:
 	var info: Dictionary = Data.ENEMIES[enemy["kind"]]
-	if info.has("wind"):   # ねじを巻くターン:攻撃しない(予告なし)。のこりのターンは針子だけに見える
+	if info.has("wind"):   # ねじを巻くターン:攻撃しない(予告なし)。のこりのターンはツムギだけに見える
 		var w: int = info["wind"]
 		enemy["winding"] = turn % w == 0
 		enemy["wind_in"] = (w - turn % w) % w

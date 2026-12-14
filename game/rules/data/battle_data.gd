@@ -8,14 +8,14 @@ const TURN_SECONDS_CHOICES := [20, 30, 45]   # 部屋を作る人が選べる 1 
 const HAND_SIZE := 5          # 毎ターン引く枚数
 const ENERGY := 3             # 毎ターンの力(カードに使う量。画面の呼び方は battle_theme.gd の WORD_POWER)
 const COMBO_RATE := 1.5       # 2 人で同じ敵を攻撃したときの倍率(切り捨て)
-const FRAY_RATE := 2          # ほつれ:毎ターン敵 1 体(種で決める)が、その回だけ「縫う」をこの倍で受ける(連携の 1.5 倍とは重ねない)。針子だけに見える
-const DAMAGE_ROLL := [-2, 0, 2]   # 敵の次のダメージ = 敵の damage + この中の 1 つ(種で決める)。針子だけに見える
+const FRAY_RATE := 2          # ほつれ:毎ターン敵 1 体(種で決める)が、その回だけ「縫う」をこの倍で受ける(連携の 1.5 倍とは重ねない)。ツムギだけに見える
+const DAMAGE_ROLL := [-2, 0, 2]   # 敵の次のダメージ = 敵の damage + この中の 1 つ(種で決める)。ツムギだけに見える
 
 # カード。cost = 使う力。doll = 持てる人形(tomoshi / hariko / any)。rare = 稀さ(start はじめ / common 並 / rare 宝。ごほうびに出る割合は chapter_data の RARE_WEIGHT)
 # up = 1 枚強くした(休む・できごと)ときに上書きする数字。カードの名前に「+」が付く(例 "nuu+")。exhaust = この戦いで 1 回だけ(使うと戦いの間は消える)
 # kind:move(steps マス動く)/guard(守り block。share = となりの相棒にも)/shift(敵 1 体の予告を tiles マスずらす)/attack(damage。hits 回・stop = その敵はこのターン攻撃しない・row = ねらった敵と同じ横の列の敵みんな)
-#  /swap(相棒と場所を入れかえる。移動の段)/heal(HP をもどす)/guard_all(2 人とも守り)/clear(自分のまわり radius マスの予告を消す。守りの段・ともし守りが見るマス)
-# 見える物の分け方と合わせる:ともし守りの札はマス(予告)をいじる・守る。針子の札は数(ダメージ・ねらう人・ほつれ)を見て攻める
+#  /swap(相棒と場所を入れかえる。移動の段)/heal(HP をもどす)/guard_all(2 人とも守り)/clear(自分のまわり radius マスの予告を消す。守りの段・ランタが見るマス)
+# 見える物の分け方と合わせる:ランタの札はマス(予告)をいじる・守る。ツムギの札は数(ダメージ・ねらう人・ほつれ)を見て攻める
 const CARDS := {
 	"aruku": {"name": "歩く", "cost": 1, "kind": "move", "steps": 1, "doll": "any", "rare": "start", "up": {"cost": 0}},
 	"kakeashi": {"name": "かけ足", "cost": 1, "kind": "move", "steps": 2, "doll": "any", "rare": "common", "up": {"cost": 0}},
@@ -57,12 +57,12 @@ static func has_card(id) -> bool:
 # 人形 2 体。deck = はじめの山札 10 枚(1 章のはじめは歩く・灯す・縫うだけ。照らすは 1 章の 2 戦目でもらう = chapter_data)
 # fill = ごほうび・店の札が足りないときにうめる札(前から順に。1 つ目は候補が 0 枚のときの 1 枚)
 const DOLLS := {
-	"tomoshi": {"name": "ともし守り", "hp": 30, "start": Vector2i(1, 4),
+	"tomoshi": {"name": "ランタ", "hp": 30, "start": Vector2i(1, 4),
 		"deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "tomosu", "tomosu",
 			"terasu", "nuu", "nuu"],
 		"first_deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "tomosu", "tomosu", "nuu", "nuu", "nuu"],
 		"fill": ["tomosu", "aruku", "terasu"]},
-	"hariko": {"name": "針子", "hp": 30, "start": Vector2i(3, 4),
+	"hariko": {"name": "ツムギ", "hp": 30, "start": Vector2i(3, 4),
 		"deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu",
 			"nuu", "nuu", "nuu", "nuu", "nuu"],
 		"first_deck": ["aruku", "aruku", "aruku", "tomosu", "tomosu", "nuu", "nuu", "nuu", "nuu", "nuu"],
@@ -72,8 +72,8 @@ const DOLLS := {
 # 敵。intent = 予告の形(row 横 1 列 / rows2 横 2 列 / cross 十字 / cross2 十字 2 つ / x ななめ × / box 3×3 / col 縦 1 列 / cols2 縦 2 列 / ring 自分のまわり 8 マス)
 # aim_rate = 予告の中心を「生きている人のマス」にする割合(0.0〜1.0。ほかは盤のどこか)
 # mark = 盤の予告の模様(0 しま / 1 格子)・shape = 形の印(circle 丸 / square 四角 / triangle 三角 / diamond ひし形 / star 星 / hex 六角)。色だけで分けない
-# move = 攻撃のあと動く(hop 1 マスとぶ / dash 予告の列へ走る / approach ねらう人へ 1 マス)。every = 何ターンに 1 回攻撃するか(ためるあいだも予告は同じ。ためる数は針子だけに見える)
-# size = 何マス四方(2 = 2×2)。wind = ねじを巻くまでのターン(そのターンは攻撃しない・2 人で連携すると WIND_RATE 倍。のこりは針子だけに見える)
+# move = 攻撃のあと動く(hop 1 マスとぶ / dash 予告の列へ走る / approach ねらう人へ 1 マス)。every = 何ターンに 1 回攻撃するか(ためるあいだも予告は同じ。ためる数はツムギだけに見える)
+# size = 何マス四方(2 = 2×2)。wind = ねじを巻くまでのターン(そのターンは攻撃しない・2 人で連携すると WIND_RATE 倍。のこりはツムギだけに見える)
 # king = しっぽでつながる(chapter_data のボス)。gold = たおしたときの糸巻き(ごほうび)
 const ENEMIES := {
 	"kage_nezumi": {"name": "影ねずみ", "hp": 30, "damage": 8, "intent": "row", "aim_rate": 0.5, "mark": 0, "shape": "circle"},
@@ -89,7 +89,7 @@ const ENEMIES := {
 }
 const WIND_RATE := 2          # ねじを巻くターンに 2 人で同じ敵を攻撃したときの倍率(連携の 1.5 倍のかわり。ほつれとも重ねない)
 const KING_TIE_RATE := 1.0    # しっぽでつながっている間:先頭の 1 体が 生きている体の数 × damage × これ でたたく
-const KING_TAILS := [[Vector2i(1, 1), Vector2i(1, 2), Vector2i(0, 2)], [Vector2i(3, 1), Vector2i(3, 2), Vector2i(4, 2)]]   # しっぽの先が出るマス(毎ターン種で 1 つずつ。ともし守りだけに見える)
+const KING_TAILS := [[Vector2i(1, 1), Vector2i(1, 2), Vector2i(0, 2)], [Vector2i(3, 1), Vector2i(3, 2), Vector2i(4, 2)]]   # しっぽの先が出るマス(毎ターン種で 1 つずつ。ランタだけに見える)
 const GEAR_BOSS_TILES := 8    # ぜんまい将軍の HP が半分を切ると、歯車のマスがこの数まで広がる
 const SAFE_HP := 1            # 練習(筋書き)の戦いでは HP がこれより下がらない(しおりが糸でつなぎとめる)
 

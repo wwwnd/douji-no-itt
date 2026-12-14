@@ -118,9 +118,9 @@ func _battle(ts: String) -> void:
 	await _frames(3)
 	_ok(b.lbl_stage.text.begins_with("2 章"), "上に「2 章 n/m」(%s)" % b.lbl_stage.text)
 	_ok(b.timed() and b.timer_bar.visible, "2 章は残り秒の数と棒")
-	_ok(b.lbl_see.text.contains("光るマス") and b.lbl_unknown.text.begins_with("?") and b.lbl_ask.text == "相棒に聞こう", "ともし守り:見える物と「? … 相棒に聞こう」(%s / %s)" % [b.lbl_see.text, b.lbl_unknown.text])
-	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1] == "次 ?"), "ともし守り:敵の次のダメージは「次 ?」(%s)" % [b.world.tag_texts])
-	_ok(b.state["enemies"].all(func(e): return not e.has("dmg") and not e.has("aim")) and not b.state.has("fray"), "ともし守りの画面に数・ねらう人・ほつれが届いていない")
+	_ok(b.lbl_see.text.contains("光るマス") and b.lbl_unknown.text.begins_with("?") and b.lbl_ask.text == "相棒に聞こう", "ランタ:見える物と「? … 相棒に聞こう」(%s / %s)" % [b.lbl_see.text, b.lbl_unknown.text])
+	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1] == "次 ?"), "ランタ:敵の次のダメージは「次 ?」(%s)" % [b.world.tag_texts])
+	_ok(b.state["enemies"].all(func(e): return not e.has("dmg") and not e.has("aim")) and not b.state.has("fray"), "ランタの画面に数・ねらう人・ほつれが届いていない")
 	# 選ぶ前:扇の 5 枚・決定・戻す・山札・メニュー
 	scr = "戦い・選ぶ前" + sfx
 	_ok(b.fan_cards().size() == 5, "扇の札が 5 枚とも押せる(%d)" % b.fan_cards().size())
@@ -197,7 +197,7 @@ func _battle(ts: String) -> void:
 	var me_pos: Vector2i = b.state["players"][0]["pos"]
 	b.state["enemies"][0]["intent"] = [me_pos]
 	b._refresh(); await _frames(2)
-	_ok(b.world.dmg_text == "-?" and b.intent_damage_at(me_pos) < 0, "ともし守り:自分のマスが予告なら「-?」(数は相棒に聞く)(%s)" % b.world.dmg_text)
+	_ok(b.world.dmg_text == "-?" and b.intent_damage_at(me_pos) < 0, "ランタ:自分のマスが予告なら「-?」(数は相棒に聞く)(%s)" % b.world.dmg_text)
 	# 時間切れの前の知らせ(字と小さな動き。色だけにしない)
 	scr = "戦い・残り秒" + sfx
 	b.seconds_left = 9.5; b._refresh_timer()
@@ -244,19 +244,19 @@ func _battle(ts: String) -> void:
 	await _battle_practice(sfx)
 	Gfx.settings.text_size = "small"
 
-## 針子の画面:予告のマスは見えない(盤に印なし)。敵の頭に「次 n→だれ」とほつれ。相棒の札は見えない
+## ツムギの画面:予告のマスは見えない(盤に印なし)。敵の頭に「次 n→だれ」とほつれ。相棒の札は見えない
 func _battle_hariko(sfx: String) -> void:
 	var net := LocalNet.new(7, 1, "c2_march")
 	var b := BattleScreen.new()
 	add_child(b)
 	b.start(net, 1, net.start_msg())
 	await _frames(3)
-	scr = "戦い・針子" + sfx
-	_ok(b.state["enemies"].all(func(e): return e["intent"].is_empty()), "針子の画面に予告のマスが届いていない")
-	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1].begins_with("次 ") and l[1].contains("→") and not l[1].contains("?")), "針子:敵の頭に次のダメージとねらう人(%s)" % [b.world.tag_texts])
-	_ok(b.world.tag_texts.filter(func(l): return l.size() == 3 and l[2].begins_with("ほつれ")).size() == 1, "針子:ほつれの敵が 1 体(字で)")
-	_ok(b.lbl_unknown.text.begins_with("? 光るマス") and b.lbl_see.text.contains("ダメージ"), "針子:見える物と「? 光るマス」(%s)" % b.lbl_unknown.text)
-	_ok(b.world.dmg_text == "", "針子:自分のマスのダメージは出さない(マスが見えない)")
+	scr = "戦い・ツムギ" + sfx
+	_ok(b.state["enemies"].all(func(e): return e["intent"].is_empty()), "ツムギの画面に予告のマスが届いていない")
+	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1].begins_with("次 ") and l[1].contains("→") and not l[1].contains("?")), "ツムギ:敵の頭に次のダメージとねらう人(%s)" % [b.world.tag_texts])
+	_ok(b.world.tag_texts.filter(func(l): return l.size() == 3 and l[2].begins_with("ほつれ")).size() == 1, "ツムギ:ほつれの敵が 1 体(字で)")
+	_ok(b.lbl_unknown.text.begins_with("? 光るマス") and b.lbl_see.text.contains("ダメージ"), "ツムギ:見える物と「? 光るマス」(%s)" % b.lbl_unknown.text)
+	_ok(b.world.dmg_text == "", "ツムギ:自分のマスのダメージは出さない(マスが見えない)")
 	_check_controls(b.tappables()); _check_fonts(b)
 	await _shot("battle_hariko" + sfx)
 	b.queue_free()

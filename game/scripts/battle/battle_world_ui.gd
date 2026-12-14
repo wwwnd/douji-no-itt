@@ -1,8 +1,8 @@
 # 戦いの画面の、盤の上の UI(世界の UI)。BattleScreen.WorldUi の名前で使える
 extends RefCounted
 
-## 盤の上の UI(世界の UI):敵の頭の上の HP と次のダメージ(針子だけ数・ねらう人・ほつれ。ともし守りは「?」)/
-## 予告のマスの敵ごとの形の印(ともし守りだけ)/自分の立つマスの受けるダメージ/自分の動く先への点線。相棒の札とねらう先は出さない
+## 盤の上の UI(世界の UI):敵の頭の上の HP と次のダメージ(ツムギだけ数・ねらう人・ほつれ。ランタは「?」)/
+## 予告のマスの敵ごとの形の印(ランタだけ)/自分の立つマスの受けるダメージ/自分の動く先への点線。相棒の札とねらう先は出さない
 class WorldUi extends Control:
 	var screen: BattleScreen
 	var partner_rects: Array = []   # 点検のテストが見る:相棒の札の四角(いつも空)・糸の本数・いちばん小さい字(px)・自分のマスのダメージの字・敵の札の字
@@ -24,7 +24,7 @@ class WorldUi extends Control:
 			var cw := BattleTheme.px(BattleTheme.KEY_CURSOR_W_PT)
 			draw_polyline(q, BattleTheme.C_INK, cw + 4.0, true)
 			draw_polyline(q, BattleTheme.C_KEY_CURSOR, cw, true)
-		# 予告のマスの形の印(横 1 列の敵 = 丸・十字の敵 = 四角)。2 体が重なるマスは横に並べる
+		# 予告のマスの形の印(横 1 列の敵 = 丸・十字の敵 = 四角)。マスの右手前のすみ(立つ物の顔に重ねない)。2 体が重なるマスは横に並べる
 		var mk := BattleTheme.px(BattleTheme.INTENT_MARK_PT)
 		for k in es.size():
 			var e: Dictionary = es[k]
@@ -33,9 +33,9 @@ class WorldUi extends Control:
 				var both := false
 				for k2 in es.size():
 					if k2 != k and es[k2]["hp"] > 0 and es[k2]["intent"].has(t): both = true
-				var p := s.board.to_screen(BoardView.tile_world(t), sz) + Vector2((mk * 0.7) * (-1 if BattleScreen.mark_of(e) == 0 else 1) if both else 0.0, 0)
+				var p := s.board.to_screen(BoardView.tile_world(t) + BattleTheme.INTENT_MARK_AT, sz) + Vector2((mk * 1.05) * (-1 if BattleScreen.mark_of(e) == 0 else 0) if both else 0.0, 0)
 				_shape(p, mk, BattleScreen.mark_of(e), BattleScreen.shape_of(e))
-		# しっぽのマス(輪)・歯車のマス(矢印)— ともし守りだけに来る。字もそえる(色だけにしない)
+		# しっぽのマス(輪)・歯車のマス(矢印)— ランタだけに来る。字もそえる(色だけにしない)
 		for t in s.state.get("tails", []):
 			if t == null: continue
 			var p := s.board.to_screen(BoardView.tile_world(t), sz)
@@ -47,7 +47,7 @@ class WorldUi extends Control:
 			draw_line(p, q, BattleTheme.C_INK, 6.0); draw_line(p, q, BattleTheme.C_TAG_MATE, 3.0)
 			draw_circle(q, 4.0, BattleTheme.C_TAG_MATE)
 			_small(p + Vector2(0, mk * 1.1), tr("歯車"))
-		# 敵の頭の上の札:1 行目 形の印・HP/2 行目 次のダメージ(とねらう人)/3 行目 ほつれ(針子だけ)
+		# 敵の頭の上の札:1 行目 形の印・HP/2 行目 次のダメージ(とねらう人)/3 行目 ほつれ(ツムギだけ)
 		var fsz := BattleTheme.fs(BattleTheme.FS_SMALL_PT)
 		small_px = fsz
 		for k in es.size():

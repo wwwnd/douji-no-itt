@@ -242,7 +242,7 @@ static func enemies_act(s: Dictionary, rng: RandomNumberGenerator, events: Array
 			events.append({"type": "intent", "enemy": k, "tiles": e["intent"], "dmg": e.get("dmg", 0), "aim": e.get("aim", -1),
 				"wait": e.get("wait", 0), "wind_in": e.get("wind_in", -1)})
 
-# 歯車のマス:乗っている人と敵(1 マスの敵)は 1 マス流れる(盤の外・ふさがったマスには流れない)。マスはともし守りだけに見える
+# 歯車のマス:乗っている人と敵(1 マスの敵)は 1 マス流れる(盤の外・ふさがったマスには流れない)。マスはランタだけに見える
 static func _push_gears(s: Dictionary, events: Array) -> void:
 	for g in s.get("gears", []):
 		var to: Vector2i = g["pos"] + g["dir"]

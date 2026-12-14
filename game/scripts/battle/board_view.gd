@@ -30,6 +30,7 @@ var _kick := 0.0
 var _last_down := Vector2i(2, 2)   # 最後にたおした敵のマス(色がもどる所)
 var _marks := {}                  # Vector2i → MeshInstance3D
 var _center := C.BOARD_CENTER_DEFAULT
+var heads: Array[Vector3] = []    # 敵の形の上の すみ(世界の点)。動く敵は奥の列に来たときの点。frame() が頭が切れない広さにする
 var _zoom := 1.0                  # 1 より大きいと盤が小さく見える(frustum を広げる)
 var _mat_plain: ShaderMaterial
 var _mat_glow: ShaderMaterial
@@ -69,33 +70,89 @@ func fit(aspect: float, real_h: int = 0) -> void:
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 	_apply_frustum()
 
-## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。
+## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。敵の頭(heads)は head_top(画面の座標)より下、
+## 上の帯の物(blocks:画面の四角)の真下に来る頭は その物より下に(スマホで奥の敵が見切れない・上の帯に隠れない)。
 ## 見下ろしは CAM_PITCH_MIN(顔が見える)から始め、いちばん奥のマスの高さが min_tile(画面の座標)に届かなければ 2 度ずつ上げる
-func frame(area: Rect2, screen: Vector2, min_tile: float = -1.0) -> void:
+func frame(area: Rect2, screen: Vector2, min_tile: float = -1.0, head_top: float = -1.0, blocks: Array = []) -> void:
 	if min_tile < 0.0: min_tile = BattleTheme.px(BattleTheme.TAP_MIN_PT) * screen.y / BattleTheme.BASE_H
 	var pitch := C.CAM_PITCH_MIN
+	var best := pitch; var best_h := -1.0
 	while true:
 		_place_cam(pitch)
-		_fit_area(area, screen)
-		if tile_min_size(Vector2i(0, 0), screen).y >= min_tile or pitch >= C.CAM_PITCH_MAX: break
+		_fit_area(area, screen, head_top, blocks)
+		var th := tile_min_size(Vector2i(0, 0), screen).y
+		if th >= min_tile: return
+		if th > best_h: best_h = th; best = pitch
+		if pitch >= C.CAM_PITCH_MAX: break
 		pitch = minf(pitch + 2.0, C.CAM_PITCH_MAX)
+	_place_cam(best)       # どの角度でも届かない:いちばん大きく見える角度
+	_fit_area(area, screen, head_top, blocks)
 
 func _place_cam(pitch_deg: float) -> void:
 	var dist := C.CAM_POS.distance_to(C.CAM_LOOK)
 	var a := deg_to_rad(pitch_deg)
 	cam.look_at_from_position(C.CAM_LOOK + Vector3(0, sin(a), cos(a)) * dist, C.CAM_LOOK, Vector3.UP)
 
-func _fit_area(area: Rect2, screen: Vector2) -> void:
+func _fit_area(area: Rect2, screen: Vector2, head_top: float = -1.0, blocks: Array = []) -> void:
 	_zoom = 1.0
 	_center = area.get_center() / screen
 	_apply_frustum()
 	for k in 6:
-		var r := board_rect(screen)
+		var r := _fit_rect(screen, area.position.y, head_top, blocks)
 		_zoom *= maxf(r.size.x / area.size.x, r.size.y / area.size.y)
 		_apply_frustum()
-		r = board_rect(screen)
+		r = _fit_rect(screen, area.position.y, head_top, blocks)
 		_center += (area.get_center() - r.get_center()) / screen
 		_apply_frustum()
+
+## 収める四角:盤 + 敵の頭(頭は 盤の置き場所の上 area_top から、head_top か 真上の物の下 までは はみ出してよい。head_top < 0 は頭を見ない)
+func _fit_rect(screen: Vector2, area_top: float, head_top: float, blocks: Array) -> Rect2:
+	var r := board_rect(screen)
+	if head_top < 0.0: return r
+	for p in heads:
+		var sp := to_screen(p, screen)
+		var limit := head_top
+		for b in blocks:
+			if sp.x >= (b as Rect2).position.x and sp.x <= (b as Rect2).end.x: limit = maxf(limit, (b as Rect2).end.y)
+		var y := sp.y + area_top - limit
+		if y < r.position.y: r = Rect2(r.position.x, y, r.size.x, r.end.y - y)
+	return r
+
+## 敵の形の上の すみを覚える(set_state で敵を作ったとき)。動く敵(move)は奥の列に来ても切れないよう奥の列の点も。変わったら true
+func _measure_heads(s: Dictionary) -> bool:
+	var pts: Array[Vector3] = []
+	var back_z := tile_world(Vector2i(0, 0)).z
+	for k in enemies.size():
+		var e: Dictionary = s["enemies"][k]
+		var mover: bool = Data.ENEMIES.get(e["kind"], {}).has("move")
+		for n in _mesh_nodes(enemies[k]):
+			var vi := n as VisualInstance3D
+			var bb := vi.get_aabb()
+			var xf := enemies[k].transform * _body(enemies[k]).transform
+			var rel := _rel_xform(vi, enemies[k])
+			for i in 8:
+				var p := xf * rel * bb.get_endpoint(i)
+				if p.y < C.TILE_TOP + 0.3: continue
+				pts.append(p)
+				if mover: pts.append(Vector3(p.x, p.y, p.z - enemies[k].position.z + back_z))
+	var changed := pts.size() != heads.size()
+	heads = pts
+	return changed
+
+static func _mesh_nodes(n: Node) -> Array:
+	var out := []
+	if n is MeshInstance3D: out.append(n)
+	for c in n.get_children(): out += _mesh_nodes(c)
+	return out
+
+## 体(_body)から見た 形の置き方(木の中の transform を かけ合わせる。木の外でも使える)
+static func _rel_xform(n: Node3D, actor: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != _body(actor):
+		if cur is Node3D: xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
 
 func _apply_frustum() -> void:
 	if cam == null: return
@@ -148,7 +205,9 @@ func board_rect(screen: Vector2) -> Rect2:
 	return r.merge(tile_rect(Vector2i(Data.BOARD_W - 1, 0), screen))
 
 # ---- 置く ----
-func set_state(s: Dictionary) -> void:
+## 置く。敵をはじめて作ったときに頭の高さが変わったら true(BattleScreen が置き方をやり直す)
+func set_state(s: Dictionary) -> bool:
+	var made := dolls.is_empty()
 	if dolls.is_empty():
 		var i := 0
 		for p in s["players"]:
@@ -188,6 +247,7 @@ func set_state(s: Dictionary) -> void:
 		var cells := []
 		for g in s["gears"]: cells.append(g["pos"])
 		set_gear_tiles(cells)
+	return made and _measure_heads(s)
 
 ## しっぽでつながる敵(ENEMIES の king。ねずみの王さま 3 体):x の順に 左 = 家来・まん中 = 王冠の王さま・右 = 家来
 ## (家来は GLB の kind + "_side"・左右反転。しっぽが王さまの方へ)。{敵の番号: GLB の kind}

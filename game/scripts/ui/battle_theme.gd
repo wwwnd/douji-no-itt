@@ -53,6 +53,8 @@ const LANTERN_PT := 12.0         # 力のランタン 1 つ
 const TIMER_BAR_PT := Vector2(120, 4)  # 残り秒のろうそくの棒
 const TOP_PLATE_PAD_PT := 4.0    # 残り秒・「ターン n」の字の下地のゆとり(奥の敵の頭が字にかかっても読める)
 const BOARD_TOP_PT := 42.0       # 盤の置き場所の上(残り秒の棒の下)
+const BOARD_HEAD_TOP_PT := 8.0   # 奥の敵の頭の上の端は ここより下(画面の上で見切れない)
+const BOARD_HEAD_GAP_PT := 2.0   # 上の帯の物の真下に来る頭は、その物の下から このすき間をあける
 const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
 const CARD_PT := Vector2(64, 86) # 手札 1 枚
 const CARD_GAP_PT := 8.0         # 扇の札どうしの間(押せる物の間 8 pt)
@@ -73,6 +75,7 @@ const THREAD_DOT_PT := 2.0       # 点線の糸:点の大きさと間(pt)
 const THREAD_GAP_PT := 4.0
 const ENEMY_TAG_PT := Vector2(40, 16)      # 敵の頭の上の HP の札
 const INTENT_MARK_PT := 13.0     # 予告のマスに置く敵の形の印(色覚:色でなく形で分ける)
+const INTENT_MARK_AT := Vector3(0.27, 0.0, 0.28)   # 印を置く所(マスのまん中から。右手前のすみ:立つ人形・敵の顔に重ねない。左手前は受けるダメージの札)
 const HIT_EDGE_FRAC := 0.08      # 自分が受けたとき:画面のふちの幅(画面に対して)
 const HIT_EDGE_A := 0.25         # その強さ
 const HIT_EDGE_SEC := 0.3
@@ -134,6 +137,13 @@ const EV_MAX := 0.6              # 1 つのできごとの見せる時間の上�
 const FLOAT_SEC := 0.55
 const NOTE_SEC := 2.5            # 勝ち負けのあと「相棒が出た」を見せてから部屋の画面へ
 
+# ---- はじめの話(scripts/ui/prologue.gd・黒地に 1 行ずつ) ----
+const PROLOGUE_FS_PT := 17.0            # 話の字
+const PROLOGUE_LINE_GAP_PT := 10.0      # 行の間
+const PROLOGUE_FADE_SEC := 1.4          # 1 行が浮かぶ秒(動きを減らす:すぐ)
+const PROLOGUE_RISE_PT := 6.0           # 浮かぶときに上がる量
+const PROLOGUE_SKIP_PT := Vector2(88, 44)   # 右下の「とばす」
+
 # ---- 呼び方(英語は i18n.gd) ----
 const WORD_POWER := "力"         # カードに使う量。上の帯「力 3/3」と札の「力 1」の両方がこれ(英語 Power)
 
@@ -163,6 +173,7 @@ const C_PANEL := Color(0.07, 0.065, 0.11, 0.94)     # 窓
 const C_PANEL_BORDER := Color(0.42, 0.40, 0.48)
 const C_DIM := Color(0.02, 0.02, 0.05, 0.70)        # 窓の後ろを暗く
 const C_SCREEN_BG := Color(0.06, 0.055, 0.09)       # 部屋の画面の下地(タイトルの 3D の世界が無いとき)
+const C_PROLOGUE_BG := Color(0.0, 0.0, 0.0)          # はじめの話の黒地
 const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.55)  # タイトルの世界の上に部屋を出すときの うす暗さ(字を読めるように)
 const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.78)   # あいことばを打つ・伝えるとき
 
@@ -251,6 +262,7 @@ const CONTRAST_PAIRS := [
 	["C_TEXT_BAD", "C_SCREEN_BG", 4.5], ["C_INK", "C_PAPER", 4.5], ["C_INK_SUB", "C_PAPER", 4.5],
 	["C_INK_BAD", "C_PAPER", 4.5], ["C_TEXT_HI", "C_DMG_TAG", 4.5], ["C_TEXT", "C_ENEMY_TAG", 4.5],
 	["C_TEXT_WARM", "C_ENEMY_TAG", 4.5], ["C_TIMER_LOW", "C_BAND", 3.0],
+	["C_TEXT", "C_PROLOGUE_BG", 4.5], ["C_TEXT_SUB", "C_PROLOGUE_BG", 4.5],
 ]
 
 ## 色の差(WCAG)。半とうめいの下地は C_SCREEN_BG の上に重ねてはかる(いちばん明るい所では字に影がつく)

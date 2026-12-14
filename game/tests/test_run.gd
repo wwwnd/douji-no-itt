@@ -93,7 +93,7 @@ func test_gift_terasu_in_second(t) -> void:
 	_both(run, "0"); _win(run); _both(run, "skip")
 	_both(run, "1")
 	t.check(run["players"][0]["deck"].has("terasu"), "2 戦目で照らすが入る")
-	t.check(not run["players"][1]["deck"].has("terasu"), "針子には入らない")
+	t.check(not run["players"][1]["deck"].has("terasu"), "ツムギには入らない")
 
 func test_treasure_rest(t) -> void:
 	var run := Run.new_run(8)

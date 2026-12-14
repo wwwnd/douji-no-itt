@@ -1,6 +1,6 @@
 # 見える情報を 2 人で分ける:サーバーが席ごとに送る物をここでふるい分ける(ずるができないよう、見えない物は送らない)。
-#  席 0 ともし守り:マスが見える(敵の予告 intent・王さまのしっぽ tails・歯車 gears)。数は見えない(次のダメージ dmg・ねらう人 aim・ほつれ fray・ためる wait・ねじ wind_in)。
-#  席 1 針子:数が見える(dmg・aim・fray・wait・wind_in・しっぽの本数・歯車の数)。マスは見えない。
+#  席 0 ランタ:マスが見える(敵の予告 intent・王さまのしっぽ tails・歯車 gears)。数は見えない(次のダメージ dmg・ねらう人 aim・ほつれ fray・ためる wait・ねじ wind_in)。
+#  席 1 ツムギ:数が見える(dmg・aim・fray・wait・wind_in・しっぽの本数・歯車の数)。マスは見えない。
 #  2 人とも:相棒の手札は枚数(hand_count)だけ。起きた結果(当たり・ダメージ・動き)は同じ。
 # 手もとの試し(--local・auto_player・balance_sim)は全部見える状態で動いてよい。
 extends RefCounted

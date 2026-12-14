@@ -93,10 +93,10 @@ func _deep_has(v, key: String) -> bool:
 func test_seat0_sees_tiles_only(t) -> void:
 	var s := Setup.new_battle(2)
 	var v := SeatView.state_for(s, 0)
-	t.check(not _deep_has(v, "dmg"), "ともし守りに次のダメージを送らない")
-	t.check(not _deep_has(v, "aim"), "ともし守りにねらう人を送らない")
-	t.check(not _deep_has(v, "fray"), "ともし守りにほつれを送らない")
-	t.check(v["enemies"].all(func(e): return e["intent"].size() > 0), "ともし守りに予告のマスを送る")
+	t.check(not _deep_has(v, "dmg"), "ランタに次のダメージを送らない")
+	t.check(not _deep_has(v, "aim"), "ランタにねらう人を送らない")
+	t.check(not _deep_has(v, "fray"), "ランタにほつれを送らない")
+	t.check(v["enemies"].all(func(e): return e["intent"].size() > 0), "ランタに予告のマスを送る")
 	t.check(not v["players"][1].has("hand") and v["players"][1]["hand_count"] == 5, "相棒の手札は枚数だけ")
 	t.same(v["players"][0]["hand"], s["players"][0]["hand"], "自分の手札は見える")
 	t.check(s["enemies"][0].has("dmg") and s["players"][1].has("hand"), "元の状態は書きかえない")
@@ -104,9 +104,9 @@ func test_seat0_sees_tiles_only(t) -> void:
 func test_seat1_sees_numbers_only(t) -> void:
 	var s := Setup.new_battle(2)
 	var v := SeatView.state_for(s, 1)
-	t.check(not _deep_has(v, "intent"), "針子に予告のマスを送らない")
-	t.check(v["enemies"].all(func(e): return e.has("dmg") and e.has("aim")), "針子に次のダメージとねらう人")
-	t.same(v.get("fray"), s["fray"], "針子にほつれ")
+	t.check(not _deep_has(v, "intent"), "ツムギに予告のマスを送らない")
+	t.check(v["enemies"].all(func(e): return e.has("dmg") and e.has("aim")), "ツムギに次のダメージとねらう人")
+	t.same(v.get("fray"), s["fray"], "ツムギにほつれ")
 	t.check(not v["players"][0].has("hand") and v["players"][0]["hand_count"] == 5, "相棒の手札は枚数だけ")
 	t.same(v["players"][1]["hand"], s["players"][1]["hand"], "自分の手札は見える")
 
@@ -115,10 +115,10 @@ func test_events_for_seat(t) -> void:
 	H.give(s, 0, ["terasu"])
 	var r := H.run(s, [[{"card": "terasu", "target": 0, "dir": Vector2i.LEFT}], []])
 	var e1 := SeatView.events_for(r["events"], 1)
-	t.check(not _deep_has(e1, "intent") and e1.filter(func(e): return e["type"] == "intent").all(func(e): return not e.has("tiles")), "針子のできごとに予告のマスが無い")
-	t.check(e1.any(func(e): return e["type"] == "shift"), "照らした事は針子にも届く")
+	t.check(not _deep_has(e1, "intent") and e1.filter(func(e): return e["type"] == "intent").all(func(e): return not e.has("tiles")), "ツムギのできごとに予告のマスが無い")
+	t.check(e1.any(func(e): return e["type"] == "shift"), "照らした事はツムギにも届く")
 	var e0 := SeatView.events_for(r["events"], 0)
-	t.check(e0.filter(func(e): return e["type"] == "intent").all(func(e): return e.has("tiles")), "ともし守りには新しい予告")
+	t.check(e0.filter(func(e): return e["type"] == "intent").all(func(e): return e.has("tiles")), "ランタには新しい予告")
 	for who in 2:
 		var mine := SeatView.events_for(r["events"], who)
 		for e in mine:

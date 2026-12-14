@@ -19,9 +19,9 @@ const STRIPE_A_STRONG := 0.85    # 設定「予告の模様を濃く」のとき
 
 # ---- カメラ:盤をななめ上から。画面の左に寄せるのは frustum のずらし(ゆがませない) ----
 const CAM_POS := Vector3(0.0, 10.5, 11.7)   # 見下ろし約 42 度(人形の顔と体が見える。見直し #2・MOTHER 2 の斜め見下ろし)
-## 盤が小さく置かれたときは、奥のマスが押せる高さ(44 pt)になるまで 見下ろしの角度を上げる(この範囲で。度)
+## 盤が小さく置かれたとき(スマホ・奥の敵の頭をよけたとき)は、奥のマスが押せる高さ(44 pt)になるまで 見下ろしの角度を上げる(この範囲で。度)
 const CAM_PITCH_MIN := 42.0
-const CAM_PITCH_MAX := 60.0
+const CAM_PITCH_MAX := 68.0
 const CAM_LOOK := Vector3(0.0, 0.0, 0.3)
 const CAM_FOV := 30.0
 const CAM_NEAR := 0.5

@@ -54,7 +54,7 @@ const BG_NOTEX_HAZE := Color(0.03, 0.03, 0.035)   # 同じく、もやの色
 
 # ---- 5. 環境音(Loading からタイトルまで続く) ----
 const AMBIENCE := "res://boot/sample_amb.ogg"   # つなぎ目のない輪の音(Ogg Vorbis)
-const AMBIENCE_DB := 0.0                        # 音の大きさ(dB)
+const AMBIENCE_DB := -80.0                      # 音の大きさ(dB)。-80 = 聞こえない(作者 2026-12-14「ローディングのゴーーーを消して」。拍は画面の脈に使うので音の輪は残す)
 
 # ---- 6. フォント ----
 const FONT_DISPLAY := "res://fonts/NotoSans-VF.ttf"       # 大きな英字(題名・「Loading」)

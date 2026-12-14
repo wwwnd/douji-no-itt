@@ -82,7 +82,7 @@ const C_BAR_BG := Color(0.03, 0.03, 0.035, 0.72)    # 溝
 const C_BAR_LINE := Color(0.58, 0.59, 0.62, 0.85)   # 細い枠
 const C_BAR_OUTER := Color(0, 0, 0, 0.65)           # 枠の外の黒いふち
 # タイトル
-const C_TITLE_DIM := Color(0, 0, 0, 0.32)           # 動く背景の上にかける暗さ(まん中だけ。強さは a)
+const C_TITLE_DIM := Color(0, 0, 0, 0.18)           # 動く背景の上にかける暗さ(まん中だけ。強さは a)
 const C_TITLE_BG_TOP := Color(0.10, 0.10, 0.105)    # 背景の部品が無いとき(場面だけ試すとき)の下地・上
 const C_TITLE_BG_BOTTOM := Color(0.03, 0.03, 0.035) # 同じく・下
 # 設定の窓(タイトルの Settings・ゲーム中のメニュー)

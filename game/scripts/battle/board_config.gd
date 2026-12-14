@@ -5,8 +5,8 @@ extends RefCounted
 
 const MODEL_DIR := "res://assets/3d/"
 const PIX_H := 360               # 縦のドット数(横は画面の形で広げる)
-const COLOR_LEVELS := 7.0        # 1 色あたりの段(盤の印が読めるよう、タイトルより 1 段多い)
-const DITHER := 0.6
+const COLOR_LEVELS := 12.0        # 1 色あたりの段(タイトルと同じ。点々のざらつきを減らす)
+const DITHER := 0.0
 const SATURATION := 0.88
 const VIGNETTE := 0.45
 const SHADE_BANDS := 4.0
@@ -55,7 +55,7 @@ const EDGE_W := 0.028            # 縁の太さ(m。縦 360 ドットで約 1 �
 ## 地平の夕日のにじみ(盤のうしろの空)
 const HORIZON_GLOW := Color(0.20, 0.09, 0.06)
 ## ランタンのゆらぎ(火の明るさが ゆっくり ゆれる。「おさえる」の設定では止める)
-const LANTERN_FLICKER := 0.10                   # ±10 %
+const LANTERN_FLICKER := 0.04                   # ±4 %(ディザの点がちかちかしないよう小さく)
 const LANTERN_FLICKER_SEC := Vector2(0.8, 1.3)  # 波の長さ(点滅でなく、ゆるい波)
 const HALO_SIZE := 0.9                           # ランタンのまわりの光の輪(世界の大きさ)
 const HALO_A := 0.55

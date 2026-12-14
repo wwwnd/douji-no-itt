@@ -7,6 +7,7 @@ extends RefCounted
 const Data = preload("res://rules/data/battle_data.gd")
 const Deck = preload("res://rules/deck.gd")
 const Phases = preload("res://rules/battle_phases.gd")
+const EnemyAI = preload("res://rules/enemy_ai.gd")
 
 const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
@@ -76,4 +77,5 @@ static func _end_turn(s: Dictionary, rng: RandomNumberGenerator, events: Array) 
 		Deck.draw(p, Data.HAND_SIZE, rng, events, i)
 		p["energy"] = Data.ENERGY
 	s["turn"] += 1
+	s["fray"] = EnemyAI.choose_fray(s)
 	events.append({"type": "turn_start", "turn": s["turn"]})

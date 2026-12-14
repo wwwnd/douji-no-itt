@@ -61,7 +61,7 @@ static func guard(s: Dictionary, plays: Array, events: Array) -> void:
 				e["intent"] = moved
 				events.append({"type": "shift", "who": i, "enemy": play["target"], "intent": moved})
 
-# 3. 攻撃:同じ敵を 2 人がたたくと、それぞれ 1.5 倍(切り捨て)
+# 3. 攻撃:同じ敵を 2 人がたたくと、それぞれ 1.5 倍(切り捨て)。ほつれの敵は 2 倍(連携とは重ねない)
 static func attack(s: Dictionary, plays: Array, events: Array) -> void:
 	var attackers := {}  # 敵の番号 → たたいた人の一覧
 	for i in plays.size():
@@ -79,11 +79,14 @@ static func attack(s: Dictionary, plays: Array, events: Array) -> void:
 			var e: Dictionary = s["enemies"][t]
 			var combo: bool = attackers[t].size() >= 2
 			var dmg: int = Data.CARDS[play["card"]]["damage"]
-			if combo:
+			var fray: bool = t == s.get("fray", -1)
+			if fray:   # ほつれは連携と重ねない(2 倍だけ。重ねると 3 倍になり、ほつれの敵が 1 ターンで消える)
+				dmg *= Data.FRAY_RATE
+			elif combo:
 				dmg = int(floor(dmg * Data.COMBO_RATE))
 			var was_alive: bool = e["hp"] > 0
 			e["hp"] = max(0, e["hp"] - dmg)
-			events.append({"type": "attack", "who": i, "enemy": t, "damage": dmg, "combo": combo})
+			events.append({"type": "attack", "who": i, "enemy": t, "damage": dmg, "combo": combo, "fray": fray})
 			if was_alive and e["hp"] == 0:
 				events.append({"type": "enemy_down", "enemy": t})
 	if s["enemies"].all(func(e): return e["hp"] <= 0):
@@ -96,7 +99,7 @@ static func enemies_act(s: Dictionary, rng: RandomNumberGenerator, events: Array
 		var e: Dictionary = s["enemies"][k]
 		if e["hp"] <= 0:
 			continue
-		var power: int = Data.ENEMIES[e["kind"]]["damage"]
+		var power: int = e.get("dmg", Data.ENEMIES[e["kind"]]["damage"])
 		var hits := []
 		var downs := []
 		for i in s["players"].size():
@@ -111,8 +114,8 @@ static func enemies_act(s: Dictionary, rng: RandomNumberGenerator, events: Array
 				downs.append({"type": "player_down", "who": i})
 		events.append({"type": "enemy_attack", "enemy": k, "tiles": e["intent"], "hits": hits})
 		events.append_array(downs)
-		e["intent"] = EnemyAI.choose_intent(e, rng, s["players"], k)
-		events.append({"type": "intent", "enemy": k, "tiles": e["intent"]})
+		EnemyAI.prepare(e, rng, s["players"], k, s["seed"], s["turn"] + 1)
+		events.append({"type": "intent", "enemy": k, "tiles": e["intent"], "dmg": e["dmg"], "aim": e["aim"]})
 	if s["players"].all(func(p): return p["hp"] <= 0):
 		s["result"] = "lose"
 		events.append({"type": "lose"})

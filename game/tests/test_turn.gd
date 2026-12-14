@@ -40,6 +40,7 @@ func test_combo_one_and_half(t) -> void:
 
 func test_combo_needs_same_enemy(t) -> void:
 	var s := H.Setup.new_battle(1)
+	s["fray"] = -1
 	H.give(s, 0, ["nuu"])
 	H.give(s, 1, ["nuu"])
 	var r := H.run(s, [[{"card": "nuu", "target": 0}], [{"card": "nuu", "target": 1}]])
@@ -55,6 +56,7 @@ func test_guard_only_this_turn(t) -> void:
 	t.same(r["state"]["players"][0]["block"], 0, "ターンの終わりに守りは消える")
 	var s2: Dictionary = r["state"]
 	H.aim(s2, 0, [Vector2i(1, 3)])
+	s2["enemies"][0]["dmg"] = DMG
 	var r2 := H.run(s2, [[], []])
 	t.same(r2["state"]["players"][0]["hp"], 30 - (DMG - 5) - DMG, "次のターンはまるごと受ける")
 

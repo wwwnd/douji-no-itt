@@ -6,7 +6,7 @@ const FILES := ["res://tests/test_turn.gd", "res://tests/test_deck.gd", "res://t
 	"res://tests/test_intent.gd", "res://tests/test_scripts.gd", "res://tests/test_sfx.gd",
 	"res://tests/test_split.gd", "res://tests/test_run.gd", "res://tests/test_cards.gd",
 	"res://tests/test_enemies.gd", "res://tests/test_bgm.gd", "res://tests/test_ui_skin.gd",
-	"res://tests/test_save.gd"]
+	"res://tests/test_save.gd", "res://tests/test_data.gd"]
 
 var ok := 0
 var ng := 0

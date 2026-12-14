@@ -80,6 +80,11 @@ const CAM_KICK_PX := 3.0
 const RESTORE_TILE_SEC := 0.12                  # 1 マス分 広がる秒
 const RESTORE_SEC := 1.2                        # 景色(街灯・祭壇)まで
 const RESTORE_SAT := 1.15                        # もどった色の あざやかさ(ふだんは SATURATION)
+# 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)
+const EXPOSURE := 1.0                            # 全体の明るさ
+const GAMMA := 1.0                               # < 1 で 暗い所を 持ち上げる
+const MUD := Color(1, 1, 1)                      # あせた所に かける 濁りの色(白 = なし)
+const RESTORE_GAIN := 1.0                        # もどった所の 明るさ
 const RESTORE_WARM := Color(1.10, 1.02, 0.88)     # もどった所を少し暖かく
 const RESTORE_STEPS := 6.0                       # 1 段ずつ(なめらかでなく 段で広がる・ドットらしく)
 const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段を +2

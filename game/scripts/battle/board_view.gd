@@ -328,6 +328,8 @@ func set_post(m: ShaderMaterial) -> void:
 	post.set_shader_parameter("horizon_glow", C.HORIZON_GLOW)
 	post.set_shader_parameter("restore_sat", C.RESTORE_SAT)
 	post.set_shader_parameter("restore_warm", C.RESTORE_WARM)
+	post.set_shader_parameter("exposure", C.EXPOSURE); post.set_shader_parameter("gamma", C.GAMMA)
+	post.set_shader_parameter("mud", Vector3(C.MUD.r, C.MUD.g, C.MUD.b)); post.set_shader_parameter("restore_gain", C.RESTORE_GAIN)
 	post.set_shader_parameter("restore_steps", C.RESTORE_STEPS)
 	post.set_shader_parameter("restore_levels_add", C.RESTORE_LEVELS_ADD)
 	post.set_shader_parameter("restore_r", 0.0)

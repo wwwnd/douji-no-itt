@@ -75,7 +75,8 @@ func _init_world() -> void:
 		_mat.set_shader_parameter(c[0], Vector3(c[1].r, c[1].g, c[1].b))
 	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["levels", WC.COLOR_LEVELS], ["dither", WC.DITHER], ["saturation", WC.SATURATION],
 			["vignette", WC.VIGNETTE], ["sat_near", WC.SAT_NEAR], ["color_r", WC.COLOR_R], ["color_soft", WC.COLOR_SOFT],
-			["wave_sec", WC.WAVE_SEC], ["wave_speed", WC.WAVE_SPEED], ["wave_w", WC.WAVE_W], ["wave_k", WC.WAVE_K], ["title_box", WC.TITLE_BOX], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH]]:
+			["wave_sec", WC.WAVE_SEC], ["wave_speed", WC.WAVE_SPEED], ["wave_w", WC.WAVE_W], ["wave_k", WC.WAVE_K], ["title_box", WC.TITLE_BOX], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH],
+			["exposure", WC.EXPOSURE], ["gamma", WC.GAMMA], ["mud", Vector3(WC.MUD.r, WC.MUD.g, WC.MUD.b)], ["near_gain", WC.NEAR_GAIN]]:
 		_mat.set_shader_parameter(c[0], c[1])
 	_view.material = _mat
 

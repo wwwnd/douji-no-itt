@@ -17,6 +17,7 @@ var _title: Node3D             # 題字(カメラの子。1 字ずつ _letters �
 var _letters: Array = []       # [{"pivot": Node3D, "mat": ShaderMaterial, "amp": bool}](左から順)
 var _title_w := 0.0            # 題字の GLB の横はば(m)
 var _title_tw: Tween
+var _title_wave_t := -1.0      # 題字の色の波(色がもどりきってから。-1 = まだ)
 
 func _init() -> void:
 	transparent_bg = true                 # 空は仕上げのシェーダーが色のグラデーションで描く(画像なし)
@@ -67,6 +68,7 @@ func reveal_title(uv: Vector2) -> void:
 	_title.position = Vector3((uv.x - 0.5) * vis_w, (0.5 - uv.y) * vis_h - 0.25 * s, -W.TITLE_DIST)
 	_title.visible = true
 	if _title_tw: _title_tw.kill()
+	_title_wave_t = -1.0
 	_title_tw = create_tween().set_parallel(true)
 	var amp_i := 0
 	for i in _letters.size():
@@ -84,6 +86,20 @@ func reveal_title(uv: Vector2) -> void:
 		_title_tw.tween_method(func(v): m.set_shader_parameter("sat", v), 0.0, 1.0, W.TITLE_COLOR_SEC).set_delay(t1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		if L["amp"]:
 			_title_tw.tween_method(func(v): m.set_shader_parameter("emit", v), 0.0, W.TITLE_AMP_GLOW, W.TITLE_LIGHT_SEC).set_delay(W.TITLE_LIGHT_AT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+	var done_at: float = W.TITLE_LIGHT_AT + W.TITLE_COLOR_GAP * maxi(amp_i, _letters.size() - 1 - amp_i) + W.TITLE_COLOR_SEC
+	_title_tw.tween_callback(func(): _title_wave_t = 0.0).set_delay(done_at)
+
+## 題字の色の波:左から右へ ゆっくり あざやかさが 下がって もどる(cos なので なめらか・点滅なし)。& は ずっと 色のまま
+func _title_wave(dt: float) -> void:
+	_title_wave_t += dt
+	var n := _letters.size()
+	for i in n:
+		var L: Dictionary = _letters[i]
+		if L["amp"]: continue
+		var ph := _title_wave_t / W.TITLE_WAVE_SEC - float(i) / float(n)
+		var k := 0.5 + 0.5 * cos(TAU * ph)             # 1 = 色・0 = 谷
+		(L["mat"] as ShaderMaterial).set_shader_parameter("sat", lerpf(W.TITLE_WAVE_LOW, 1.0, k))
 
 ## 題字:GLB の 1 字 = 1 つの形。字ごとに 足もとのまん中を 軸にして、動きと色を別々にできるようにする
 func _build_title() -> void:
@@ -135,6 +151,7 @@ func _build_title() -> void:
 func _process(dt: float) -> void:
 	if render_target_update_mode == SubViewport.UPDATE_DISABLED: return
 	_t += dt
+	if _title_wave_t >= 0.0: _title_wave(dt)
 	_place_cam()
 
 func _place_cam() -> void:

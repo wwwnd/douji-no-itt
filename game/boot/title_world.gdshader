@@ -18,6 +18,17 @@ uniform float halo_strength = 0.55;
 uniform float pulse = 0.0;
 uniform float big_age = -1.0;
 uniform vec2 big_c = vec2(0.5, 0.4);
+// 案 A(作者 2026-12-14):世界は色あせ、ランタンのまわりだけ色。ランタンから ゆっくり 色の波が 広がっては 消える(点滅なし)。題名のまわりも色
+uniform float sat_near = 1.15;        // ランタンのまわりの あざやかさ(saturation = まわりの外)
+uniform float color_r = 0.22;         // 色のある円の半径(画面の高さに対して)
+uniform float color_soft = 0.12;      // 円のふちの ぼかし
+uniform float wave_sec = 10.0;        // 色の波が 出る間(秒)
+uniform float wave_speed = 0.11;      // 波の 広がる速さ(画面の高さ / 秒)
+uniform float wave_w = 0.22;          // 波の はば
+uniform float wave_k = 0.7;           // 波の所の 色の もどり(0〜1)
+uniform vec2 title_c = vec2(0.5, 0.35);
+uniform vec2 title_box = vec2(0.45, 0.11); // 題名のまわりの 色の 楕円(横・縦の半分)
+uniform float title_on = 0.0;
 
 const int BAYER[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};   // 4×4 の決まった模様(0〜15)
 
@@ -57,7 +68,17 @@ void fragment() {
 	vec3 c = mix(sky, w.rgb, w.a);
 	// 色あせ
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
-	c = mix(vec3(l), c, saturation);
+	float col = 0.0;
+	if (halo_uv.x >= 0.0) {
+		float hd = length((uv - halo_uv) * vec2(aspect, 1.0));
+		col = 1.0 - smoothstep(color_r, color_r + color_soft, hd);
+		float a = mod(TIME, wave_sec) * wave_speed;           // 波の いまの 半径
+		float fadew = 1.0 - smoothstep(0.0, wave_sec * wave_speed, a);   // 遠くへ 行くほど うすく
+		col = max(col, wave_k * fadew * exp(-pow((hd - a) / wave_w, 2.0)));
+	}
+	vec2 td = (uv - title_c) * vec2(aspect, 1.0) / (title_box * vec2(aspect, 1.0));
+	col = max(col, title_on * (1.0 - smoothstep(0.7, 1.0, length(td))));
+	c = mix(vec3(l), c, mix(saturation, sat_near, col));
 	// ランタンのにじみ(拍で少し強く)
 	if (halo_uv.x >= 0.0) {
 		vec2 hd = (uv - halo_uv) * vec2(aspect, 1.0);

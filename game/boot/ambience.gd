@@ -72,7 +72,8 @@ func _init_world() -> void:
 	for c in [["sky_top", WC.SKY_TOP], ["sky_mid", WC.SKY_MID], ["sky_low", WC.SKY_LOW], ["halo_color", WC.HALO_COLOR]]:
 		_mat.set_shader_parameter(c[0], Vector3(c[1].r, c[1].g, c[1].b))
 	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["levels", WC.COLOR_LEVELS], ["dither", WC.DITHER], ["saturation", WC.SATURATION],
-			["vignette", WC.VIGNETTE], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH]]:
+			["vignette", WC.VIGNETTE], ["sat_near", WC.SAT_NEAR], ["color_r", WC.COLOR_R], ["color_soft", WC.COLOR_SOFT],
+			["wave_sec", WC.WAVE_SEC], ["wave_speed", WC.WAVE_SPEED], ["wave_w", WC.WAVE_W], ["wave_k", WC.WAVE_K], ["title_box", WC.TITLE_BOX], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH]]:
 		_mat.set_shader_parameter(c[0], c[1])
 	_view.material = _mat
 
@@ -135,6 +136,13 @@ func big_ripple(uv: Vector2 = Vector2(0.5, 0.4)) -> void:
 	_big_age = 0.0
 	_mat.set_shader_parameter("big_c", uv)
 	if _world: _world.reveal_title(uv)       # 3D の題字(HAKO)があれば、ここで立ち上がって色がもどる
+	if _world and _world.has_title():         # 題名のまわりにも色(& に灯がともるのと同時に)
+		const WC := preload("res://boot/title_world_config.gd")
+		_mat.set_shader_parameter("title_c", uv)
+		_mat.set_shader_parameter("title_on", 0.0)
+		var tw := create_tween()
+		tw.tween_interval(WC.TITLE_LIGHT_AT)
+		tw.tween_method(func(v): _mat.set_shader_parameter("title_on", v), 0.0, 1.0, WC.TITLE_ON_SEC).set_trans(Tween.TRANS_SINE)
 
 ## 題名を 3D の世界の字(HAKO の題字)で出すか。出すなら本体は 2D の題名を見えなくする(場所と波紋はそのまま)
 func has_world_title() -> bool:

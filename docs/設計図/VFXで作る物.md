@@ -1,6 +1,6 @@
 # SKILLVFXFORGE で作る物 v0.1 — 2026-12-14
 
-決まり:数字は skill-vfx-forge の `effects/tomoshi/*.json`(ゲーム専用の部品は `parts/tomoshi/`)。`skill_vfx_forge --export-godot effects/tomoshi <douji-no-itt>/game` で `game/vfx_forge/` に書き出す(中の .gd・シェーダーは forge の物。直さない)。出すのは `scripts/battle/board_fx.gd`、場所と大きさは board_config.gd の VFX_SCALE・VFX_SPOTS。色はパレットの「エフェクト 16 色」と「もどった色」から。光る物はランタンと味方の技だけ(敵は暗い色)。
+決まり:数字は skill-vfx-forge の `effects/tomoshi/*.json`(ゲーム専用の部品は `parts/tomoshi/`)。forge のリポジトリで `xvfb-run -a build/bin/skill_vfx_forge --export-godot effects/tomoshi <douji-no-itt>/game`(ログ `godot export result: OK`)→ このリポジトリで `--import`。`game/vfx_forge/` に書き出す(中の .gd・シェーダーは forge の物。直さない)。出すのは `scripts/battle/board_fx.gd`、場所と大きさは board_config.gd の VFX_SCALE・VFX_SPOTS。色は夕暮れの地に合わせる(パレットはまだ)。光る物はランタンと味方の技だけ(敵は暗い色)。
 時間は 予兆 → ヒット → 余韻 の 3 つに分ける。ターンの解決は速く見せたいので、1 つ 0.6 秒以内。
 
 | 順 | エフェクト | いつ | ねらい |

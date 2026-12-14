@@ -1,4 +1,4 @@
-# HAKO で作る物 v0.2 — 2026-12-14
+# HAKO で作る物 v0.3 — 2026-12-14
 
 決まり:大きさは HAKO の「人 = 1 の箱」。描き方はドット絵。色は 見た目.md のパレットの役わりから。作ったら GLB で書き出し、ゲームの `game/assets/3d/` に置く。
 置く順(基準を先に):1 → 2 を「正解」にしてから、ほかを同じ光で並べて見る。
@@ -14,7 +14,7 @@
 | 7 | 盤のまわりの景色 | 地形・木 | 盤の外 3 マス分 | 丘・草・木 2 本 | 夕方の地の色 |
 
 - 顔は点 2 つくらい。素材の印は 1 体に 1 か所だけ(縫い目・つめ など)。
-- まだ作らない:カード(2D・UI のほう)、ボス、ダンジョンの地図。
+- まだ作らない:ダンジョンの地図(いまは 2D の札)。
 
 ## できた物(2026-12-14・HAKO ブランチ claude/lantern-thread-objects)
 形は GameDev-Notes `道具/shape-lab/objects/<カテゴリ>/<キー>/make.js`(サブカテゴリ「ともしといと」)。GLB は `game/assets/3d/<キー>.glb`(人 = 1 m・原点 = 足もと・色 = 点の色)。
@@ -32,7 +32,7 @@
 | dead_tree・button_stone | 枯れかけの木・ボタンの石(タイトル) | deco | 2,098・472 |
 | title_letters | タイトルの字「Lantern & Thread」(1 字 = 1 パーツ・& は金。ブランチ claude/hako-title-letters-20261214) | prop | 2,036 |
 
-- 7(盤のまわりの景色)はまだ。タイトルの物を並べて試してから決める。
+- 7(盤のまわりの景色)は専用の物を作らず、タイトルの物を並べた(`board_config.gd` の GROUND・PROPS)。
 
 ## 2 章のボスまでの敵(2026-12-14・HAKO ブランチ claude/lantern-thread-objects)
 置き方は `board_config.gd` の ENEMY_KEYS(ルールの kind = GLB の名前。無い GLB は影ねずみで代わり)。盤の上の大きさは ACTOR_SCALE 1.2 で今の 2 体とそろう。撮る:`res://tests/enemy_shot.tscn`。
@@ -41,7 +41,7 @@
 | shimi_moth・ink_hand・big_shadow_rat | しみ蛾・インクの手・大きな影ねずみ(1 章) | 1,144・1,265・3,170 | 蛾は宙にうく |
 | rat_king・rat_king_side・rat_king_tail | ねずみの王さま(まん中・王冠)・家来・しっぽの結び目 | 2,118・1,688・1,096 | しっぽは マスの左右のはしで つながる。右の家来は "mirror": true |
 | wind_dog・music_dancer・tin_cannon | ぜんまい犬・オルゴールの踊り子・ブリキの大砲(2 章) | 1,642・1,492・2,464 | — |
-| wind_general | ぜんまい将軍(2 × 2 マス) | 4,135 | pos = 左上のマス(ENEMY_OFFSET)。せなかの鍵は `wind_key(i, true)` で回る |
+| wind_general | ぜんまい将軍(2 × 2 マス) | 4,135 | pos = 左上のマス。せなかの鍵は `wind_key(i, true)` で回る |
 | gear_tile | 歯車のマス | 2,872 | `set_gear_tiles([マス…])` で盤のマスと入れかえる |
 
 

@@ -22,6 +22,7 @@
 
 ## 確かめ方
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(最後に「OK n・NG m」、NG があれば終了コード 1)
+- 釣り合いの試し(敵の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd 2>&1 | grep ターン`(平均ターン・2 人の HP の減り)
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)
 - オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)
 - 入口・更新のしくみをさわったとき:`python3 tools/test_hot_update.py`(約 5 分・終わりに「OK 17・NG 0」)

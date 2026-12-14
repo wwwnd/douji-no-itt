@@ -60,9 +60,13 @@ func _init() -> void:
 	cam.look_at_from_position(C.CAM_POS, C.CAM_LOOK, Vector3.UP)
 	_apply_frustum()
 
-## 画面の形に合わせる(縦 PIX_H ドット固定・横だけ広げる)
-func fit(aspect: float) -> void:
-	size = Vector2i(maxi(16, int(round(C.PIX_H * aspect))), C.PIX_H)
+## 画面の形に合わせる。real_h = 窓の本当の縦のドット数。1 ドットが画面の 整数 k ドットになるよう、縦を PIX_H に近い real_h / k に(半端な倍率だとドットが ふぞろい)
+func fit(aspect: float, real_h: int = 0) -> void:
+	var h := C.PIX_H
+	if real_h > 0:
+		var k := maxi(C.DOT_MIN, int(round(float(real_h) / C.PIX_H)))
+		h = int(ceil(float(real_h) / k))
+	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 	_apply_frustum()
 
 ## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。

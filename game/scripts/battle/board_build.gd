@@ -134,8 +134,9 @@ static func _actor(bv: BoardView, key: String, rim: Color, edge: Color, glow: bo
 	m.set_shader_parameter("lift", C.ACTOR_LIFT)
 	var e := ShaderMaterial.new(); e.shader = EDGE_SHADER
 	e.set_shader_parameter("color", edge); e.set_shader_parameter("width", C.EDGE_W)
-	m.next_pass = e
+	e.set_shader_parameter("push", C.EDGE_PUSH)
 	_set_mat(bv, n, m)
+	_add_edges(n, e)
 	root.set_meta("mat", m)
 	root.set_meta("phase", idx * 1.7)
 	var sh := MeshInstance3D.new()
@@ -202,6 +203,39 @@ static func _model(bv: BoardView, key: String, glow: bool) -> Node3D:
 	_set_mat(bv, n, bv._mat_glow if glow else bv._mat_plain)
 	bv.add_child(n)
 	return n
+
+## 縁の殻:体の 形ごとに、法線を ならした 写し(_edge_mesh)を 子に 置く。
+## HAKO の形は 面ごとに 法線が ちがう(角ばった 見た目)ので、そのまま ふくらませると 面が ばらばらに はなれて すきまや とげが 出る
+static func _add_edges(n: Node, e: Material) -> void:
+	for c in n.get_children(): _add_edges(c, e)
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var h := MeshInstance3D.new(); h.name = "edge"
+		h.mesh = _edge_mesh((n as MeshInstance3D).mesh)
+		h.material_override = e; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(h)
+
+static var _edge_cache := {}
+
+## 同じ 場所の 点の 法線を 平均した 写し(形の 色・UV は いらない)
+static func _edge_mesh(src: Mesh) -> ArrayMesh:
+	if _edge_cache.has(src): return _edge_cache[src]
+	var out := ArrayMesh.new()
+	for si in src.get_surface_count():
+		var a := src.surface_get_arrays(si)
+		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var nor: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var sum := {}
+		for i in pos.size():
+			var k := (pos[i] * 2000.0).round()
+			sum[k] = sum.get(k, Vector3.ZERO) + nor[i]
+		var sm := PackedVector3Array(); sm.resize(pos.size())
+		for i in pos.size():
+			sm[i] = (sum[(pos[i] * 2000.0).round()] as Vector3).normalized()
+		var b := []; b.resize(Mesh.ARRAY_MAX)
+		b[Mesh.ARRAY_VERTEX] = pos; b[Mesh.ARRAY_NORMAL] = sm; b[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	_edge_cache[src] = out
+	return out
 
 static func _set_mat(bv: BoardView, n: Node, m: Material) -> void:
 	if n is MeshInstance3D:

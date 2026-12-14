@@ -1,4 +1,4 @@
-# HAKO で作る物 v0.1 — 2026-12-14
+# HAKO で作る物 v0.2 — 2026-12-14
 
 決まり:大きさは HAKO の「人 = 1 の箱」。描き方はドット絵。色は 見た目.md のパレットの役わりから。作ったら GLB で書き出し、ゲームの `game/assets/3d/` に置く。
 置く順(基準を先に):1 → 2 を「正解」にしてから、ほかを同じ光で並べて見る。
@@ -15,3 +15,20 @@
 
 - 顔は点 2 つくらい。素材の印は 1 体に 1 か所だけ(縫い目・つめ など)。
 - まだ作らない:カード(2D・UI のほう)、ボス、ダンジョンの地図。
+
+## できた物(2026-12-14・HAKO ブランチ claude/lantern-thread-objects)
+形は GameDev-Notes `道具/shape-lab/objects/<カテゴリ>/<キー>/make.js`(サブカテゴリ「ともしといと」)。GLB は `game/assets/3d/<キー>.glb`(人 = 1 m・原点 = 足もと・色 = 点の色)。
+
+| キー | 物 | カテゴリ | 三角形 |
+|---|---|---|---|
+| tomoshi_mori | ともし守り | person | 2,360 |
+| hariko | 針子 | person | 1,988 |
+| board_paper・board_blue | 盤のマス(紙・青) | terrain | 216 |
+| altar | 祭壇 | prop | 1,244 |
+| shadow_rat・rust_soldier | 影ねずみ・錆びた兵隊 | enemy | 2,010・1,684 |
+| book_hill | 古い本を積んだ丘(タイトル) | terrain | 10,608 |
+| spool・street_lantern・needle_fence | 糸巻き・ランタンの街灯・針の柵(タイトル) | prop | 900・1,080・910 |
+| paper_house・far_tower | 紙の家・遠くの塔(タイトル) | building | 824・996 |
+| dead_tree・button_stone | 枯れかけの木・ボタンの石(タイトル) | deco | 2,098・472 |
+
+- 7(盤のまわりの景色)はまだ。タイトルの物を並べて試してから決める。

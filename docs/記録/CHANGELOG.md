@@ -13,3 +13,4 @@
 - 2026-12-14 プログラマー:Godot を 4.7.2 にそろえ(~/.tools/godot/godot も同じ物)、Web の書き出しテンプレートとプリセットを足した。apply_config.py に extra_presets の足し口を 1 つ足した。
 - 2026-12-14 オープニング(programmer/opening・テスト OK 17・ルール OK 48・Web 書き出し OK)を main に入れた。題名は作者が決めた「ともしといと」英題 Lantern & Thread。
 - 2026-12-14 作者:iPhone 11〜14 の横持ちをねらう → 画面とボタン.md を書いた。
+- 2026-12-14 デザイナー:HAKO で 15 点(人 2・盤のマス 2・祭壇・敵 2・タイトルの小さな世界 8)を作り、点検 NG 0、GLB を game/assets/3d/ に置いた(designer/hako-objects)。

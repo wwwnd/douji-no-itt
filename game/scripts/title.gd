@@ -41,6 +41,7 @@ func _ready() -> void:
 	# 背景:Loading 画面から続く背景と環境音があれば、そのまま使う(2026-12-03 作者「タイトル画面までずっと背景と音が続いていてほしい」)。
 	# 無いとき(自動の試し・エディタから直接)は、前の暗い下地。入口の部品なので、名前で探して call する。
 	_amb = get_node_or_null("/root/BootAmbience")
+	_start_bgm()
 	if _amb and _amb.has_method("fade_in"):
 		_amb.call("fade_in", 0.8)
 		var dim := ColorRect.new()      # 動く絵の上でも字とボタンが読めるように、字のあるまん中だけ少し暗くする
@@ -279,6 +280,17 @@ func _refresh() -> void:
 	_saved_label.text = (tr(Cfg.ja("saved_at")) % str(d.get("saved_at", "")).replace("T", " ")) if not d.is_empty() else tr(Cfg.ja("no_save"))
 	(_continue if not d.is_empty() else _list.get_child(2)).grab_focus()
 
+## タイトルの曲。Loading の環境音は曲と重なるとにごるので、別の音の道に移して小さくする(画面の脈は環境音の位置に合わせているので、止めない)
+func _start_bgm() -> void:
+	Bgm.play(self, "title", 2.4)
+	if _amb == null: return
+	var bus := AudioServer.get_bus_index("Ambience")
+	if bus < 0:
+		bus = AudioServer.bus_count; AudioServer.add_bus(bus); AudioServer.set_bus_name(bus, "Ambience")
+	for c in _amb.get_children():
+		if c is AudioStreamPlayer: c.bus = "Ambience"
+	create_tween().tween_method(func(v): AudioServer.set_bus_volume_db(bus, v), AudioServer.get_bus_volume_db(bus), -80.0, 2.4)
+
 func _ask_new() -> void:
 	if not SaveGame.exists(): _start("new"); return
 	_list.visible = false; _confirm.visible = true
@@ -292,6 +304,7 @@ func _start(mode: String) -> void:
 	if _starting: return
 	_starting = true
 	SaveGame.start_mode = mode
+	Bgm.stop(self, 0.6)
 	if _amb:                    # 背景と音を消しながら、画面も暗くしてからゲームへ
 		_amb.call("fade_out", 0.6)
 		var tw := create_tween()

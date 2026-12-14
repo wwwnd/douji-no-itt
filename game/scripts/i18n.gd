@@ -102,7 +102,7 @@ const EN := {
 	# 設定:遊びやすさ
 	"遊びやすさ": "Accessibility", "字の大きさ": "Text Size", "小": "Small", "大": "Large",
 	"動きを減らす(ゆれ・画面のふちの赤・数の動きを止める)": "Reduce Motion (no shake, red edge or moving numbers)",
-	"音": "Sound", "効果音の大きさ": "Sound Volume", "音を消す": "Mute",
+	"音": "Sound", "効果音の大きさ": "Sound Volume", "音を消す": "Mute", "BGM の大きさ": "Music Volume", "なし": "Off",
 	"音を消しても、決めた・相棒が決めた・ダメージ・残り秒・つながり は全部 画面の字と印で分かります。": "Even when muted, every cue (decisions, damage, timer, connection) is shown on screen.",
 	"動きを減らす": "Reduce Motion", "ゆれ・画面のふちの赤・数の動きを止める": "No shake, red edge or moving numbers",
 	"予告の模様を濃く": "Strong Warning Patterns", "敵の予告のしま・格子をはっきり": "Bolder stripes and grids on enemy warnings",

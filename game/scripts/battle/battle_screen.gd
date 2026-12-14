@@ -1311,10 +1311,12 @@ func _show_result(r: String) -> void:
 	result_action = r
 	if first and auto_input != "": print("[battle %d] AUTO INPUT %s sent=%d fallback=%d" % [seat, auto_input, auto_inputs, auto_fallbacks])
 	var show_after := 0.0
+	if first: Bgm.stop(self, 0.8)
 	if first: show_after = board.restore_colors() if r == "win" else (board.night_falls() if r == "lose" else 0.0)
 	if show_after > 0.0: await get_tree().create_timer(show_after).timeout   # 色がもどる所を窓で隠さない
 	if not is_inside_tree(): return
-	if first and r == "win": Sfx.play(self, "reward")
+	if first and r in ["win", "lose"]: Bgm.play(self, r)
+	if first and r == "win" and not Bgm.audible(): Sfx.play(self, "reward")     # BGM があるときは勝ちの曲が代わり
 	result_layer.visible = true
 	wait_layer.visible = false
 	deck_card.visible = false

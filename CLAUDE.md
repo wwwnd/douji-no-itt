@@ -34,6 +34,7 @@
 - 画面だけ通信なしで試す:`godot --path game res://main.tscn -- --local`(手もとのルール + 自動の相棒。1 章の地図から。`--stage=c1_boss` などでその戦いから・`--stage=map2` で 2 章の地図・`--fresh-cards` で はじめての札の窓をもう一度)
 - 釣り合いの試し(敵・札・章の数字を直したとき):`~/.tools/godot/godot --headless --path game -s res://tools/balance_sim.gd -- --runs=300 2>&1 | grep -E "ターン|クリア"`(戦いごとの平均ターン・HP の減り・1 章と 2 章のボスまでの通しのクリアの割合。目安は `docs/設計図/章と地図.md`)
 - 効果音を作り直す(合成・`game/assets/sfx/*.ogg`):`python3 tools/make_sfx.py`(試聴用の wav も:`--wav /tmp/sfx`)。一覧は `docs/設計図/効果音.md`
+- BGM を作り直す(作者の Suno の WAV → `game/assets/bgm/*.ogg`):`python3 tools/make_bgm.py <WAV のフォルダ>`。場面との割り当ては `docs/設計図/BGM.md`
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)
 - オープニングの通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`(一覧の絵 `/tmp/opening_sheet.png`)
 - 入口・更新のしくみをさわったとき:`python3 tools/test_hot_update.py`(約 5 分・終わりに「OK 17・NG 0」)

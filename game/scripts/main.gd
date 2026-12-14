@@ -90,6 +90,7 @@ func _start_run(net, seat: int, msg: Dictionary) -> void:
 	run_screen.menu_requested.connect(settings.toggle)
 	add_child(run_screen); move_child(run_screen, 0)
 	run_screen.start(net, seat, msg)
+	Bgm.play(self, "explore")      # 地図・ごほうび・休む・店・ふしぎ
 	_reveal()
 	print("AUTO RUN %s chapter %d" % [msg["run"]["phase"], int(msg["run"]["chapter"])])
 	if _args.has("shot-run") and str(msg["run"]["phase"]) == str(_args.get("shot-run-phase", "map")):
@@ -112,8 +113,10 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	add_child(battle); move_child(battle, 0)
 	battle.start(net, seat, msg)
 	_reveal()
-	var stage := int(msg.get("state", {}).get("stage", 1))
-	print("AUTO STAGE %d round %d chapter %d" % [stage, _round, int(msg.get("state", {}).get("chapter", 1))])
+	var st: Dictionary = msg.get("state", {})
+	var stage := int(st.get("stage", 1))
+	Bgm.play(self, "boss" if str(st.get("kind", "")) == "boss" else "battle")
+	print("AUTO STAGE %d round %d chapter %d" % [stage, _round, int(st.get("chapter", 1))])
 	if _args.has("auto-again") and _round < int(_args.get("auto-stages", "0")): _watch_result()   # 試し:n 戦目まで進める
 	elif _round >= 2 and _args.has("auto-again"): _watch_rematch()
 	elif _args.has("auto-quit") or _args.has("shot"): _watch_result()
@@ -161,6 +164,7 @@ func _save() -> void:
 
 func _to_title() -> void:
 	_save()
+	Bgm.stop(self)
 	await _cover()
 	get_tree().auto_accept_quit = true
 	get_tree().change_scene_to_file("res://title.tscn")

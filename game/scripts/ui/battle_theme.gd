@@ -63,6 +63,7 @@ const CARD_STITCH_BOTTOM_PT := 6.0  # 札の下の縫い目の上(下の字を�
 const FS_CARD_DESC_PT := 9.5     # 札の下の字(作者 2026-12-15「もう一回り小さく」。11 pt の決まりより小さい)
 const FS_CARD_DESC_MIN_PT := 8.0 # 札の下の字が入らないとき、ここまで小さくする(作者 2026-12-15「下の字が大きい・縫い目に重なる」)
 const CARD_COST_PT := 15.0       # 手札の力の丸の行の高さ(丸は 8 割。作者「もう一回り小さく」)
+const CARD_COST_TOP_TRY := ["aruku"]  # 力の丸を札の上の真ん中に半分はみ出して置く札(作者 2026-12-15「1 枚だけ試しに」)
 const CARD_GAP_PT := 8.0         # 扇の札どうしの間(押せる物の間 8 pt)
 const CARD_TILT_DEG := 2.0       # 扇:1 枚ずつ傾ける角度
 const CARD_ARC_PT := 1.5         # 扇:まん中から 1 枚はなれるごとに下げる

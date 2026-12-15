@@ -51,11 +51,13 @@ class CardTop extends Control:
 	var order := 0
 	var off := false
 	var band := true      # false = 帯と種類の印を描かない(手札:力の丸を絵の左上に重ねる)
+	var top_mid := false  # true = 力の丸を上の真ん中に、札のふちに半分かけて置く(中心 = この Control の上 - lift)
+	var lift := 0.0
 	func _draw() -> void:
 		var a := 0.45 if off else 1.0
 		if band: draw_rect(Rect2(Vector2.ZERO, size), Color(BattleTheme.C_KIND.get(kind, BattleTheme.C_BTN), 0.9 * a))
 		var r := size.y * 0.4
-		var cp := Vector2(r + 3, size.y * 0.5)
+		var cp := Vector2(size.x * 0.5, -lift) if top_mid else Vector2(r + 3, size.y * 0.5)
 		draw_circle(cp, r, Color(BattleTheme.C_PAPER, a)); draw_arc(cp, r, 0, TAU, 20, Color(BattleTheme.C_INK, a), 2.0)
 		var f := UiTheme.font()
 		var fsz := int(r * 1.3)

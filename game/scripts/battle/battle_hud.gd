@@ -48,6 +48,8 @@ static func _refresh(bs: BattleScreen) -> void:
 		var card: Dictionary = Data.card(hand[i])
 		var top: CardTop = b.get_meta("top")
 		top.kind = card["kind"]; top.cost = card["cost"]; top.order = order.get(i, 0); top.queue_redraw()
+		top.top_mid = T.CARD_COST_TOP_TRY.has(str(hand[i]).trim_suffix(Data.UP_MARK))
+		top.lift = T.px(3); b.clip_contents = not top.top_mid    # はみ出す丸を切らない(絵は TextureRect の中で切れる)
 		var sel := order.has(i)
 		var art: TextureRect = b.get_meta("art")
 		var name_l: Label = b.get_meta("name")

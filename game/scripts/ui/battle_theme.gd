@@ -163,6 +163,7 @@ const C_TEXT := Color(0.93, 0.89, 0.80)        # ふつうの字(古い紙の色
 const C_TEXT_SUB := Color(0.76, 0.73, 0.70)    # 補足の字
 const C_TEXT_HI := Color(0.96, 0.93, 0.85)      # 乗った・選ばれているときの字
 const C_TEXT_OFF := Color(0.55, 0.53, 0.55)    # 使えないボタンの字(3:1 以上)
+const C_CARD_ART_OFF := Color(0.45, 0.45, 0.5)  # 力が足りない札の絵(暗く沈める)
 const C_TEXT_WARM := Color(0.96, 0.78, 0.48)   # ランタンの色の字(選んだ物・決定)
 const C_TEXT_BAD := Color(0.96, 0.62, 0.58)   # つながらない・負け・ダメージ
 const C_TEXT_GOOD := Color(0.70, 0.90, 0.80)   # 守り・勝ち

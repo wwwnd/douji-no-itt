@@ -7,6 +7,7 @@ const EnemyAI := preload("res://rules/enemy_ai.gd")
 const DIR_NAME := {Vector2i.UP: "上", Vector2i.DOWN: "下", Vector2i.LEFT: "左", Vector2i.RIGHT: "右"}
 const Widgets := preload("res://scripts/battle/battle_widgets.gd")
 const CardTop := Widgets.CardTop
+const CardArt := preload("res://scripts/ui/card_art.gd")
 
 # ---- 見せる ----
 static func _refresh(bs: BattleScreen) -> void:
@@ -49,13 +50,19 @@ static func _refresh(bs: BattleScreen) -> void:
 		var top: CardTop = col.get_child(0)
 		top.kind = card["kind"]; top.cost = card["cost"]; top.order = order.get(i, 0); top.queue_redraw()
 		var sel := order.has(i)
-		(col.get_child(1) as Label).text = _card_name(bs, card)
-		(col.get_child(2) as Label).text = _card_desc(bs, card)
+		var art: TextureRect = col.get_child(1)
+		var name_l: Label = col.get_child(2)
+		art.texture = CardArt.of(card)
+		art.visible = art.texture != null
+		name_l.visible = not art.visible     # 絵の無い札だけ名前の字(名前はツールチップと説明の窓に残る)
+		name_l.text = _card_name(bs, card)
+		(col.get_child(3) as Label).text = _card_desc(bs, card)
 		T.set_selected(b, sel)
 		b.disabled = not bs.can_choose() or (not sel and el < card["cost"])
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if picking or bs.decided[bs.seat] else Control.MOUSE_FILTER_STOP
 		top.off = b.disabled
-		for l in [col.get_child(1), col.get_child(2)]:
+		art.modulate = T.C_CARD_ART_OFF if b.disabled else Color.WHITE
+		for l in [name_l, col.get_child(3)]:
 			l.add_theme_color_override("font_color", T.C_TEXT_OFF if b.disabled else (T.C_TEXT_HI if sel else T.C_TEXT))
 		b.modulate.a = _card_alpha(bs)
 		b.tooltip_text = "%s(%s)%s" % [_card_name(bs, card), CardText.kind_name(card), _card_desc(bs, card)]

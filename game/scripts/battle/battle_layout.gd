@@ -248,13 +248,17 @@ static func _build_hand(bs: BattleScreen) -> void:
 		col.add_theme_constant_override("separation", 0)
 		var top := CardTop.new(); top.custom_minimum_size.y = T.px(T.COST_DOT_PT + 4); top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(top)
+		var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE    # 札の絵(無い札は下の名前の字)
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		col.add_child(art)
 		for k in [[T.FS_CARD_NAME_PT, T.C_TEXT], [T.FS_SMALL_PT, T.C_TEXT_SUB]]:
 			var l := T.label("", k[0], k[1], false)
 			if k[0] == T.FS_CARD_NAME_PT: l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT); l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT, T.FS_CARD_NAME_MAX_PT))
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			l.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			if k[0] == T.FS_CARD_NAME_PT: l.size_flags_vertical = Control.SIZE_EXPAND_FILL   # 下の字(6 ダメージ など)は字の高さだけ
 			col.add_child(l)
 		b.add_child(col)
 		b.pressed.connect(bs.tap_card.bind(i))

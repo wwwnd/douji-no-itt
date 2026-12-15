@@ -106,9 +106,11 @@ void fragment() {
 	c *= fade;
 	// 256 色に寄せる:色の段を減らす + 4×4 のディザ(ドット 1 つずつ)
 	// (暗い所の段を細かくするため、平方根の上で段を切ってから戻す)
-	float q = max(levels - 1.0, 1.0);
-	vec3 s = sqrt(max(c, vec3(0.0)));
-	s = floor(s * q + 0.5 + bayer4(px) * mix(sky_dither, dither, w.a)) / q;
-	c = s * s;
+	if (levels > 0.0) {   // levels = 0:色の段を切らない(作者 2026-12-15)
+		float q = max(levels - 1.0, 1.0);
+		vec3 s = sqrt(max(c, vec3(0.0)));
+		s = floor(s * q + 0.5 + bayer4(px) * mix(sky_dither, dither, w.a)) / q;
+		c = s * s;
+	}
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

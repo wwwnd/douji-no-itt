@@ -66,7 +66,7 @@ func _battle(ts: String) -> void:
 	await _frames(3)
 	_ok(b.lbl_stage.text.begins_with("2 章"), "上に「2 章 n/m」(%s)" % b.lbl_stage.text)
 	_ok(b.timed() and b.timer_bar.visible, "2 章は残り秒の数と棒")
-	_ok(b.lbl_see.text.contains("光るマス") and b.lbl_unknown.text.begins_with("?") and b.lbl_ask.text == "相棒に聞こう", "ランタ:見える物と「? … 相棒に聞こう」(%s / %s)" % [b.lbl_see.text, b.lbl_unknown.text])
+	_ok(b.lbl_see.text.contains("攻撃が来るマス") and b.lbl_unknown.text.begins_with("?") and b.lbl_ask.text == "相棒に聞こう", "ランタ:見える物と「? … 相棒に聞こう」(%s / %s)" % [b.lbl_see.text, b.lbl_unknown.text])
 	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1] == "次 ?"), "ランタ:敵の次のダメージは「次 ?」(%s)" % [b.world.tag_texts])
 	_ok(b.state["enemies"].all(func(e): return not e.has("dmg") and not e.has("aim")) and not b.state.has("fray"), "ランタの画面に数・ねらう人・ほつれが届いていない")
 	# 選ぶ前:扇の 5 枚・決定・戻す・山札・メニュー
@@ -203,7 +203,7 @@ func _battle_hariko(sfx: String) -> void:
 	_ok(b.state["enemies"].all(func(e): return e["intent"].is_empty()), "ツムギの画面に予告のマスが届いていない")
 	_ok(b.world.tag_texts.size() == 3 and b.world.tag_texts.all(func(l): return l[1].begins_with("次 ") and l[1].contains("→") and not l[1].contains("?")), "ツムギ:敵の頭に次のダメージとねらう人(%s)" % [b.world.tag_texts])
 	_ok(b.world.tag_texts.filter(func(l): return l.size() == 3 and l[2].begins_with("ほつれ")).size() == 1, "ツムギ:ほつれの敵が 1 体(字で)")
-	_ok(b.lbl_unknown.text.begins_with("? 光るマス") and b.lbl_see.text.contains("ダメージ"), "ツムギ:見える物と「? 光るマス」(%s)" % b.lbl_unknown.text)
+	_ok(b.lbl_unknown.text.begins_with("? 攻撃が来るマス") and b.lbl_see.text.contains("ダメージ"), "ツムギ:見える物と「? 攻撃が来るマス」(%s)" % b.lbl_unknown.text)
 	_ok(b.world.dmg_text == "", "ツムギ:自分のマスのダメージは出さない(マスが見えない)")
 	_check_controls(b.tappables()); _check_fonts(b)
 	await _shot("battle_hariko" + sfx)

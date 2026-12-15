@@ -5,7 +5,7 @@ class_name Voice
 ## 大きさは設定の「効果音」に合わせる(Sfx.user_db・Sfx.muted)。地の文("")は鳴らさない。くわしくは docs/設計図/効果音.md の終わり。
 
 const DIR := "res://assets/voice/"
-const STYLE := "a"                 # 声の種類(a ぽにょ・b オルゴール・c フェルトのぽこ)。作者が試聴で選ぶ
+const STYLE := "c"                 # 声の種類(a ぽにょ・b オルゴール・c フェルトのぽこ)。作者が試聴で選ぶ
 const PITCH := {"lanta": 0.8, "tsumugi": 1.22}   # 人ごとの高さ(ランタ 低め・ツムギ 高め)
 const ASK_PITCH := 1.06            # 「?」で終わる行は少し上げる
 const WOBBLE := 0.05               # 1 つずつの高さの揺れ(同じ音の くり返しに聞こえない)

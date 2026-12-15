@@ -67,7 +67,7 @@ const EN := {
 	"ゲームの版がサーバーとちがう。ページを読みこみ直す(アプリは新しくする)と なおる": "Your game version differs from the server. Reload the page (or update the app) to fix it.",
 	"うまくいかなかった(%s)": "Something went wrong (%s)",
 	# ---- 戦いの画面(scripts/battle/battle_screen.gd) ----
-	"決定": "Go", "↶\n戻す": "↶\nUndo", "山札": "Deck", "もう一度": "Again",
+	"決定": "Go", "←\n戻す": "←\nUndo", "山札": "Deck", "もう一度": "Again",
 	"ターン %d": "Turn %d",
 	"力": "Power",
 	"移動": "Move", "守り": "Guard", "ずらす": "Shift", "攻撃": "Attack",

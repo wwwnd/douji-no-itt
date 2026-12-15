@@ -138,6 +138,7 @@ func _start_run(net, seat: int, msg: Dictionary) -> void:
 ## はじめの話を地図の上にかぶせる。地図は 2 人が同じマスを押すまで進まないので、読み終えた人は地図で相棒を待つ
 func _open_prologue() -> void:
 	prologue = Prologue.new()
+	prologue.seat = run_screen.seat
 	var rs := run_screen
 	var was_auto := rs.auto
 	rs.auto = false           # 話のあいだは自動の手も止める

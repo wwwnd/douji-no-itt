@@ -59,6 +59,8 @@ func test_prologue_only_at_first_map(t) -> void:
 	var was := Gfx.no_save
 	Gfx.no_save = true
 	StoryBook.mark(Prologue.KEY)
+	t.check(Prologue.wanted(run), "話を見ても、役の紙をまだ見ていなければ出す")
+	StoryBook.mark(Prologue.KEY_ROLES)
 	t.check(not Prologue.wanted(run), "見たら次の回からは出さない")
 	Gfx.no_save = was
 	StoryBook.forget()

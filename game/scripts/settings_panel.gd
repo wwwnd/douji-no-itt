@@ -171,10 +171,10 @@ func toggle() -> void:
 	if not _root.visible:
 		_refresh()
 		_confirm_cancel()
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE      # 窓を開いたときだけカーソルを出す
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE      # 念のため(カーソルはどの画面でも出している)
 		_root.visible = true
 		if _first and Device.pc(): _first.grab_focus()      # パソコン:矢印と Enter でも選べる
 	else:
 		_confirm_cancel()
 		_root.visible = false
-		closed.emit()       # カーソルを消すのは持ち主(main.gd)が決める
+		closed.emit()

@@ -131,7 +131,7 @@ static func _actor(bv: BoardView, key: String, rim: Color, edge: Color, glow: bo
 	var m: ShaderMaterial = (bv._mat_glow if glow else bv._mat_plain).duplicate()
 	m.set_shader_parameter("rim_color", rim * C.RIM_GAIN)
 	m.set_shader_parameter("rim_power", C.RIM_POWER)
-	m.set_shader_parameter("lift", C.ACTOR_LIFT)
+	m.set_shader_parameter("lift", C.ENEMY_LIFT if rim == C.RIM_ENEMY else C.ACTOR_LIFT)
 	var e := ShaderMaterial.new(); e.shader = EDGE_SHADER
 	e.set_shader_parameter("color", edge); e.set_shader_parameter("width", C.EDGE_W)
 	e.set_shader_parameter("push", C.EDGE_PUSH)

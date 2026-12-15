@@ -185,6 +185,12 @@ const C_NEST_WINDOW := [Color(0.25, 0.20, 0.33), Color(0.78, 0.50, 0.38)]   # �
 const C_NEST_RUG := Color(0.40, 0.24, 0.26)           # じゅうたん
 const C_NEST_SPOT := Color(1.0, 0.80, 0.50, 0.55)     # 置ける所の印(品を選んでいるとき)
 const C_NEST_PICK := Color(1.0, 0.80, 0.50)           # 選んでいる品の縁
+## 相棒ごとの記録(scripts/ui/nest_slots.gd):部屋の右上「記録」・窓の幅・行のボタン・下のボタン・うしろの暗さ
+const NEST_SLOT_OPEN_PT := Vector2(72, 40)
+const NEST_SLOT_W_PT := 560.0
+const NEST_SLOT_BTN_PT := Vector2(80, 44)
+const NEST_SLOT_LOW_BTN_PT := Vector2(150, 48)
+const C_NEST_SLOT_DIM := Color(0, 0, 0, 0.55)
 ## 品の色(いまは画面で描く仮の絵。HAKO の型ができたら絵にかえる):[主, 2 つ目, 線]
 const C_NEST_ITEM := {
 	"yarn": [Color(0.78, 0.42, 0.46), Color(0.92, 0.62, 0.64), Color(0.20, 0.12, 0.14)],

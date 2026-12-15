@@ -182,7 +182,9 @@ const VFX_SPOTS := {             # 出す場所(どれも足もと = マスの�
 
 # ---- 盤のまわりの景色(HAKO の物だけ) ----
 const GROUND := {"x0": -9, "x1": 9, "z0": -9, "z1": 5, "y": -0.45}   # 盤の外にしく、低いマス(盤より下)
-const GROUND_TINT := Color(0.45, 0.42, 0.55)   # 盤の外のマスを暗く・青く(盤と見分ける)
+const GROUND_ART := ["res://assets/battle/ground_ch1.webp", "res://assets/battle/ground_ch2.webp"]   # 盤の外の地面の絵(章ごと。1 章 夕ぐれの野原・2 章 ブリキの町。tools/make_battle_ground.py)。無い章は 1 章の絵
+const GROUND_ART_RECT := Rect2(-9.5, -9.5, 19.0, 15.0)   # 地面の絵をしく広さ(x・z。GROUND に 0.5 ずつ足した物)
+const GROUND_TINT := Color(0.58, 0.56, 0.68)   # 地面の絵を暗く・青く(盤と見分ける)
 const PROPS := [
 	{"key": "altar", "pos": Vector3(0.0, -0.45, -4.2), "rot": 0.0, "s": 1.3},
 	{"key": "street_lantern", "pos": Vector3(-3.6, -0.45, -2.6), "rot": 0.0, "s": 1.1},

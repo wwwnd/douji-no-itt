@@ -93,6 +93,8 @@ func _ready() -> void:
 	col.add_child(_name_box)
 	if _amb and _amb.has_method("has_world_title") and _amb.call("has_world_title"):
 		name_l.modulate.a = 0.0     # 題名は背景の 3D の世界に HAKO の字で出る(並びと動きはそのまま・作者 2026-12-14)
+		# 見えない字に 浮かび上がりの仕上げ(うしろの画面を毎フレーム写す・重い)をかけない。場所だけ残す
+		_name_box.material = null; vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var sub := UiTheme.label("", UiTheme.FS_SMALL, UiTheme.C_TEXT_SUB)     # 題名の下の小さな字の場所(いまは使わない。並びと動きをそろえるために残す)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
@@ -139,7 +141,7 @@ func _intro(sub: Control) -> void:
 	tw.tween_method(func(v): _name_mat.set_shader_parameter("prog", v), 0.0, 1.0, 4.2).set_delay(0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sub, "modulate:a", 1.0, 1.6).set_delay(2.8)
 	tw.chain().tween_callback(func():
-		_press_t = 0.0; _waiting_key = true)
+		_press_t = 0.0; _waiting_key = true; print("[title] ready"))   # 試しの目印(tools/test_web_perf.sh)
 	for arg in OS.get_cmdline_user_args():     # 試し用:--title-press=秒 で、その秒数のあとにキーを押したことにする
 		if arg.begins_with("--title-press="):
 			while not _waiting_key: await get_tree().process_frame      # Press Any Key が出てから数える

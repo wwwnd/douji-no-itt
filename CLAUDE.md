@@ -26,7 +26,7 @@
 - ブラウザ版のプリセットは `tools/apply_extra.py` に持つ(`export_presets.cfg` は apply_config.py が書き直す)。
 
 ## 確かめ方
-- **全部を 1 つで**:`bash tools/test_all.sh`(最後に合計の「OK n・NG m」・記録 `/tmp/test_all/`・約 15 分)。ブラウザ版と入口の更新を省く:`--quick`(約 5 分)。1 つだけ:`ONLY="rules ui" bash tools/test_all.sh`(名前と中の命令は test_all.sh の頭)。
+- **全部を 1 つで**:`bash tools/test_all.sh`(最後に合計の「OK n・NG m」・記録 `/tmp/test_all/`・約 25 分)。ブラウザ版と入口の更新を省く:`--quick`(約 5 分)。1 つだけ:`ONLY="rules ui" bash tools/test_all.sh`(名前と中の命令は test_all.sh の頭)。
 - 新しい絵・GLB・シェーダー・`class_name` が入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(「OK n・NG m」。全部の .gd が読めるか・`test_data`・`test_save` も)
 - 画面の点検(iPhone 3 つ+パソコン 5 つ×字の「小」「大」):`bash tools/test_ui.sh`(一覧 `/tmp/ui_sheet.png`・`/tmp/ui_sheet_pc.png`)。中身は `画面とボタン.md` の終わり
@@ -36,4 +36,5 @@
 - オープニングの設定の点検:`python3 tools/apply_config.py --check`(OK / NG)。通しの録画:`bash tools/record_opening.sh /tmp/opening.mp4 36`
 - 画面を撮る(タイトル・盤・敵・2 人の画面)・技の光・曲・効果音を作り直す命令:`画面とボタン.md` の終わり・`VFXで作る物.md`・`足し方.md`
 - ブラウザ版で戦いに入るときの止まり:`bash tools/test_web_stall.sh`(「一番長い止まり n ms」・目標 300 ms 未満)。温めは `scripts/battle/battle_warm.gd`(戦いに物を足したら そこに入るか見る)
+- ブラウザ版の重さと曲のとぎれ:`bash tools/test_web_perf.sh`(タイトル・部屋・戦い × 1920×1080・2560×1440・スマホ。フレームの平均・95%・最長と BGM の大きさ・とぎれ。目標は sh の頭)
 - ブラウザ版の書き出し:`cd game && godot --headless --path . --export-release "Web" ../build/web/index.html`(build/ は commit しない)

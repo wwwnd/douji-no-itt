@@ -33,6 +33,7 @@ var _title_uv := Vector2(0.5, 0.35)   # 題字の ふだんの 場所(big_ripple
 var _title_uv_set := false
 var _world: SubViewport      # BG_MODE = "world" のときの 3D の世界(ドット絵の大きさで描く)
 var _view: TextureRect       # その世界を拡大して出す所
+var _post: SubViewport       # 仕上げ(title_world.gdshader)を世界と同じドットの大きさで描く所(1 ドットの中は同じ色なので、画面の大きさで描くのと同じ絵・描く数は 1 / k²)
 
 ## あれば返し、なければ作って /root に置く(Loading 画面が呼ぶ)
 static func ensure(tree: SceneTree) -> Node:
@@ -78,7 +79,15 @@ func _init_world() -> void:
 			["wave_sec", WC.WAVE_SEC], ["wave_speed", WC.WAVE_SPEED], ["wave_w", WC.WAVE_W], ["wave_k", WC.WAVE_K], ["title_box", WC.TITLE_BOX], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH],
 			["exposure", WC.EXPOSURE], ["gamma", WC.GAMMA], ["mud", Vector3(WC.MUD.r, WC.MUD.g, WC.MUD.b)], ["near_gain", WC.NEAR_GAIN]]:
 		_mat.set_shader_parameter(c[0], c[1])
-	_view.material = _mat
+	_post = SubViewport.new(); _post.disable_3d = true
+	_post.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_post.size = _world.size
+	var r := TextureRect.new(); r.texture = _world.get_texture(); r.material = _mat
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_post.add_child(r)
+	add_child(_post)
 
 ## 絵(BG_FILES)を計算でゆらす背景(テンプレートのもとの形)
 func _init_pictures() -> void:
@@ -101,7 +110,7 @@ func _init_pictures() -> void:
 		_set_pair()
 
 func _ready() -> void:
-	if _world: _view.texture = _world.get_texture()
+	if _world: _view.texture = _post.get_texture()
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	if _play_on_ready and _amb and not _amb.playing: _amb.play()   # 場面に入る前に fade_in されたとき(Loading のはじめ)
@@ -114,7 +123,7 @@ func is_on() -> bool:
 ## 出す(Loading に入ったとき・タイトルにもどったとき)
 func fade_in(sec: float = 0.8) -> void:
 	visible = true
-	if _world: _world.set_running(true)
+	if _world: _world.set_running(true); _post.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if _amb:
 		_amb.stream_paused = false
 		# Loading はこの部品を作った直後(まだ場面の外)に呼ぶので、そのときは入ってから鳴らす。
@@ -179,7 +188,7 @@ func _set_fade(v: float) -> void:
 
 func _sleep() -> void:
 	visible = false
-	if _world: _world.set_running(false)     # ゲームの間は 3D の世界を描かない
+	if _world: _world.set_running(false); _post.render_target_update_mode = SubViewport.UPDATE_DISABLED     # ゲームの間は 3D の世界を描かない
 	if _amb: _amb.stream_paused = true
 
 func _set_pair() -> void:
@@ -192,7 +201,7 @@ func _fit() -> void:
 	var s := get_viewport().get_visible_rect().size
 	var va := s.x / maxf(1.0, s.y)
 	_mat.set_shader_parameter("aspect", va)
-	if _world: _world.fit(va, get_window().size.y)
+	if _world: _world.fit(va, get_window().size.y); _post.size = _world.size
 	if _tex.is_empty(): return
 	var ta := float(_tex[0].get_width()) / maxf(1.0, float(_tex[0].get_height()))
 	# 0.94:ゆがみと息づかいで端の外を読まないよう、少しだけ寄る

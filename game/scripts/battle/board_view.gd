@@ -38,6 +38,7 @@ var _mat_ground: ShaderMaterial
 var _mat_tile_paper: ShaderMaterial
 var _mat_tile_blue: ShaderMaterial
 var _t := 0.0
+var _post_vp: SubViewport         # 仕上げを描く所(set_post)
 
 func _init() -> void:
 	own_world_3d = true
@@ -66,8 +67,10 @@ func fit(aspect: float, real_h: int = 0) -> void:
 	var h := C.PIX_H
 	if real_h > 0:
 		var k := maxi(C.DOT_MIN, int(round(float(real_h) / C.PIX_H)))
+		while ceil(float(real_h) / k) > C.PIX_MAX: k += 1
 		h = int(ceil(float(real_h) / k))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
+	if _post_vp: _post_vp.size = size
 	_apply_frustum()
 
 ## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。敵の頭(heads)は head_top(画面の座標)より下、
@@ -387,8 +390,19 @@ func _process(dt: float) -> void:
 			post.set_shader_parameter("shake_px", Vector2.ZERO)
 
 ## 仕上げの数字を入れる(BattleScreen が post を渡したあとに呼ぶ)
-func set_post(m: ShaderMaterial) -> void:
+## 仕上げ(shaders/battle_pixel.gdshader)を、盤と同じドットの大きさの絵に描いて返す。仕上げの色は 1 ドットの中で同じなので、
+## 画面の大きさで描くのと同じ絵になり、描く数は 1 / k²(k = 1 ドットが画面の何ドットか)。画面は最近点で のばして出すだけ
+func set_post(m: ShaderMaterial) -> Texture2D:
 	post = m
+	_post_vp = SubViewport.new(); _post_vp.disable_3d = true
+	_post_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_post_vp.size = size
+	var r := TextureRect.new(); r.texture = get_texture(); r.material = m
+	r.stretch_mode = TextureRect.STRETCH_SCALE; r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post_vp.add_child(r)
+	add_child(_post_vp)
 	post.set_shader_parameter("horizon_glow", C.HORIZON_GLOW)
 	post.set_shader_parameter("restore_sat", C.RESTORE_SAT)
 	post.set_shader_parameter("restore_warm", C.RESTORE_WARM)
@@ -398,6 +412,7 @@ func set_post(m: ShaderMaterial) -> void:
 	post.set_shader_parameter("restore_levels_add", C.RESTORE_LEVELS_ADD)
 	post.set_shader_parameter("restore_r", 0.0)
 	post.set_shader_parameter("fade_out", 0.0)
+	return _post_vp.get_texture()
 
 # ---- 短い動き・勝ち負けの演出・技の光(board_anim.gd)----
 func intro() -> float: return Anim.intro(self)

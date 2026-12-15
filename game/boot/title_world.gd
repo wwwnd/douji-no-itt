@@ -45,6 +45,7 @@ func fit(aspect: float, real_h: int = 0) -> void:
 	var h := W.PIX_H
 	if real_h > 0:
 		var k := maxi(W.DOT_MIN, int(round(float(real_h) / W.PIX_H)))
+		while ceil(float(real_h) / k) > W.PIX_MAX: k += 1
 		h = int(ceil(float(real_h) / k))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 

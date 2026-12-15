@@ -9,8 +9,8 @@ const PIX_MAX := 405              # 縦のドット数の上限(越えるとき�
 const DOT_MIN := 2                # 1 ドットは 画面の 2 ドット以上(ドット絵の感じを残す。作者 2026-12-14「高画質で見せれる所は見せたい」→ 案 2)
 const COLOR_LEVELS := 0.0         # 1 色あたりの段(0 = 切らない。作者 2026-12-15「色数は縛らなくていい」。前は 12)
 const DITHER := 0.0
-const SATURATION := 1.12          # 全体の あざやかさ(作者 2026-12-15「最新のゲームくらい きれいに・鮮やかに」)
-const VIGNETTE := 0.06            # 四すみの暗さ(作者 2026-12-15「フィルターがかかって見える」→ ほぼなし)
+const SATURATION := 1.0           # 全体の あざやかさ(1 = そのまま。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
+const VIGNETTE := 0.0             # 四すみの暗さ(0 = なし。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
 const SHADE_BANDS := 0.0          # 陰の段(0 = なめらか。作者 2026-12-15「色の段差が出過ぎ」。前は 4)
 const GLOW_GAIN := 2.4
 
@@ -30,20 +30,20 @@ const CAM_NEAR := 0.5
 const BOARD_CENTER_DEFAULT := Vector2(0.24, 0.45)
 
 # ---- 光(タイトルの世界と同じ夕方) ----
-const AMBIENT := Color(0.50, 0.54, 0.72)
-const AMBIENT_ENERGY := 0.78        # 青寄り。全体は暗くしすぎず、ランタンのまわりとの明暗の差は LANTERN_* で出す(作者 2026-12-15)
-const SUN_COLOR := Color(1.0, 0.86, 0.74)
-const SUN_ENERGY := 0.95
+const AMBIENT := Color(1.0, 1.0, 1.0)        # まわりの光(白 = 色をつけない。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
+const AMBIENT_ENERGY := 0.6
+const SUN_COLOR := Color(1.0, 1.0, 1.0)
+const SUN_ENERGY := 1.2
 const SUN_ROT := Vector3(-50.0, -200.0, 0.0)
 const FOG_COLOR := Color(0.10, 0.08, 0.12)
-const FOG_DENSITY := 0.004        # 霧はうすく(灰色の膜に見えないように)
+const FOG_DENSITY := 0.0          # 霧なし(作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
 const LANTERN_COLOR := Color(1.0, 0.62, 0.28)
 const LANTERN_ENERGY := 4.0       # まわりより はっきり明るい(作者 2026-12-15「ランタンを持っている人のまわりとの明暗の差は出したい」)
 const LANTERN_RANGE := 2.8
 const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)
 ## 前からのうすい光(夕日は奥からの逆光なので、そのままだと人形の顔が黒い影になる)。青みの月の光で、顔と服の色を読めるようにする
-const FILL_COLOR := Color(0.72, 0.76, 1.0)
-const FILL_ENERGY := 0.6
+const FILL_COLOR := Color(1.0, 1.0, 1.0)
+const FILL_ENERGY := 0.5
 const FILL_ROT := Vector3(-38.0, 8.0, 0.0)      # カメラの側から、奥へ
 ## ふちの光(逆光の夕日が 輪郭に当たる)。人形 = 夕日の色、敵 = 暗いむらさき(敵は暗く・でも形は読める)
 const RIM_DOLL := Color(1.0, 0.66, 0.42)

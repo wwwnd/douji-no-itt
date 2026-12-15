@@ -269,7 +269,7 @@ static func _build_chapter_clear(bs: RunScreen, area: Rect2) -> void:
 	bs._bottom.clear()
 	bs.lbl_phase.text = bs.tr("章の終わり")
 	var nxt: Dictionary = CD.CHAPTERS[mini(int(bs.run["chapter"]), CD.CHAPTERS.size() - 1)]
-	_big_card(bs, area, bs.tr("― %d 章 ―") % int(bs.run["chapter"]), bs.tr("クリア"), bs.tr("ほら、色が もどってきた。") + "\n" + bs.tr("次は「%s」。HP が もどる。") % bs.tr(nxt["name"]))
+	_big_card(bs, area, bs.tr("― %d 章 ―") % int(bs.run["chapter"]), bs.tr("クリア"), bs.tr("思い出が ひとつ もどってきた。") + "\n" + bs.tr("次は「%s」。HP が もどる。") % bs.tr(nxt["name"]))
 	if not bs._mine_done(): bs.buttons.append(bs._add_bottom("次の章へ", true, bs.send.bind("ok")))
 
 static func _build_clear(bs: RunScreen, area: Rect2) -> void:

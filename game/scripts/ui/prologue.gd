@@ -1,6 +1,6 @@
 extends Control
 class_name Prologue
-## はじめの話(作者の決定 2026-12-14):1 章の地図に入る前、黒地に 1 行ずつ字が浮かぶ。2 人それぞれの画面で出す(通信なし)。
+## はじめの話(作者の決定 2026-12-14・目標を「奪われた思い出を取り返す」に 2026-12-15):1 章の地図に入る前、黒地に会話(1 枚目)と役の紙(2 枚目・1 行ずつ字が浮かぶ)。2 人それぞれの画面で出す(通信なし)。
 ## タップ・クリック・Enter/Space で次の行(浮かんでいる途中なら すぐ出しきる)/最後の行のあとでゲームへ。右下に小さく「とばす」。
 ## 地図は 2 人が同じマスを押すまで進まないので、読み終えた人は地図で相棒を待つ(サーバーとのやりとりは要らない)。
 ## 見たら StoryBook に覚え、次の回からは出さない。動きを減らす設定では字はすぐ出す。数字と色は battle_theme.gd(T)の PROLOGUE_*。
@@ -9,15 +9,10 @@ class_name Prologue
 signal finished(skipped: bool)
 
 const T := preload("res://scripts/ui/battle_theme.gd")
+const KD := preload("res://rules/data/keepsake_data.gd")
 const KEY := "prologue"
 const KEY_ROLES := "roles"     # 2 枚目:役(見える物の分け方は docs/設計図/ルール.md)
-const LINES := [
-	"夕ぐれが、色をのみこんでいく。",
-	"絵本の国から、ひとつずつ色が消えた。",
-	"灯りを持つ子と、針を持つ子。",
-	"ふたりは、なぜここにいるのか覚えていない。",
-	"ただ ―― 灯りが消えるまえに、ほどけた糸を縫いとめなければ。",
-]
+const LINES := KD.PROLOGUE   # 1 枚目:会話([話す人, 文]。会話の窓 TalkBox で 1 字ずつ・しゃべる音つき。作者 2026-12-15 の会話案)
 const ROLES := [   # 席 0 = ランタ・席 1 = ツムギ
 	[
 		"あなたは ランタ ―― 灯りを持つ子。守りが得意。",
@@ -42,6 +37,7 @@ var _done := false
 var seat := 0                  # 自分の席(add_child の前に入れる)
 var _pages: Array = []         # [[覚える名前, 行の並び], …]
 var _page := -1
+var talk: TalkBox             # 1 枚目の会話の窓(出ている間だけ)
 
 ## 出すかどうか:1 章のはじめの地図(まだどこにも入っていない)で、まだ見ていないとき
 static func wanted(run: Dictionary) -> bool:
@@ -71,6 +67,14 @@ func _open_page(i: int) -> void:
 	if _tw: _tw.kill()
 	for l in labels: l.queue_free()
 	labels.clear(); shown = 0; _page = i
+	if talk: talk.queue_free(); talk = null
+	var is_talk: bool = _pages[i][0] == KEY
+	btn_skip.visible = not is_talk; lbl_hint.visible = not is_talk    # 会話の窓は自分の「とばす」を持つ
+	if is_talk:
+		talk = TalkBox.new(); talk.lines = _pages[i][1]; talk.dim = false
+		talk.finished.connect(func(skipped: bool): _end_page(skipped))
+		add_child(talk)
+		return
 	for t in _pages[i][1]:
 		var l := T.label(tr(t), T.PROLOGUE_FS_PT, T.C_TEXT)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -116,6 +120,7 @@ func _calm() -> bool:
 ## 次の行へ(浮かんでいる途中なら出しきる)。最後の行のあとは終わり
 func next() -> void:
 	if _done: return
+	if talk: talk.next(); return
 	if _tw and _tw.is_running():
 		_tw.kill(); _settle(shown - 1); return
 	if shown >= labels.size():

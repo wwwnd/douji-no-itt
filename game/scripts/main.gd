@@ -72,6 +72,7 @@ func _open_room(note := "") -> void:
 		if not amb.call("is_on"): amb.call("fade_in", 0.6)
 		Bgm.play(self, "title")
 		_dock_title(true)
+	Nest.new_partner()          # 新しい待ち合い:前の相棒の部屋をまぜない(scripts/nest.gd)
 	BattleWarm.begin(self)      # 部屋にいるあいだに、戦いのシェーダーを 1 つずつ組み立てておく(ブラウザ版で入るときに止まらない)
 	room = RoomScreen.new()
 	room.over_title = amb != null

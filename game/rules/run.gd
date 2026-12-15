@@ -410,7 +410,7 @@ static func _enter(run: Dictionary, id: int) -> void:
 	_save_rng(run, rng)
 
 # ---- 戦いのあと(2 人とも「次へ」「もう一度」を押したら)----
-# 勝ち:HP を 1 回へもどし(倒れていた人は 1)、糸巻き・遺物・ごほうびの札 → reward。負け:この章のはじめから(山札・HP・遺物は章のはじめの形)
+# 勝ち:HP を 1 回へもどし(倒れていた人は 1)、糸巻き・遺物・思い出の品・ごほうびの札 → reward。負け:この章のはじめから(山札・HP・遺物は章のはじめの形)
 static func finish_battle(run: Dictionary) -> void:
 	var b: Dictionary = run["battle"]
 	if b.is_empty() or b.get("result", "") == "": return
@@ -429,6 +429,9 @@ static func finish_battle(run: Dictionary) -> void:
 	for c in CD.BATTLES[n["battle"]].get("unlock", []):
 		if not run["unlocked"].has(c): run["unlocked"].append(c)
 	run["got"] = [{"gold": CD.GOLD.get(n["kind"], 0)}, {"gold": CD.GOLD.get(n["kind"], 0)}]
+	var ks := str(CD.BATTLES[n["battle"]].get("keepsake", ""))
+	if ks != "":     # 思い出の品:2 人とも同じ物(持っているかは各自の端末の部屋が見る。scripts/nest.gd)
+		for g in run["got"]: g["keepsake"] = ks
 	if n["kind"] == "elite":
 		var r := _new_relic(run, rng)
 		if r != "":

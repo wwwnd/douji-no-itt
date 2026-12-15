@@ -111,6 +111,9 @@ static func auto_pick(v: Dictionary, me: int, mine := "") -> String:
 			return mine if mine in ["a", "b"] else "a"
 	return ""
 
+func send_pal(_body: Dictionary) -> void:
+	pass      # 自動の相棒に部屋は無い
+
 func leave() -> void:
 	pass
 

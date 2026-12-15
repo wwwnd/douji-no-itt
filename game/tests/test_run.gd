@@ -223,3 +223,24 @@ func test_looks_carry_to_battle(t) -> void:
 	Run.retry_chapter(run)
 	t.check(run["players"].map(func(p): return p["look"]) == [2, 3], "章のはじめからでも同じ見た目")
 	t.check(Run.new_run(3, 1)["players"].map(func(p): return p["look"]) == [0, 0], "選ばないときは 0")
+
+## 思い出の品:強い敵・ボスに勝つと 2 人とも同じ品(got の keepsake)。ふつうの戦いでは出ない。表の名前は keepsake_data にある
+func test_keepsake_on_elite_and_boss(t) -> void:
+	const KD = preload("res://rules/data/keepsake_data.gd")
+	var run := Run.new_run(8)
+	_both(run, "0"); _win(run)
+	t.check(not run["got"][0].has("keepsake"), "ふつうの戦いでは品は出ない")
+	var r2 := Run.new_run(8)
+	r2["at"] = 3
+	_both(r2, "4")
+	t.same(r2["battle"]["key"], "c1_big", "強い敵")
+	_win(r2)
+	t.same(r2["got"][0].get("keepsake", ""), "yarn", "強い敵で毛糸玉(席 0)")
+	t.same(r2["got"][1].get("keepsake", ""), "yarn", "強い敵で毛糸玉(席 1)")
+	var r3 := Run.new_run(8)
+	r3["at"] = 5
+	_both(r3, "6"); _win(r3)
+	t.same(r3["got"][0].get("keepsake", ""), "crown", "1 章のボスで紙の王冠")
+	for key in CD.BATTLES:
+		var ks := str(CD.BATTLES[key].get("keepsake", ""))
+		if ks != "": t.check(KD.ITEMS.has(ks), "戦い %s の品 %s が keepsake_data に無い" % [key, ks])

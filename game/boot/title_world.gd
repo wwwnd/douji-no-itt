@@ -20,6 +20,9 @@ var _title_tw: Tween
 var _title_home := Transform3D()   # 題字の ふだんの 置き場所(reveal_title で決まる。title_dock で もどる)
 var _dock_tw: Tween
 var _title_wave_t := -1.0      # 題字の色の波(色がもどりきってから。-1 = まだ)
+var _title_uv := Vector2(-1, -1)   # 題字の ふだんの 場所(画面の 0〜1。-1 = まだ出ていない)
+var _dock := {}                # よけているとき:{"uv", "k"}(画面の形が変わったら置き直す)
+var _running := true           # 描いてよいか(ゲームの間は false)
 
 func _init() -> void:
 	transparent_bg = true                 # 空は仕上げのシェーダーが色のグラデーションで描く(画像なし)
@@ -48,10 +51,38 @@ func fit(aspect: float, real_h: int = 0) -> void:
 		while ceil(float(real_h) / k) > W.PIX_MAX: k += 1
 		h = int(ceil(float(real_h) / k))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
+	_place_title()     # 題字の大きさと場所は画面の形で決まる(縦で開いて横にしたとき、小さく下寄りに残っていた:作者 2026-12-15 のスマホ)
 
+## 題字の ふだんの 場所を変える(画面の形が変わって、本体の並びが動いたとき)
+func set_title_home(uv: Vector2) -> void:
+	if _title_uv.x < 0.0: return
+	_title_uv = uv
+	_place_title()
+
+## 題字の大きさと場所を、いまの画面の形で決め直す(動きはつけない)
+func _place_title() -> void:
+	if _title == null or _title_uv.x < 0.0: return
+	_title_home = _title_xf(_title_uv, 1.0)
+	if _dock_tw: _dock_tw.kill()
+	_title.transform = _title_xf(_dock["uv"], _dock["k"]) if not _dock.is_empty() else _title_home
+
+## 題字を画面の uv(0〜1)に、ふだんの大きさの k 倍で置くときの形
+func _title_xf(uv: Vector2, k: float) -> Transform3D:
+	var vis_h := 2.0 * W.TITLE_DIST * tan(deg_to_rad(W.CAM_FOV) * 0.5)
+	var vis_w := vis_h * float(size.x) / maxf(1.0, float(size.y))
+	var s := minf(W.TITLE_CAP_H * vis_h / 0.5, W.TITLE_MAX_W * vis_w / maxf(0.01, _title_w)) * k
+	var b := Basis.from_euler(Vector3(deg_to_rad(W.TITLE_TILT), 0, 0)).scaled(Vector3.ONE * s)
+	return Transform3D(b, Vector3((uv.x - 0.5) * vis_w, (0.5 - uv.y) * vis_h - 0.25 * s, -W.TITLE_DIST))
 ## 描くのを止める・始める(ゲームの間は描かない)
 func set_running(on: bool) -> void:
+	_running = on
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+## このフレームに描くか(ambience.gd が毎フレーム呼ぶ。WORLD_EVERY フレームに 1 回)。題字が動いている間は毎フレーム
+func draw_now(on: bool) -> void:
+	if not _running: return
+	var busy := (_title_tw != null and _title_tw.is_running()) or (_dock_tw != null and _dock_tw.is_running())
+	render_target_update_mode = SubViewport.UPDATE_ONCE if (on or busy) else SubViewport.UPDATE_DISABLED
 
 ## ランタンの火が画面のどこか(0〜1)。にじみを仕上げのシェーダーで足すため
 func lantern_uv() -> Vector2:
@@ -69,13 +100,10 @@ func has_title() -> bool:
 ## 題字を 2D の題名の場所(uv = 画面の 0〜1)に出して、立ち上がり → & に灯 → 色がもどる、を 1 回
 func reveal_title(uv: Vector2) -> void:
 	if _letters.is_empty(): return
-	var vis_h := 2.0 * W.TITLE_DIST * tan(deg_to_rad(W.CAM_FOV) * 0.5)
-	var vis_w := vis_h * float(size.x) / maxf(1.0, float(size.y))
-	var s := minf(W.TITLE_CAP_H * vis_h / 0.5, W.TITLE_MAX_W * vis_w / maxf(0.01, _title_w))
-	_title.scale = Vector3.ONE * s
-	_title.position = Vector3((uv.x - 0.5) * vis_w, (0.5 - uv.y) * vis_h - 0.25 * s, -W.TITLE_DIST)
+	_title_uv = uv; _dock = {}
+	_title_home = _title_xf(uv, 1.0)
+	_title.transform = _title_home
 	_title.visible = true
-	_title_home = _title.transform
 	if _title_tw: _title_tw.kill()
 	_title_wave_t = -1.0
 	_title_tw = create_tween().set_parallel(true)
@@ -102,12 +130,8 @@ func reveal_title(uv: Vector2) -> void:
 ## 題字を 小さく 上へ よける(部屋の画面など、まん中に UI が出るとき)。on = false で もとの場所へ。uv = よけた先の 題字の まん中
 func dock_title(on: bool, uv: Vector2, scale_k: float, sec: float) -> void:
 	if _title == null or not _title.visible: return
-	var to := _title_home
-	if on:
-		var vis_h := 2.0 * W.TITLE_DIST * tan(deg_to_rad(W.CAM_FOV) * 0.5)
-		var vis_w := vis_h * float(size.x) / maxf(1.0, float(size.y))
-		var s := _title_home.basis.get_scale().x * scale_k
-		to = Transform3D(_title_home.basis.orthonormalized().scaled(Vector3.ONE * s), Vector3((uv.x - 0.5) * vis_w, (0.5 - uv.y) * vis_h - 0.25 * s, -W.TITLE_DIST))
+	_dock = {"uv": uv, "k": scale_k} if on else {}
+	var to := _title_xf(uv, scale_k) if on else _title_home
 	if _dock_tw: _dock_tw.kill()
 	_dock_tw = create_tween()
 	_dock_tw.tween_property(_title, "transform", to, maxf(0.01, sec)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -137,7 +161,7 @@ func _build_title() -> void:
 	if found.is_empty(): return
 	found.sort_custom(func(a, b): return a[2].position.x < b[2].position.x)
 	_title = Node3D.new()
-	_title.rotation_degrees.x = W.TITLE_TILT
+	_title.rotation_degrees.x = W.TITLE_TILT      # (置くときは _title_xf が向きも決める)
 	_title.visible = false
 	_cam.add_child(_title)
 	var shadow_mat := StandardMaterial3D.new()
@@ -158,6 +182,7 @@ func _build_title() -> void:
 		var m := _make_mat(0.0)
 		m.set_shader_parameter("grey_k", W.TITLE_GREY)
 		m.set_shader_parameter("self_light", W.TITLE_SELF_LIGHT)
+		m.set_shader_parameter("sat_boost", lerpf(1.0, W.SAT_NEAR / maxf(0.05, W.SATURATION), 1.0 - W.TITLE_GLOW))
 		inst.material_override = m
 		pv.add_child(inst)
 		var sh := MeshInstance3D.new(); sh.mesh = f[0]       # 影:同じ字を 右下の奥に 暗い色で(光を受けない)
@@ -171,10 +196,10 @@ func _build_title() -> void:
 	for L in _letters: (L["pivot"] as Node3D).position.x -= (x0 + x1) * 0.5
 
 func _process(dt: float) -> void:
-	if render_target_update_mode == SubViewport.UPDATE_DISABLED: return
+	if not _running: return
 	_t += dt
 	if _title_wave_t >= 0.0: _title_wave(dt)
-	_place_cam()
+	if render_target_update_mode != SubViewport.UPDATE_DISABLED: _place_cam()   # 描かないフレームはカメラも動かさない(ランタンのにじみの場所が絵とずれない)
 
 func _place_cam() -> void:
 	var k := sin(_t * TAU / W.CAM_PAN_SEC)

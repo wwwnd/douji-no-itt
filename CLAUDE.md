@@ -37,4 +37,4 @@
 - 画面を撮る(タイトル・盤・敵・2 人の画面)・技の光・曲・効果音を作り直す命令:`画面とボタン.md` の終わり・`VFXで作る物.md`・`足し方.md`
 - ブラウザ版で戦いに入るときの止まり:`bash tools/test_web_stall.sh`(「一番長い止まり n ms」・目標 300 ms 未満)。温めは `scripts/battle/battle_warm.gd`(戦いに物を足したら そこに入るか見る)
 - ブラウザ版の重さと曲のとぎれ:`bash tools/test_web_perf.sh`(タイトル・部屋・戦い × 1920×1080・2560×1440・スマホ。フレームの平均・95%・最長と BGM の大きさ・とぎれ。目標は sh の頭)
-- ブラウザ版の書き出し:`cd game && godot --headless --path . --export-release "Web" ../build/web/index.html`(build/ は commit しない)
+- ブラウザ版の書き出し:`cd game && godot --headless --path . --export-release "Web" ../build/web/index.html && python3 ../tools/patch_web.py ../build/web/index.js`(縦持ちの横画面。build/ は commit しない)

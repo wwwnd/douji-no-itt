@@ -33,6 +33,9 @@ var _title_uv := Vector2(0.5, 0.35)   # 題字の ふだんの 場所(big_ripple
 var _title_uv_set := false
 var _world: SubViewport      # BG_MODE = "world" のときの 3D の世界(ドット絵の大きさで描く)
 var _view: TextureRect       # その世界を拡大して出す所
+var _docked := false         # 部屋の画面(題字をよけている)
+var _beat_clock := 0.0       # 環境音を鳴らさないとき(AMB_DB が聞こえない大きさ)の拍の時計
+var _frame := 0              # 3D の世界を何フレームかに 1 回だけ描く(WORLD_EVERY)
 var _post: SubViewport       # 仕上げ(title_world.gdshader)を世界と同じドットの大きさで描く所(1 ドットの中は同じ色なので、画面の大きさで描くのと同じ絵・描く数は 1 / k²)
 
 ## あれば返し、なければ作って /root に置く(Loading 画面が呼ぶ)
@@ -51,10 +54,11 @@ func _init() -> void:
 	_bg.set_anchors_preset(Control.PRESET_FULL_RECT); _bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
 	if Cfg.BG_MODE == "world":
+		_bg.visible = false      # 世界の絵が画面を全部おおう(黒は仕上げの fade が出す)。下にもう 1 枚 画面の大きさで描かない
 		_init_world()
 	else:
 		_init_pictures()
-	if ResourceLoader.exists(AMB):
+	if ResourceLoader.exists(AMB) and AMB_DB > -79.0:    # 聞こえない大きさなら鳴らさない(スレッドなしのブラウザ版は 毎フレーム 音をほどく。拍は _beat_clock で数える)
 		var st = load(AMB)
 		if st is AudioStreamOggVorbis: st.loop = true
 		_amb = AudioStreamPlayer.new(); _amb.stream = st; _amb.volume_db = -60.0
@@ -74,10 +78,10 @@ func _init_world() -> void:
 	_mat.set_shader_parameter("fade", 0.0)
 	for c in [["sky_top", WC.SKY_TOP], ["sky_mid", WC.SKY_MID], ["sky_low", WC.SKY_LOW], ["halo_color", WC.HALO_COLOR]]:
 		_mat.set_shader_parameter(c[0], Vector3(c[1].r, c[1].g, c[1].b))
-	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["levels", WC.COLOR_LEVELS], ["dither", WC.DITHER], ["saturation", WC.SATURATION],
+	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["levels", WC.COLOR_LEVELS], ["dither", WC.DITHER], ["sky_dither", WC.SKY_DITHER], ["saturation", WC.SATURATION],
 			["vignette", WC.VIGNETTE], ["sat_near", WC.SAT_NEAR], ["color_r", WC.COLOR_R], ["color_soft", WC.COLOR_SOFT],
 			["wave_sec", WC.WAVE_SEC], ["wave_speed", WC.WAVE_SPEED], ["wave_w", WC.WAVE_W], ["wave_k", WC.WAVE_K], ["title_box", WC.TITLE_BOX], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH],
-			["exposure", WC.EXPOSURE], ["gamma", WC.GAMMA], ["mud", Vector3(WC.MUD.r, WC.MUD.g, WC.MUD.b)], ["near_gain", WC.NEAR_GAIN]]:
+			["exposure", WC.EXPOSURE], ["gamma", WC.GAMMA], ["mud", Vector3(WC.MUD.r, WC.MUD.g, WC.MUD.b)], ["near_gain", WC.NEAR_GAIN], ["title_dim_size", WC.TITLE_DIM_SIZE]]:
 		_mat.set_shader_parameter(c[0], c[1])
 	_post = SubViewport.new(); _post.disable_3d = true
 	_post.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -148,7 +152,7 @@ func big_ripple(uv: Vector2 = Vector2(0.5, 0.4)) -> void:
 	_big_age = 0.0
 	_mat.set_shader_parameter("big_c", uv)
 	if _world: _world.reveal_title(uv)       # 3D の題字(HAKO)があれば、ここで立ち上がって色がもどる
-	if _world and _world.has_title():         # 題名のまわりにも色(& に灯がともるのと同時に)
+	if _world and _world.has_title():         # 題名の場所(よける・もどすのに使う)。まわりの色と明るさ(TITLE_GLOW)は 作者 2026-12-15「ロゴのうしろの光はいらない」で 0
 		const WC := preload("res://boot/title_world_config.gd")
 		_mat.set_shader_parameter("title_c", uv)
 		_mat.set_shader_parameter("title_box", WC.TITLE_BOX)
@@ -156,13 +160,14 @@ func big_ripple(uv: Vector2 = Vector2(0.5, 0.4)) -> void:
 		_mat.set_shader_parameter("title_on", 0.0)
 		var tw := create_tween()
 		tw.tween_interval(WC.TITLE_LIGHT_AT)
-		tw.tween_method(func(v): _mat.set_shader_parameter("title_on", v), 0.0, 1.0, WC.TITLE_ON_SEC).set_trans(Tween.TRANS_SINE)
+		tw.tween_method(func(v): _mat.set_shader_parameter("title_on", v), 0.0, WC.TITLE_GLOW, WC.TITLE_ON_SEC).set_trans(Tween.TRANS_SINE)
 
 ## 題字を 小さく 上へ よける(部屋の画面など)/もどす。色の楕円も いっしょに 動く。本体から 名前で call する
 func title_dock(on: bool, sec: float = 0.6) -> void:
 	const WC := preload("res://boot/title_world_config.gd")
 	if _world == null or not _world.has_title(): return
 	if not _title_uv_set: return
+	_docked = on
 	var to: Vector2 = WC.TITLE_DOCK_UV if on else _title_uv
 	var k: float = WC.TITLE_DOCK_SCALE if on else 1.0
 	_world.dock_title(on, to, WC.TITLE_DOCK_SCALE, sec)
@@ -171,6 +176,20 @@ func title_dock(on: bool, sec: float = 0.6) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_method(func(v): _mat.set_shader_parameter("title_c", v), from, to, sec).set_trans(Tween.TRANS_SINE)
 	tw.tween_method(func(v): _mat.set_shader_parameter("title_box", v), from_box, WC.TITLE_BOX * k, sec).set_trans(Tween.TRANS_SINE)
+
+## タイトルの字とボタンの うしろを うすく暗くする(まん中が濃く外へうすい)。前は本体が画面の大きさの幕(quit_veil)を 1 枚 重ねていた。
+## 仕上げ(ドットの大きさで描く)の中でかけて、画面の大きさで描く物を 1 枚へらす。v = 0〜1(1 = TITLE_DIM の濃さ)。本体から 名前で call する
+func set_title_dim(v: float) -> void:
+	if _world == null: return
+	const WC := preload("res://boot/title_world_config.gd")
+	_mat.set_shader_parameter("title_dim", WC.TITLE_DIM * clampf(v, 0.0, 1.0))
+
+## 題字の ふだんの 場所を変える(画面の向きが変わったときに本体が呼ぶ。uv = 画面の 0〜1)
+func title_home(uv: Vector2) -> void:
+	if _world == null or not _title_uv_set: return
+	_title_uv = uv
+	_world.set_title_home(uv)
+	if _world._dock.is_empty(): _mat.set_shader_parameter("title_c", uv)
 
 ## 題名を 3D の世界の字(HAKO の題字)で出すか。出すなら本体は 2D の題名を見えなくする(場所と波紋はそのまま)
 func has_world_title() -> bool:
@@ -196,6 +215,11 @@ func _set_pair() -> void:
 	_mat.set_shader_parameter("tex_b", _tex[(_bg_i + 1) % _tex.size()])
 	_mat.set_shader_parameter("mix_ab", 0.0)
 
+## 3D の世界を何フレームに 1 回 描くか(カメラはゆっくりなので、ドットの絵では 毎フレームと見分けがつかない)。部屋の幕の下では もっと まれに
+func _world_every() -> int:
+	const WC := preload("res://boot/title_world_config.gd")
+	return WC.WORLD_EVERY_DOCKED if _docked else WC.WORLD_EVERY
+
 ## 絵を画面いっぱいに切りぬく(窓の形が絵とちがっても、のびない)
 func _fit() -> void:
 	var s := get_viewport().get_visible_rect().size
@@ -218,13 +242,20 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("big_age", _big_age)
 		if _big_age > 12.0: _big_age = -1.0; _mat.set_shader_parameter("big_age", -1.0)
 	# 画面の脈と息づかいを、音の心臓の音に合わせる(音の再生位置を shader に渡す)
+	var pos := -1.0
 	if _amb and _amb.playing and not _amb.stream_paused:
-		var pos := _amb.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+		pos = _amb.get_playback_position() + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+	elif _amb == null:
+		_beat_clock += dt; pos = _beat_clock
+	if pos >= 0.0:
 		_mat.set_shader_parameter("beat_t", maxf(0.0, pos))
 		if _world:          # 世界のときは、拍ごとにランタンが少しだけ明るくなる
 			var p := exp(-fposmod(maxf(0.0, pos), Cfg.BEAT_LEN) * 3.0)
 			_world.pulse(p); _mat.set_shader_parameter("pulse", p)
-	if _world: _mat.set_shader_parameter("halo_uv", _world.lantern_uv())
+	if _world:
+		_mat.set_shader_parameter("halo_uv", _world.lantern_uv())
+		_frame += 1
+		_world.draw_now(_frame % maxi(1, _world_every()) == 0)
 	if _tex.size() < 2: return
 	_bg_t += dt
 	_mat.set_shader_parameter("mix_ab", smoothstep(BG_HOLD, BG_HOLD + BG_MIX, _bg_t))

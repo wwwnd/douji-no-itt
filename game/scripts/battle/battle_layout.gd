@@ -263,18 +263,18 @@ static func _build_hand(bs: BattleScreen) -> void:
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		desc.clip_text = true
 		desc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		desc.offset_left = T.px(T.CARD_STITCH_SIDE_PT); desc.offset_right = -T.px(T.CARD_STITCH_SIDE_PT)
+		desc.offset_left = T.px(T.CARD_NAME_LEFT_PT); desc.offset_right = -T.px(T.CARD_STITCH_SIDE_PT)   # 左はマークをよける
 		desc.offset_bottom = -T.px(T.CARD_STITCH_BOTTOM_PT); desc.offset_top = -T.px(T.CARD_DESC_BAND_PT)
 		b.add_child(desc)
 		var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力の丸(と選んだ順)だけ
 		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT)
 		b.add_child(top)
-		var badge := Widgets.EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 効きめのマーク(絵の左下・下の帯に少しかける)
+		var badge := Widgets.EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 効きめのマーク(札の左下の角に少しはみ出す)
 		badge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 		var bsz := T.px(T.CARD_BADGE_PT)
-		badge.offset_left = T.px(T.CARD_BADGE_SIDE_PT); badge.offset_right = badge.offset_left + bsz
-		badge.offset_bottom = -T.px(T.CARD_DESC_BAND_PT) + T.px(T.CARD_BADGE_OVER_PT); badge.offset_top = badge.offset_bottom - bsz
+		badge.offset_left = -T.px(T.CARD_BADGE_OUT_PT); badge.offset_right = badge.offset_left + bsz
+		badge.offset_bottom = T.px(T.CARD_BADGE_OUT_PT); badge.offset_top = badge.offset_bottom - bsz
 		b.add_child(badge)
 		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top); b.set_meta("badge", badge)
 		b.pressed.connect(bs.tap_card.bind(i))

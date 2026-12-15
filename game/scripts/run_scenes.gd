@@ -73,13 +73,17 @@ static func _node_tip(bs: RunScreen, n: Dictionary) -> String:
 # ---- 札を並べる(ごほうび・店) ----
 static func _offer_row(bs: RunScreen, area: Rect2, ids: Array, extra: Array = []) -> Array:
 	var n := ids.size()
-	var csz := Vector2(T.px(T.OFFER_CARD_PT.x), minf(T.px(T.OFFER_CARD_PT.y), area.size.y - T.fs(T.FS_SMALL_PT) * 1.6))
 	var gap := T.px(T.OFFER_GAP_PT)
+	var csz := Vector2(minf(T.px(T.OFFER_SLOT_PT.x), (area.size.x - gap * (n - 1)) / maxf(n, 1)),
+		minf(T.px(T.OFFER_SLOT_PT.y), area.size.y - T.fs(T.FS_SMALL_PT) * 1.6))
 	var x := area.position.x + area.size.x * 0.5 - (csz.x * n + gap * (n - 1)) * 0.5
+	var th := 0.0     # 下の字は いちばん高い札に合わせて、札の顔の大きさを そろえる
+	for i in n: th = maxf(th, OfferCard.text_height(ids[i], csz.x, CardText.long(Data.card(ids[i]), false), extra[i] if i < extra.size() else ""))
+	var k := OfferCard.face_k(csz, th, T.OFFER_FACE_K)
 	var out := []
 	for i in n:
-		var b := OfferCard.make(bs, ids[i], extra[i] if i < extra.size() else "")
-		b.position = Vector2(x + i * (csz.x + gap), area.position.y); b.size = csz
+		var b := OfferCard.make(bs, ids[i], csz, k, CardText.long(Data.card(ids[i]), false), extra[i] if i < extra.size() else "")
+		b.position = Vector2(x + i * (csz.x + gap), area.position.y)
 		bs.content.add_child(b)
 		out.append(b)
 	return out
@@ -142,31 +146,36 @@ static func _build_rest(bs: RunScreen, area: Rect2) -> void:
 		bs.content.add_child(b)
 		bs.buttons.append(b)
 
-## 札の名前のボタンを並べる(休むで強くする・店でけす)
+## 札を並べる(休むで強くする・店でけす):ごほうびと同じ札の顔+下に名前(強くするは「→ 強くした効きめ」も)。数が多いと 2〜3 段・小さく
 static func _card_list(bs: RunScreen, area: Rect2, ids: Array, prefix: String, show_up: bool) -> void:
-	var gap := T.px(T.TAP_GAP_PT)
-	var list: Array[Button] = []
-	var bsz := Vector2(T.px(T.LIST_BTN_PT.x), T.px(T.LIST_BTN_PT.y))
-	for id in ids:
-		var txt := bs._card_name(id)
-		if show_up: txt += "\n→ " + CardText.short(Data.card(id + Data.UP_MARK))
-		var b := T.button(txt, T.LIST_BTN_PT)
-		b.tooltip_text = CardText.long(Data.card(id))
-		b.pressed.connect(bs.send.bind(prefix + id))
-		bsz = bsz.max(b.get_combined_minimum_size())   # 全部同じ大きさ(いちばん長い字に合わせる)
-		list.append(b)
-	var per := maxi(1, int((area.size.x + gap) / (bsz.x + gap)))
-	var n := list.size()
-	var x0 := area.get_center().x - (minf(n, per) * (bsz.x + gap) - gap) * 0.5
-	for i in n:
-		var b := list[i]
-		b.size = bsz
-		b.position = Vector2(x0 + (i % per) * (bsz.x + gap), area.position.y + (i / per) * (bsz.y + gap))
-		bs.content.add_child(b)
-		bs.buttons.append(b)
+	var n := ids.size()
 	if n == 0:
 		var l := T.label(bs.tr("強くできる札が ない"), T.FS_BODY_PT, T.C_TEXT_SUB)
 		l.position = area.position; bs.content.add_child(l)
+		return
+	var gap := T.px(T.TAP_GAP_PT)
+	var unit := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y))
+	var bodies := []
+	for id in ids: bodies.append(("→ " + CardText.short(Data.card(id + Data.UP_MARK))) if show_up else "")
+	var best := [-1.0, 1, Vector2.ZERO]    # [札の顔の倍, 段, 1 枚の場所]
+	for rows: int in [1, 2, 3]:
+		var per := ceili(float(n) / rows)
+		var csz := Vector2(minf((area.size.x - gap * (per - 1)) / per, unit.x * T.LIST_FACE_K.y * 1.6), (area.size.y - gap * (rows - 1)) / rows)
+		var th := 0.0
+		for i in n: th = maxf(th, OfferCard.text_height(ids[i], csz.x, bodies[i], "", T.FS_BODY_PT))
+		var k := minf(minf(csz.x / unit.x, (csz.y - th) / unit.y), T.LIST_FACE_K.y)
+		if k > best[0]: best = [k, rows, csz]
+	var per := ceili(float(n) / int(best[1]))
+	var csz: Vector2 = best[2]
+	var fk := maxf(float(best[0]), T.LIST_FACE_K.x)
+	var x0 := area.get_center().x - (minf(n, per) * (csz.x + gap) - gap) * 0.5
+	for i in n:
+		var id: String = ids[i]
+		var b := OfferCard.make(bs, id, csz, fk, bodies[i], "", T.FS_BODY_PT)
+		b.position = Vector2(x0 + (i % per) * (csz.x + gap), area.position.y + (i / per) * (csz.y + gap))
+		b.pressed.connect(bs.send.bind(prefix + id))
+		bs.content.add_child(b)
+		bs.buttons.append(b)
 
 static func _build_shop(bs: RunScreen, area: Rect2) -> void:
 	bs._bottom.clear()
@@ -189,7 +198,7 @@ static func _build_shop(bs: RunScreen, area: Rect2) -> void:
 		prices.append(bs.tr("売れた") if o["sold"] else bs.tr("糸巻き %d") % o["price"])
 	var cards := _offer_row(bs, Rect2(area.position, Vector2(area.size.x * 0.7, area.size.y)), ids, prices)
 	for i in cards.size():
-		cards[i].disabled = offers[i]["sold"] or me["gold"] < offers[i]["price"]
+		cards[i].set_off(offers[i]["sold"] or me["gold"] < offers[i]["price"])
 		cards[i].pressed.connect(bs.send.bind("card:%d" % i))
 		bs.buttons.append(cards[i])
 	var shop: Dictionary = bs.run.get("shop", {})

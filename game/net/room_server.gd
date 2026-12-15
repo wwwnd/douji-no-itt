@@ -153,6 +153,8 @@ func _handle(id: int, msg: Dictionary) -> void:
 			_choose(id, msg)
 		"leave":
 			_leave(id)
+		"pal":
+			_pal(id, msg)
 		"ping":
 			_send(id, "pong")
 		_:
@@ -313,6 +315,17 @@ func _choose(id: int, msg: Dictionary) -> void:
 		_send(id, "error", {"why": why})
 		return
 	_send_run(room)
+
+# 2 人の部屋(scripts/nest.gd):形だけ見て、そのまま相棒へ渡す(ルールには使わない・サーバーは覚えない)
+func _pal(id: int, msg: Dictionary) -> void:
+	if not (msg.get("kind") in NetData.PAL_KINDS) or not (msg.get("id") is String) or str(msg["id"]).length() > 32:
+		_kick(id, "bad_message")
+		return
+	var room = _room_of(id)
+	if room == null: return
+	var body := msg.duplicate()
+	body.erase("t"); body.erase("v")
+	_to_room(room, "pal", body, id)
 
 # 1 回の今を 2 人に送る。戦いに入ったら戦いを始める("start")
 func _send_run(room: Dictionary) -> void:

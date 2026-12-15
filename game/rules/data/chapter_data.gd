@@ -7,6 +7,7 @@ extends RefCounted
 # talk = 上に出す「話してみよう」(席 0 ランタ・席 1 ツムギ)・gears = 歯車のマスの数(2 章)
 # script = 筋書き(1 章のボスの前まで。ターンごと):hand = 引く札(席ごと)・at = 予告の中心(敵の番号 → マス か 人の番号)・fray = ほつれの敵・talk
 # gift = この戦いの前に山札に入る札(席ごと。はじめて手札に出たとき説明の窓)・unlock = 勝ったあとのごほうびに出るようになる札
+# keepsake = 勝つと 2 人とももらう思い出の品(keepsake_data.gd の ITEMS。2 人の部屋に飾る)
 const BATTLES := {
 	"c1_first": {"name": "はじめの一歩", "fray": false, "safe": true,
 		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(2, 1), "hp": 30}],
@@ -47,8 +48,8 @@ const BATTLES := {
 		"lineup": [{"kind": "big_shadow_rat", "pos": Vector2i(2, 1)}],
 		"talk": ["横 2 列が光る。どの列が空いているか伝えよう", "ダメージが大きい。守るか よけるか相談しよう"],
 		"script": [{"at": {0: 0}}, {"at": {0: 1}}],
-		"unlock": ["yuragi"]},
-	"c1_boss": {"name": "ねずみの王さま", "fray": true, "boss": "king",
+		"unlock": ["yuragi"], "keepsake": "yarn"},
+	"c1_boss": {"name": "ねずみの王さま", "fray": true, "boss": "king", "keepsake": "crown",
 		"lineup": [{"kind": "rat_king", "pos": Vector2i(0, 1)}, {"kind": "rat_king", "pos": Vector2i(2, 1)}, {"kind": "rat_king", "pos": Vector2i(4, 1)}],
 		"talk": ["しっぽのマス(光る輪)をツムギに伝えよう。そこで攻撃すると切れる", "つながっている間は 1 体が まとめてたたく。しっぽを切ろう"]},
 	"c2_patrol": {"name": "見回り", "fray": true, "gears": 2,
@@ -59,9 +60,9 @@ const BATTLES := {
 		"lineup": [{"kind": "wind_dog", "pos": Vector2i(0, 0)}, {"kind": "wind_dog", "pos": Vector2i(2, 1)}, {"kind": "wind_dog", "pos": Vector2i(4, 0)}]},
 	"c2_march": {"name": "行進", "fray": true, "gears": 2,
 		"lineup": [{"kind": "sabi_heitai", "pos": Vector2i(0, 0), "hp": 44}, {"kind": "sabi_heitai", "pos": Vector2i(2, 1), "hp": 44}, {"kind": "sabi_heitai", "pos": Vector2i(4, 0), "hp": 44}]},
-	"c2_cannon": {"name": "ブリキの大砲", "fray": true, "gears": 2,
+	"c2_cannon": {"name": "ブリキの大砲", "fray": true, "gears": 2, "keepsake": "train",
 		"lineup": [{"kind": "wind_dog", "pos": Vector2i(0, 0)}, {"kind": "tin_cannon", "pos": Vector2i(2, 1)}]},
-	"c2_boss": {"name": "ぜんまい将軍", "fray": true, "gears": 2, "boss": "general",
+	"c2_boss": {"name": "ぜんまい将軍", "fray": true, "gears": 2, "boss": "general", "keepsake": "tin_doll",
 		"lineup": [{"kind": "wind_general", "pos": Vector2i(1, 1)}],   # 2×2 は奥から 2・3 段目(いちばん奥だと残り秒の札に隠れる)
 		"talk": ["十字が出ないターンは ねじを巻いている。歯車のマスも伝えよう", "「ねじまで あと n」を伝えよう。巻くターンに 2 人で攻めると 2 倍"]},
 }

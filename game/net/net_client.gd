@@ -132,6 +132,10 @@ func send_again() -> void:
 func send_choose(step: int, pick: String) -> void:
 	send("choose", {"step": step, "pick": pick})
 
+# 2 人の部屋(scripts/nest.gd):body = {kind, id, …} → 相棒に "pal"(サーバーは中を見ない)
+func send_pal(body: Dictionary) -> void:
+	send("pal", body)
+
 # 勝ち負けのあと:部屋を出る(相棒に "closed" partner_left)
 func leave() -> void:
 	send("leave")

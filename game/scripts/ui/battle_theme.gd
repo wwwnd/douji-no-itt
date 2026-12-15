@@ -155,6 +155,38 @@ const PROLOGUE_FADE_SEC := 1.4          # 1 行が浮かぶ秒(動きを減ら�
 const PROLOGUE_RISE_PT := 6.0           # 浮かぶときに上がる量
 const PROLOGUE_SKIP_PT := Vector2(88, 44)   # 右下の「とばす」
 
+# ---- 会話の窓(scripts/ui/talk_box.gd・はじめの話・章の終わり・部屋の思い出) ----
+const TALK_FS_PT := 15.0                # 会話の字
+const TALK_NAME_FS_PT := 13.0           # 話す人の名前
+const TALK_BOX_H_PT := 96.0             # 窓の高さ(下に置く)
+const TALK_CPS := 22.0                  # 1 秒に出る字の数
+const TALK_STOP_SEC := {"、": 0.12, "。": 0.28, "!": 0.28, "?": 0.28, "！": 0.28, "？": 0.28, "…": 0.2}   # この字のあと少し止まる
+const C_TALK_BOX := Color(0.06, 0.05, 0.09, 0.94)    # 窓の地
+const C_TALK_BORDER := Color(0.62, 0.56, 0.50)       # 窓の縁(古い紙の線)
+const C_TALK_NAME := {"lanta": Color(0.96, 0.78, 0.48), "tsumugi": Color(0.62, 0.86, 0.88)}   # ランタ = ランタンの色・ツムギ = 相棒の札の色(名前の字もそえる)
+
+# ---- 2 人の部屋(scripts/ui/nest_screen.gd) ----
+const NEST_BTN_PT := Vector2(64, 48)    # 地図の右上「部屋」(メニューの左)
+## 飾る所(部屋の絵の中の割合 x・y = 品の足もと)。名前は rules/data/keepsake_data.gd の SPOTS
+const NEST_SPOTS := {"shelf_l": Vector2(0.16, 0.30), "shelf_r": Vector2(0.34, 0.30), "window": Vector2(0.64, 0.40),
+	"desk": Vector2(0.84, 0.60), "floor_l": Vector2(0.20, 0.90), "floor_r": Vector2(0.52, 0.90)}
+const NEST_ITEM_PT := 58.0              # 品 1 つの大きさ(押せる所)
+const C_NEST_WALL := Color(0.30, 0.25, 0.27)          # 壁(夕ぐれの部屋)
+const C_NEST_WALL_LOW := Color(0.22, 0.18, 0.21)
+const C_NEST_FLOOR := Color(0.36, 0.27, 0.22)         # 床(古い木)
+const C_NEST_WOOD := Color(0.48, 0.36, 0.26)          # 棚・机
+const C_NEST_WINDOW := [Color(0.25, 0.20, 0.33), Color(0.78, 0.50, 0.38)]   # 窓の外(上・下:夕ぐれ)
+const C_NEST_RUG := Color(0.40, 0.24, 0.26)           # じゅうたん
+const C_NEST_SPOT := Color(1.0, 0.80, 0.50, 0.55)     # 置ける所の印(品を選んでいるとき)
+const C_NEST_PICK := Color(1.0, 0.80, 0.50)           # 選んでいる品の縁
+## 品の色(いまは画面で描く仮の絵。HAKO の型ができたら絵にかえる):[主, 2 つ目, 線]
+const C_NEST_ITEM := {
+	"yarn": [Color(0.78, 0.42, 0.46), Color(0.92, 0.62, 0.64), Color(0.20, 0.12, 0.14)],
+	"crown": [Color(0.93, 0.84, 0.58), Color(0.86, 0.48, 0.36), Color(0.25, 0.20, 0.12)],
+	"train": [Color(0.52, 0.62, 0.72), Color(0.74, 0.32, 0.26), Color(0.14, 0.16, 0.20)],
+	"tin_doll": [Color(0.74, 0.76, 0.78), Color(0.74, 0.30, 0.26), Color(0.16, 0.16, 0.18)],
+}
+
 # ---- 呼び方(英語は i18n.gd) ----
 const WORD_POWER := "力"         # カードに使う量。上の帯「力 3/3」と札の「力 1」の両方がこれ(英語 Power)
 

@@ -16,6 +16,7 @@ const FakeInput := preload("res://scripts/fake_input.gd")
 const Run := preload("res://rules/run.gd")
 const LocalNet := preload("res://scripts/battle/local_net.gd")
 const NetData := preload("res://net/net_data.gd")
+const KD := preload("res://rules/data/keepsake_data.gd")
 
 const KIND_LABEL := {"battle": "戦い", "elite": "強い敵", "treasure": "宝", "event": "ふしぎ", "shop": "店", "rest": "休む", "boss": "ボス"}
 const KIND_ICON := {"battle": "needle", "elite": "needle", "boss": "needle", "treasure": "lantern", "rest": "lantern", "event": "rays", "shop": "foot"}
@@ -44,6 +45,9 @@ var bg: ColorRect
 var lbl_title: Label; var lbl_phase: Label; var lbl_me: Label; var lbl_mate: Label; var lbl_relics: Label
 var lbl_hint: Label; var lbl_keys: Label; var lbl_got: Label
 var btn_menu: Button
+var btn_nest: Button       # 右上「部屋」(2 人の部屋 scripts/ui/nest_screen.gd を地図の上にかぶせる)
+var nest: NestScreen
+var talk: TalkBox          # 章の終わりの会話
 var content: Control       # 場面ごとの中身(作り直す)
 var lines: MapLines
 var buttons: Array[Button] = []   # 数字キーで押せる順
@@ -79,11 +83,16 @@ func _ready() -> void:
 	btn_menu = T.button("メニュー", T.MENU_BTN_PT)
 	btn_menu.pressed.connect(func(): menu_requested.emit())
 	add_child(btn_menu)
+	btn_nest = T.button("部屋", T.NEST_BTN_PT)
+	btn_nest.pressed.connect(open_nest)
+	add_child(btn_nest)
 	get_viewport().size_changed.connect(_rebuild)
 
 ## 始める。msg = サーバーの "run"
 func start(n, my_seat: int, msg: Dictionary) -> void:
 	net = n; seat = my_seat
+	Nest.net = n
+	Nest.hello()          # 相棒に印を知らせる → 相棒が 2 人の部屋を送ってくる(scripts/nest.gd)
 	_queue = msg.get("_queue", [])
 	_apply(msg)
 
@@ -92,7 +101,27 @@ func _apply(msg: Dictionary) -> void:
 	sub_mode = ""
 	_again_sent = false
 	_log("%s(%d 章・step %d)" % [run["phase"], run["chapter"], run["step"]])
+	var g: Dictionary = run.get("got", [{}, {}])[seat] if run.get("got", []).size() > seat else {}
+	if str(g.get("keepsake", "")) != "" and Nest.gain(str(g["keepsake"])): Sfx.play(self, "relic")   # 思い出の品は 2 人の部屋へ
 	_rebuild()
+	if run["phase"] in ["chapter_clear", "clear"]: _chapter_talk()
+
+## 章の終わりの会話(この端末で 1 回だけ)
+func _chapter_talk() -> void:
+	var key := "chapter_%d" % int(run["chapter"])
+	if talk or StoryBook.seen(key) or not KD.CHAPTER_TALK.has(int(run["chapter"])): return
+	StoryBook.mark(key)
+	talk = TalkBox.new(); talk.lines = KD.CHAPTER_TALK[int(run["chapter"])]; talk.auto = auto
+	talk.finished.connect(func(_s: bool): talk.queue_free(); talk = null)
+	add_child(talk)
+
+## 2 人の部屋を開く(地図の上にかぶせる。地図はそのまま)
+func open_nest() -> void:
+	if nest: return
+	Sfx.play(self, "ui_tap")
+	nest = NestScreen.new()
+	nest.closed.connect(func(): nest = null; _rebuild())
+	add_child(nest)
 
 # ---- 毎フレーム ----
 func _process(_dt: float) -> void:
@@ -103,6 +132,9 @@ func _process(_dt: float) -> void:
 		var msg: Dictionary = msgs[i]
 		match msg["t"]:
 			"run": _apply(msg)
+			"pal":
+				Nest.receive(msg)
+				if nest == null and str(msg.get("kind", "")) in ["in", "out"]: lbl_hint.text = _status_text()
 			"start", "state":
 				var n = net
 				net = null
@@ -194,8 +226,10 @@ func _rebuild() -> void:
 	var me := _me(); var mate := _mate()
 	lbl_me.text = tr("%s(あなた) HP %d/%d・糸巻き %d・山札 %d 枚") % [_doll_name(seat), me["hp"], me["max_hp"], me["gold"], me["deck"].size()]
 	lbl_mate.text = tr("%s HP %d/%d・糸巻き %d・山札 %d 枚") % [_doll_name(1 - seat), mate["hp"], mate["max_hp"], mate["gold"], int(mate.get("deck_count", 0))]
-	var sw := btn_menu.position.x - T.px(T.TAP_GAP_PT) - side
-	lbl_me.size = Vector2(sw, T.fs(T.FS_SMALL_PT) * 1.4); lbl_me.position = Vector2(btn_menu.position.x - T.px(T.TAP_GAP_PT) - sw, top)
+	var ns := Vector2(T.px(T.NEST_BTN_PT.x), T.px(T.NEST_BTN_PT.y)).max(btn_nest.get_combined_minimum_size())
+	btn_nest.size = ns; btn_nest.position = Vector2(btn_menu.position.x - T.px(T.TAP_GAP_PT) - ns.x, top)
+	var sw := btn_nest.position.x - T.px(T.TAP_GAP_PT) - side
+	lbl_me.size = Vector2(sw, T.fs(T.FS_SMALL_PT) * 1.4); lbl_me.position = Vector2(btn_nest.position.x - T.px(T.TAP_GAP_PT) - sw, top)
 	lbl_mate.size = lbl_me.size; lbl_mate.position = lbl_me.position + Vector2(0, lbl_me.size.y)
 	var names := []
 	for r in run["relics"]: names.append(tr(Data.RELICS[r]["name"]))
@@ -238,6 +272,8 @@ func _rebuild() -> void:
 	lbl_keys.size = Vector2(T.px(260), T.fs(T.FS_SMALL_PT) * 1.4)
 	lbl_keys.position = Vector2(R - lbl_keys.size.x, bottom - btn_h - lbl_keys.size.y - T.px(2))
 	T.refont(self)
+	if nest: move_child(nest, -1)
+	if talk: move_child(talk, -1)
 
 var _bottom: Array[Button] = []
 func _bottom_buttons() -> Array[Button]:
@@ -252,6 +288,7 @@ func _add_bottom(text: String, main: bool, cb: Callable) -> Button:
 	return b
 
 func _status_text() -> String:
+	if Nest.mate_here and nest == null: return tr("相棒が 部屋にいる(右上の「部屋」)")
 	if run["phase"] == "map":
 		var mp = run["picks"][1 - seat]
 		if mp == null: return tr("相棒:選んでいる…")
@@ -265,6 +302,7 @@ func _got_text() -> String:
 	var parts := []
 	if g.has("gold") and int(g["gold"]) > 0: parts.append(tr("糸巻き +%d(店で使う)") % g["gold"])   # 作者 2026-12-15「何に使うかわからない」
 	if g.has("relic") and str(g["relic"]) != "": parts.append(tr("遺物「%s」") % tr(Data.RELICS[g["relic"]]["name"]))
+	if str(g.get("keepsake", "")) != "": parts.append(tr("思い出の品「%s」(部屋に飾った)") % tr(KD.ITEMS[g["keepsake"]]["name"]))
 	if g.has("card"): parts.append(tr("「%s」を山札へ") % _card_name(g["card"]))
 	if g.has("up"): parts.append(tr("「%s」に強くした") % _card_name(g["up"]))
 	if g.has("hp"): parts.append(tr("HP +%d") % g["hp"])
@@ -295,6 +333,7 @@ func tappables() -> Array:
 	for c in content.get_children():
 		if c is Button and c.visible and not c.is_queued_for_deletion(): out.append(c)
 	out.append(btn_menu)
+	out.append(btn_nest)
 	return out
 
 ## いま押せるマスや札(自動の手・キーの数字の順)
@@ -308,6 +347,7 @@ func _keys_text() -> String:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo or not is_visible_in_tree(): return
+	if nest or talk: return       # 部屋・会話の窓の下の地図は押さない
 	var k: Key = e.physical_keycode
 	if k >= KEY_1 and k <= KEY_9:
 		var bs := choice_buttons()

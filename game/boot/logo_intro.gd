@@ -27,7 +27,7 @@ func _ready() -> void:
 		if s.begins_with("--loading-test"):     # Loading 画面だけを撮る・試す
 			get_tree().change_scene_to_file.call_deferred(NEXT_SCENE); return
 	_apply_window_mode()
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # パソコン:カーソルはずっと出す(隠すと、ブラウザ版で画面に入ったとたん消えて見える・作者 2026-12-15)
 	var layer := CanvasLayer.new(); add_child(layer)
 	var bg := ColorRect.new(); bg.color = BG
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT); layer.add_child(bg)

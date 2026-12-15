@@ -141,10 +141,25 @@ class EffectBadge extends Control:
 				pts.append(Vector2(0.5, 0.5) + Vector2.UP.rotated(TAU * i / 16.0) * rr)
 			return pts
 		return SHAPES.get(k, SHAPES["guard"])
+	const NUM_AT := {"move": Vector2(-0.12, -0.02), "attack": Vector2(0.0, -0.14), "guard": Vector2(0.0, -0.04), "shift": Vector2(-0.10, 0.0)}   # 絵のマークで数字を置く所(まん中からのずれ)
+	const NUM_FS := {"attack": 0.78}   # 細いマークは数字を小さく
+	static var _tex := {}
+	static func tex(k: String) -> Texture2D:     # ComfyUI で描いた絵(assets/ui/marks/<kind>.png)。無ければ形を描く
+		if k == "guard_all": k = "guard"
+		if not _tex.has(k):
+			var p := "res://assets/ui/marks/%s.png" % k
+			_tex[k] = load(p) if ResourceLoader.exists(p) else null
+		return _tex[k]
 	func _draw() -> void:
 		var a := 0.45 if off else 1.0
 		var w := minf(size.x, size.y)
 		var o := (size - Vector2(w, w)) * 0.5
+		var t := tex(kind)
+		if t != null:
+			draw_texture_rect(t, Rect2(o + Vector2(w * 0.04, w * 0.07), Vector2(w, w)), false, Color(0, 0, 0, 0.5 * a))   # 落ちる影
+			draw_texture_rect(t, Rect2(o, Vector2(w, w)), false, Color(1, 1, 1, a))
+			_draw_num(o, w, a, NUM_AT.get("guard" if kind == "guard_all" else kind, Vector2.ZERO))
+			return
 		var base: Color = BattleTheme.C_BADGE.get(kind, BattleTheme.C_TEXT_SUB)
 		var pts := PackedVector2Array()
 		for p in shape(kind): pts.append(o + p * w)
@@ -161,10 +176,13 @@ class EffectBadge extends Control:
 		draw_colored_polygon(hi, Color(base.lightened(0.35), 0.55 * a))
 		var line := pts.duplicate(); line.append(pts[0])
 		draw_polyline(line, Color(base.darkened(0.35), a), maxf(1.2, w * 0.05), true)
+		_draw_num(o, w, a, Vector2(0, 0.06 if kind in ["guard", "guard_all", "move"] else 0.0))
+
+	func _draw_num(o: Vector2, w: float, a: float, d: Vector2) -> void:
 		if num == "": return
 		var f := UiTheme.font_head()
-		var fsz := int(w * BattleTheme.CARD_BADGE_FS * (0.72 if num.length() >= 3 else 1.0))
-		var at := Vector2(o.x, ctr.y + fsz * 0.36 + (w * 0.06 if kind in ["guard", "guard_all", "move"] else 0.0))
+		var fsz := int(w * BattleTheme.CARD_BADGE_FS * NUM_FS.get(kind, 1.0) * (0.72 if num.length() >= 3 else 1.0))
+		var at := Vector2(o.x + d.x * w, o.y + w * (0.5 + d.y) + fsz * 0.36)
 		draw_string_outline(f, at, num, HORIZONTAL_ALIGNMENT_CENTER, w, fsz, int(w * 0.14), Color(BattleTheme.C_INK, a))
 		draw_string(f, at, num, HORIZONTAL_ALIGNMENT_CENTER, w, fsz, Color(BattleTheme.C_COIN_NUM, a))
 

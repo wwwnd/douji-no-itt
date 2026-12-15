@@ -285,6 +285,7 @@ func _rebuild() -> void:
 	lbl_keys.size = Vector2(T.px(260), T.fs(T.FS_SMALL_PT) * 1.4)
 	lbl_keys.position = Vector2(R - lbl_keys.size.x, bottom - btn_h - lbl_keys.size.y - T.px(2))
 	T.refont(self)
+	T.ink_outline(self)
 	if nest: move_child(nest, -1)
 	if talk: move_child(talk, -1)
 

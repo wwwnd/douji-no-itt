@@ -33,7 +33,7 @@ for s in "${STEPS[@]}"; do
   [ $QUICK = 1 ] && [ "$SLOW" = 1 ] && { SUMMARY+=("$NAME:省いた(--quick)"); continue; }
   T0=$(date +%s)
   echo "=== $NAME"
-  bash -c "$CMD" >"$LOGS/$NAME.log" 2>&1; CODE=$?
+  env -u ONLY bash -c "$CMD" >"$LOGS/$NAME.log" 2>&1; CODE=$?   # ONLY は test_web_stall.sh も使うので渡さない
   SEC=$(( $(date +%s) - T0 ))
   L=$(grep -aE "OK [0-9]+・NG [0-9]+" "$LOGS/$NAME.log" | tail -1)
   if [ "$NAME" = config ]; then   # apply_config --check は [OK]/[NG] の 1 行

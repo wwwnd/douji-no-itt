@@ -49,7 +49,7 @@ var _notes: Label
 var _bar: Bar
 
 func _ready() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # カーソルは隠さない(logo_intro.gd と同じ)
 	_ja = _read_lang() == "ja"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--loading-test="): _test = a.substr(15)

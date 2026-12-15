@@ -56,19 +56,45 @@ class CardTop extends Control:
 	func _draw() -> void:
 		var a := 0.45 if off else 1.0
 		if band: draw_rect(Rect2(Vector2.ZERO, size), Color(BattleTheme.C_KIND.get(kind, BattleTheme.C_BTN), 0.9 * a))
-		var r := size.y * 0.4
-		var cp := Vector2(size.x * 0.5, -lift) if top_mid else Vector2(r + 3, size.y * 0.5)
-		draw_circle(cp, r, Color(BattleTheme.C_PAPER, a)); draw_arc(cp, r, 0, TAU, 20, Color(BattleTheme.C_INK, a), 2.0)
-		var f := UiTheme.font()
-		var fsz := int(r * 1.3)
-		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
+		if top_mid:
+			_draw_coin(a)
+		else:
+			_draw_dot(a)
 		if band:
 			var ic := BattleTheme.px(BattleTheme.KIND_ICON_PT)
 			draw_kind(self, str(BattleTheme.KIND_ICON.get(kind, "")), Rect2(Vector2(size.x * 0.5 - ic * 0.5, size.y * 0.5 - ic * 0.5), Vector2(ic, ic)), Color(BattleTheme.C_INK, a))
+		var r := size.y * 0.4
+		var f := UiTheme.font()
+		var fsz := int(r * 1.3)
 		if order > 0:
 			var q := Rect2(Vector2(size.x - r * 2 - 3, size.y * 0.5 - r), Vector2(r * 2, r * 2))
 			draw_rect(q, BattleTheme.C_TEXT_WARM); draw_rect(q, BattleTheme.C_INK, false, 2.0)
 			draw_string(f, Vector2(q.position.x, q.get_center().y + fsz * 0.36), str(order), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, fsz, BattleTheme.C_INK)
+
+	## 左上の平らな力の丸
+	func _draw_dot(a: float) -> void:
+		var r := size.y * 0.4
+		var cp := Vector2(r + 3, size.y * 0.5)
+		draw_circle(cp, r, Color(BattleTheme.C_PAPER, a)); draw_arc(cp, r, 0, TAU, 20, Color(BattleTheme.C_INK, a), 2.0)
+		var f := UiTheme.font()
+		var fsz := int(r * 1.3)
+		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
+
+	## 上の真ん中の力の丸:厚みと影のあるコイン(影 → 側面 → 表 → ふち → 光 → ふちどりした太い数字)
+	func _draw_coin(a: float) -> void:
+		var r := size.y * BattleTheme.CARD_COIN_R
+		var cp := Vector2(size.x * 0.5, -lift)
+		var c := func(col: Color) -> Color: return Color(col, col.a * a)
+		draw_circle(cp + Vector2(r * 0.12, r * BattleTheme.CARD_COIN_SHADOW), r, c.call(BattleTheme.C_COIN_SHADOW))
+		draw_circle(cp + Vector2(0, r * BattleTheme.CARD_COIN_THICK), r, c.call(BattleTheme.C_COIN_SIDE))
+		draw_circle(cp, r, c.call(BattleTheme.C_COIN_FACE))
+		draw_arc(cp, r - r * 0.06, 0, TAU, 32, c.call(BattleTheme.C_COIN_RIM), maxf(1.5, r * 0.12), true)
+		draw_arc(cp, r * 0.72, PI * 1.05, PI * 1.55, 12, c.call(BattleTheme.C_COIN_LIGHT), maxf(1.2, r * 0.12), true)
+		var f := UiTheme.font_head()
+		var fsz := int(r * BattleTheme.CARD_COIN_FS)
+		var base := cp + Vector2(-r, fsz * 0.36)
+		draw_string_outline(f, base, str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, int(r * BattleTheme.CARD_COIN_OUTLINE), c.call(BattleTheme.C_INK))
+		draw_string(f, base, str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_NUM))
 
 	## 種類の印を r の中に描く(扇の札・相棒の小さな札で同じ形)
 	static func draw_kind(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:

@@ -32,7 +32,7 @@
 | dead_tree・button_stone | 枯れかけの木・ボタンの石(タイトル) | deco | 2,098・472 |
 | title_letters | タイトルの字「Lantern & Thread」(1 字 = 1 パーツ・& は金。ブランチ claude/hako-title-letters-20261214) | prop | 2,036 |
 
-- 7(盤のまわりの景色)は専用の物を作らず、タイトルの物を並べた(`board_config.gd` の GROUND・PROPS)。
+- 7(盤のまわりの景色)は専用の物を作らず、タイトルの物を並べた(`board_config.gd` の PROPS)。地面は章の絵 1 枚(GROUND_ART。1 章 夕ぐれの野原・2 章 ブリキの町。`python3 tools/make_battle_ground.py` で作る)。
 
 ## 2 章のボスまでの敵(2026-12-14・HAKO ブランチ claude/lantern-thread-objects)
 置き方は `board_config.gd` の ENEMY_KEYS(ルールの kind = GLB の名前。無い GLB は影ねずみで代わり)。盤の上の大きさは ACTOR_SCALE 1.2 で今の 2 体とそろう。撮る:`res://tests/enemy_shot.tscn`。

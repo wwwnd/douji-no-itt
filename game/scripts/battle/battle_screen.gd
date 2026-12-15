@@ -98,6 +98,7 @@ var btn_again: Button; var btn_title: Button
 var wait_layer: Control; var wait_card: TarotCard; var btn_wait_leave: Button; var btn_wait_ok: Button
 var _wait_until := -1.0
 var new_layer: Control; var new_card: TarotCard; var btn_new_ok: Button   # はじめて手札に出た札の説明の窓
+var new_face: Button       # その窓の左にそえる札の顔
 var _new_queue: Array = []
 var new_shown: Array = []   # 試し用:出した説明の窓(札の名前)
 var _banner_tw: Tween

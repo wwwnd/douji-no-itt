@@ -93,7 +93,12 @@ const RESTORE_STEPS := 6.0                       # 1 段ずつ(なめらかで�
 const RESTORE_LEVELS_ADD := 2.0                  # もどった所は色の段を +2
 
 # ---- 人形と敵 ----
-const DOLL_KEYS := {"tomoshi": "tomoshi_mori", "hariko": "hariko"}
+## 人形の見た目(HAKO の 4 種・作者 2026-12-15「選べるようにして全部採用」)。プレイヤーの "look"(0〜3)で選ぶ。無い・外れた数は 0
+const DOLL_LOOKS := {"tomoshi": ["tomoshi_mori_a", "tomoshi_mori_b", "tomoshi_mori_c", "tomoshi_mori_d"],
+	"hariko": ["hariko_a", "hariko_b", "hariko_c", "hariko_d"]}
+static func doll_key(doll: String, look: int = 0) -> String:
+	var l: Array = DOLL_LOOKS[doll]
+	return l[look] if look >= 0 and look < l.size() else l[0]
 ## 敵の種類(ルールの kind)→ GLB の名前(HAKO)。GLB が無い kind は ENEMY_STAND_IN で今の 2 体を色と大きさを変えて出す
 const ENEMY_KEYS := {"kage_nezumi": "shadow_rat", "sabi_heitai": "rust_soldier",
 	"shimi_moth": "shimi_moth", "ink_hand": "ink_hand", "big_shadow_rat": "big_shadow_rat",

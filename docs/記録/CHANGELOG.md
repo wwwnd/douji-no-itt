@@ -71,3 +71,5 @@
 - 2026-12-14 片付け(作者の OK):docs/UI案/(案 1〜3 の見本・mock)と 見直し_ディテール.md(残りは画面とボタン.md の「まだの所」へ)を消した。消す前の形はブランチ archive/2026-12-14-before-tidy。PR 1(構想)・PR 10 は閉じた。
 - 2026-12-15 公開版がタイトルから重く BGM がとぎれた → 原因:BGM が STREAM(スレッドなしでは 1 フレームごとに混ぜる。SwiftShader 1080p で 311 ms/フレーム → 8 秒で 27 回とぎれ)・見えない題名の浮かび上がりが うしろの画面を毎フレーム写す・3D の仕上げを画面の大きさで描く・3D の縦 540〜720。BGM はページの Web Audio へ(SAMPLE は曲の頭で全部ほどいて 0.4 秒止まる・もどり先を使わない)・仕上げはドットの大きさで(同じ絵)・縦は 360〜405(PIX_MAX)。タイトル 311 → 138 ms・戦い 191 → 148 ms。tools/test_web_perf.sh。
 - 2026-12-15 前の「BGM がほぼ無音」の原因を分けて確かめた:SAMPLE で鳴らしたまま途中でバス「Ambience」を足すと -117 dB(足さなければ -34 dB)。
+- 2026-12-15 HAKO の中で手本(ComfyUI・WAI170)→ 作り直した敵 9・歯車のマス・UI の板 4 を入れ、UI の絵を焼き直した(GameDev-Notes claude/hako-app-1207 eaf5330)。主の板の hover は字の差 4.5 を守るため gain 0.98 に。
+- 2026-12-15 人形の見た目 4 種(HAKO の tomoshi_mori_a〜d・hariko_a〜d)を入れた。BoardConfig.DOLL_LOOKS と doll_key(doll, look)。プレイヤーの "look"(0〜3)で選ぶ。選ぶ画面と通信は本体。

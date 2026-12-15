@@ -214,7 +214,7 @@ func set_state(s: Dictionary) -> bool:
 	if dolls.is_empty():
 		var i := 0
 		for p in s["players"]:
-			var d := _actor(C.DOLL_KEYS[p["doll"]], C.RIM_DOLL, C.EDGE_DOLL, p["doll"] == "tomoshi", i)
+			var d := _actor(C.doll_key(p["doll"], int(p.get("look", 0))), C.RIM_DOLL, C.EDGE_DOLL, p["doll"] == "tomoshi", i)
 			if p["doll"] == "tomoshi": _add_lantern(d)
 			dolls.append(d); i += 1
 		var kings := _king_roles(s["enemies"])

@@ -266,7 +266,7 @@ static func _build_hand(bs: BattleScreen) -> void:
 	bs.btn_decide.add_theme_font_size_override("font_size", T.fs(T.FS_HEAD_PT)); bs.btn_decide.set_meta("fs_pt", T.FS_HEAD_PT)
 	bs.btn_decide.pressed.connect(bs.press_decide)
 	bs.add_child(bs.btn_decide)
-	bs.btn_undo = T.button("↶\n戻す", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))
+	bs.btn_undo = T.button("←\n戻す", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))   # ↶ はフォントに無く □ になっていた(作者 2026-12-15)
 	bs.btn_undo.pressed.connect(bs.press_undo)
 	bs.add_child(bs.btn_undo)
 	bs.btn_deck = T.button("山札", Vector2(T.SIDE_BTN_PT, T.SIDE_BTN_PT))

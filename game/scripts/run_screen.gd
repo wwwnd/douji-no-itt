@@ -39,6 +39,8 @@ var _closed_why := ""
 var _again_sent := false
 var log_lines: Array[String] = []
 
+const PAPER_SHADER := preload("res://shaders/run_paper.gdshader")
+var bg: ColorRect
 var lbl_title: Label; var lbl_phase: Label; var lbl_me: Label; var lbl_mate: Label; var lbl_relics: Label
 var lbl_hint: Label; var lbl_keys: Label; var lbl_got: Label
 var btn_menu: Button
@@ -51,8 +53,11 @@ var btn_title: Button
 func _ready() -> void:
 	T.use_text_size(str(Gfx.settings.get("text_size", "small")))
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new(); bg.color = T.C_SCREEN_BG; bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg = ColorRect.new(); bg.color = T.C_SCREEN_BG; bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new(); mat.shader = PAPER_SHADER    # 暗い古紙(作者 2026-12-15)
+	mat.set_shader_parameter("dark", T.C_RUN_PAPER_DARK); mat.set_shader_parameter("light", T.C_RUN_PAPER_LIGHT)
+	bg.material = mat
 	add_child(bg)
 	lbl_title = T.label("", T.FS_HEAD_PT, T.C_TEXT_HI); add_child(lbl_title)
 	lbl_phase = T.label("", T.FS_BODY_PT, T.C_TEXT_WARM); add_child(lbl_phase)
@@ -173,6 +178,7 @@ func _rebuild() -> void:
 	var W := get_viewport_rect().size.x
 	var H := get_viewport_rect().size.y
 	size = Vector2(W, H)
+	(bg.material as ShaderMaterial).set_shader_parameter("aspect", W / maxf(H, 1.0))
 	for c in content.get_children(): c.queue_free()
 	buttons.clear(); btn_main = null; btn_title = null
 	lines.nodes = []; lines.queue_redraw()
@@ -257,7 +263,7 @@ func _status_text() -> String:
 func _got_text() -> String:
 	var g: Dictionary = run.get("got", [{}, {}])[seat] if run.get("got", []).size() > seat else {}
 	var parts := []
-	if g.has("gold") and int(g["gold"]) > 0: parts.append(tr("糸巻き +%d") % g["gold"])
+	if g.has("gold") and int(g["gold"]) > 0: parts.append(tr("糸巻き +%d(店で使う)") % g["gold"])   # 作者 2026-12-15「何に使うかわからない」
 	if g.has("relic") and str(g["relic"]) != "": parts.append(tr("遺物「%s」") % tr(Data.RELICS[g["relic"]]["name"]))
 	if g.has("card"): parts.append(tr("「%s」を山札へ") % _card_name(g["card"]))
 	if g.has("up"): parts.append(tr("「%s」に強くした") % _card_name(g["up"]))

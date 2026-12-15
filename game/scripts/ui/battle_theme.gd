@@ -63,7 +63,6 @@ const CARD_STITCH_BOTTOM_PT := 6.0  # 札の下の縫い目の上(下の字を�
 const FS_CARD_DESC_PT := 9.5     # 札の下の字(作者 2026-12-15「もう一回り小さく」。11 pt の決まりより小さい)
 const FS_CARD_DESC_MIN_PT := 8.0 # 札の下の字が入らないとき、ここまで小さくする(作者 2026-12-15「下の字が大きい・縫い目に重なる」)
 const CARD_COST_PT := 15.0       # 手札の力の丸の行の高さ(丸は 8 割。作者「もう一回り小さく」)
-const CARD_COST_TOP_TRY := ["aruku"]  # 力の丸を札の上の真ん中に半分はみ出して置く札(作者 2026-12-15「1 枚だけ試しに」)
 const CARD_COIN_R := 0.52          # 上の真ん中の力の丸:半径(行の高さに対して)。コインのように厚みと影をつける(作者 2026-12-15「1 が見にくい・立体的に」)
 const CARD_COIN_THICK := 0.18      # コインの厚み(半径に対して。下にずらした側面)
 const CARD_COIN_SHADOW := 0.32     # 落ちる影のずれ(半径に対して)
@@ -75,6 +74,19 @@ const C_COIN_SIDE := Color(0.42, 0.27, 0.12)   # 側面(厚み)
 const C_COIN_LIGHT := Color(1.0, 0.95, 0.80, 0.85)  # 左上の光
 const C_COIN_SHADOW := Color(0.0, 0.0, 0.0, 0.55)   # 札に落ちる影
 const C_COIN_NUM := Color(1.0, 0.98, 0.92)     # 数字(白に近い紙の色。ふちは C_INK)
+const CARD_BADGE_PT := 30.0        # 効きめのマーク(靴・剣・盾・十字…)の大きさ。絵の左下に置き(作者「左下に統一」)、下の名前の帯に少しかける(作者 2026-12-15)
+const CARD_BADGE_OVER_PT := 3.0    # マークが下の帯にかかる長さ
+const CARD_BADGE_SIDE_PT := 2.0    # 札の左のふちからの間
+const CARD_BADGE_FS := 0.46        # マークの中の数字の大きさ(マークの大きさに対して。3 字以上は小さくする)
+const CARD_HOLD_SEC := 0.45        # 札を長押しして説明を出すまでの秒(パソコンは右クリックでも。作者 2026-12-15「長押しでいつでも詳細」)
+const CARD_HOLD_SLIP_PT := 10.0    # 長押しのあいだに指がこれより動いたら取りやめ
+const CARD_GROUP := {"move": "move", "swap": "move", "attack": "attack", "guard": "guard", "guard_all": "guard",
+	"shift": "guard", "clear": "guard", "heal": "heal"}   # 札の 4 つの組(移動・攻撃・守り・回復)。札のまわりの色はこの組で決める
+const CARD_TINT_K := 0.75          # 札のまわり(台の絵)を組の色でうすく染める強さ(0 = 染めない。作者 2026-12-15)
+const C_BADGE := {                 # 効きめのマークの色(作者:移動 = 青・ダメージ = 赤・守り = 黄・回復 = 緑)
+	"move": Color(0.36, 0.58, 0.92), "attack": Color(0.88, 0.26, 0.22), "guard": Color(0.96, 0.78, 0.30),
+	"guard_all": Color(0.96, 0.78, 0.30), "heal": Color(0.36, 0.78, 0.42), "shift": Color(0.66, 0.48, 0.88),
+	"clear": Color(0.98, 0.62, 0.28), "swap": Color(0.36, 0.78, 0.82)}
 const CARD_GAP_PT := 8.0         # 扇の札どうしの間(押せる物の間 8 pt)
 const CARD_TILT_DEG := 2.0       # 扇:1 枚ずつ傾ける角度
 const CARD_ARC_PT := 1.5         # 扇:まん中から 1 枚はなれるごとに下げる

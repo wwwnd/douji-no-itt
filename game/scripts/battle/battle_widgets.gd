@@ -119,6 +119,55 @@ class CardTop extends Control:
 				ci.draw_line(o + Vector2(w * 0.12, w * 0.88), o + Vector2(w * 0.82, w * 0.18), c, maxf(2.0, w * 0.12))
 				ci.draw_arc(o + Vector2(w * 0.82, w * 0.18), w * 0.12, 0, TAU, 12, c, maxf(1.5, w * 0.07))
 
+## 手札の効きめのマーク:色のついた形(移動 = 靴・ダメージ = 剣・守り = 盾・回復 = 十字…)を、力のコインと同じく影と厚みで立体に。中に数字
+class EffectBadge extends Control:
+	var kind := "move"
+	var num := ""
+	var off := false
+	const SHAPES := {     # 0〜1 の四角の中の形(上が 0)
+		"move": [Vector2(0.20, 0.04), Vector2(0.50, 0.04), Vector2(0.52, 0.46), Vector2(0.70, 0.52), Vector2(0.88, 0.60), Vector2(0.97, 0.74), Vector2(0.96, 0.90), Vector2(0.12, 0.90), Vector2(0.12, 0.62), Vector2(0.18, 0.46)],
+		"attack": [Vector2(0.5, 0.0), Vector2(0.72, 0.18), Vector2(0.72, 0.62), Vector2(0.92, 0.62), Vector2(0.92, 0.74), Vector2(0.60, 0.74), Vector2(0.60, 0.88), Vector2(0.68, 0.94), Vector2(0.5, 1.0), Vector2(0.32, 0.94), Vector2(0.40, 0.88), Vector2(0.40, 0.74), Vector2(0.08, 0.74), Vector2(0.08, 0.62), Vector2(0.28, 0.62), Vector2(0.28, 0.18)],
+		"guard": [Vector2(0.5, 0.04), Vector2(0.92, 0.16), Vector2(0.88, 0.56), Vector2(0.5, 0.98), Vector2(0.12, 0.56), Vector2(0.08, 0.16)],
+		"heal": [Vector2(0.34, 0.06), Vector2(0.66, 0.06), Vector2(0.66, 0.34), Vector2(0.94, 0.34), Vector2(0.94, 0.66), Vector2(0.66, 0.66), Vector2(0.66, 0.94), Vector2(0.34, 0.94), Vector2(0.34, 0.66), Vector2(0.06, 0.66), Vector2(0.06, 0.34), Vector2(0.34, 0.34)],
+		"shift": [Vector2(0.04, 0.30), Vector2(0.56, 0.30), Vector2(0.56, 0.08), Vector2(0.98, 0.50), Vector2(0.56, 0.92), Vector2(0.56, 0.70), Vector2(0.04, 0.70)],
+		"swap": [Vector2(0.0, 0.5), Vector2(0.28, 0.16), Vector2(0.28, 0.34), Vector2(0.72, 0.34), Vector2(0.72, 0.16), Vector2(1.0, 0.5), Vector2(0.72, 0.84), Vector2(0.72, 0.66), Vector2(0.28, 0.66), Vector2(0.28, 0.84)],
+	}
+	static func shape(k: String) -> Array:
+		if k == "guard_all": k = "guard"
+		if k == "clear":     # 光(8 つの角の星)
+			var pts := []
+			for i in 16:
+				var rr := 0.5 if i % 2 == 0 else 0.30
+				pts.append(Vector2(0.5, 0.5) + Vector2.UP.rotated(TAU * i / 16.0) * rr)
+			return pts
+		return SHAPES.get(k, SHAPES["guard"])
+	func _draw() -> void:
+		var a := 0.45 if off else 1.0
+		var w := minf(size.x, size.y)
+		var o := (size - Vector2(w, w)) * 0.5
+		var base: Color = BattleTheme.C_BADGE.get(kind, BattleTheme.C_TEXT_SUB)
+		var pts := PackedVector2Array()
+		for p in shape(kind): pts.append(o + p * w)
+		var mv := func(d: Vector2) -> PackedVector2Array:
+			var q := PackedVector2Array()
+			for p in pts: q.append(p + d)
+			return q
+		draw_colored_polygon(mv.call(Vector2(w * 0.05, w * 0.10)), Color(BattleTheme.C_COIN_SHADOW, BattleTheme.C_COIN_SHADOW.a * a))
+		draw_colored_polygon(mv.call(Vector2(0, w * 0.07)), Color(base.darkened(0.55), a))
+		draw_colored_polygon(pts, Color(base, a))
+		var ctr := o + Vector2(w, w) * 0.5
+		var hi := PackedVector2Array()     # 左上に寄せた明るい面(ふくらみ)
+		for p in pts: hi.append(ctr + (p - ctr) * 0.72 + Vector2(-w * 0.04, -w * 0.05))
+		draw_colored_polygon(hi, Color(base.lightened(0.35), 0.55 * a))
+		var line := pts.duplicate(); line.append(pts[0])
+		draw_polyline(line, Color(base.darkened(0.35), a), maxf(1.2, w * 0.05), true)
+		if num == "": return
+		var f := UiTheme.font_head()
+		var fsz := int(w * BattleTheme.CARD_BADGE_FS * (0.72 if num.length() >= 3 else 1.0))
+		var at := Vector2(o.x, ctr.y + fsz * 0.36 + (w * 0.06 if kind in ["guard", "guard_all", "move"] else 0.0))
+		draw_string_outline(f, at, num, HORIZONTAL_ALIGNMENT_CENTER, w, fsz, int(w * 0.14), Color(BattleTheme.C_INK, a))
+		draw_string(f, at, num, HORIZONTAL_ALIGNMENT_CENTER, w, fsz, Color(BattleTheme.C_COIN_NUM, a))
+
 ## 大きなタロットの札(窓):紙の地・黒い枠・上に小さな題・下の帯に大きな題
 class TarotCard extends PanelContainer:
 	var top: Label

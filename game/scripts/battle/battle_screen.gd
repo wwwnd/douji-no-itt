@@ -74,6 +74,9 @@ var _text_scale := -1.0
 var _strong_marks := false
 var cursor := Vector2i(-1, -1)   # パソコン:キー(矢印・WASD)かマウスで選んでいるマス(Enter/Space・クリックで決める)
 var _hover_card := -1            # パソコン:マウスが乗っている札
+var _hold_n := 0                 # 札の長押し:押すたびに増やし、時間がたっても同じなら説明を出す
+var _hold_from := Vector2.ZERO
+var _long_fired := false         # 長押しで説明を出した札は、指をはなしても選ばない
 var lbl_keys: Label              # パソコン:画面のすみのキーの案内(タッチの端末では出さない)
 
 # 部品
@@ -303,6 +306,8 @@ func _order() -> Dictionary:
 	return order
 
 func tap_card(i: int) -> void:
+	if _long_fired:
+		_long_fired = false; return
 	if not can_choose(): return
 	var hand: Array = _me()["hand"]
 	if i >= hand.size(): return

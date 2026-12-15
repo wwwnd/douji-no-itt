@@ -270,8 +270,15 @@ static func _build_hand(bs: BattleScreen) -> void:
 		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT)
 		b.add_child(top)
-		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top)
+		var badge := Widgets.EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 効きめのマーク(絵の左下・下の帯に少しかける)
+		badge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		var bsz := T.px(T.CARD_BADGE_PT)
+		badge.offset_left = T.px(T.CARD_BADGE_SIDE_PT); badge.offset_right = badge.offset_left + bsz
+		badge.offset_bottom = -T.px(T.CARD_DESC_BAND_PT) + T.px(T.CARD_BADGE_OVER_PT); badge.offset_top = badge.offset_bottom - bsz
+		b.add_child(badge)
+		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top); b.set_meta("badge", badge)
 		b.pressed.connect(bs.tap_card.bind(i))
+		b.gui_input.connect(func(ev: InputEvent): _card_hold(bs, i, ev))   # 長押し(右クリック)で札の説明
 		b.mouse_entered.connect(func(): bs._hover_card = i; _layout_fan(bs))      # パソコン:乗ると少し上がる
 		b.mouse_exited.connect(func(): if bs._hover_card == i: bs._hover_card = -1; _layout_fan(bs))
 		bs.add_child(b)
@@ -355,12 +362,43 @@ static func _show_new(bs: BattleScreen) -> void:
 	var base: String = bs._new_queue.pop_front()
 	var cd := Data.card(base)
 	bs.new_card.set_meta("base", base)
+	bs.new_card.top.text = bs.tr("― あたらしい札 ―")
 	bs.new_card.band.text = bs.tr(cd["name"])
 	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
 	bs.new_layer.visible = true
 	bs.new_shown.append(base)
 	Sfx.play(bs, "page_turn")
 	bs._log("あたらしい札:%s" % cd["name"])
+	bs._refresh()
+
+## 手札の札を長押し(パソコンは右クリックも)→ 大きな札の窓で説明。いつでも見られる(はじめての札の窓と同じ窓)
+static func _card_hold(bs: BattleScreen, i: int, ev: InputEvent) -> void:
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed: show_card_detail(bs, i); return
+		if ev.button_index != MOUSE_BUTTON_LEFT: return
+		bs._hold_n += 1
+		if not ev.pressed: return
+		var n := bs._hold_n
+		bs._hold_from = ev.position; bs._long_fired = false
+		await bs.get_tree().create_timer(T.CARD_HOLD_SEC).timeout
+		if is_instance_valid(bs) and n == bs._hold_n:
+			bs._hold_n += 1; bs._long_fired = true
+			show_card_detail(bs, i)
+	elif ev is InputEventMouseMotion and bs._hold_from.distance_to(ev.position) > T.px(T.CARD_HOLD_SLIP_PT):
+		bs._hold_n += 1
+
+static func show_card_detail(bs: BattleScreen, i: int) -> void:
+	if bs.state.is_empty() or bs.new_layer.visible: return
+	var hand: Array = bs._me()["hand"]
+	if i >= hand.size(): return
+	var cd := Data.card(hand[i])
+	if cd.is_empty(): return
+	bs.new_card.set_meta("base", cd["base"])
+	bs.new_card.top.text = bs.tr("― 札の説明 ―")
+	bs.new_card.band.text = bs.tr(cd["name"])
+	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
+	bs.new_layer.visible = true
+	Sfx.play(bs, "page_turn")
 	bs._refresh()
 
 static func press_new_ok(bs: BattleScreen) -> void:

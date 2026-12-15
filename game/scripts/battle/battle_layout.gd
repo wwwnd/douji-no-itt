@@ -243,24 +243,33 @@ static func _build_hand(bs: BattleScreen) -> void:
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
 			sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
-		var col := VBoxContainer.new(); col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.set_anchors_preset(Control.PRESET_FULL_RECT)
-		col.add_theme_constant_override("separation", 0)
-		var top := CardTop.new(); top.custom_minimum_size.y = T.px(T.COST_DOT_PT + 4); top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(top)
-		var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE    # 札の絵(無い札は下の名前の字)
+		# 札の中:絵は札の上までいっぱい(力の丸は絵の左上に重ねる)・下に効きめの字(縫い目の内)
+		var inset := T.px(3)
+		var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		col.add_child(art)
-		for k in [[T.FS_CARD_NAME_PT, T.C_TEXT], [T.FS_SMALL_PT, T.C_TEXT_SUB]]:
-			var l := T.label("", k[0], k[1], false)
-			if k[0] == T.FS_CARD_NAME_PT: l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT); l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT, T.FS_CARD_NAME_MAX_PT))
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			if k[0] == T.FS_CARD_NAME_PT: l.size_flags_vertical = Control.SIZE_EXPAND_FILL   # 下の字(6 ダメージ など)は字の高さだけ
-			col.add_child(l)
-		b.add_child(col)
+		art.set_anchors_preset(Control.PRESET_FULL_RECT)
+		art.offset_left = inset; art.offset_top = inset; art.offset_right = -inset; art.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
+		b.add_child(art)
+		var name_l := T.label("", T.FS_CARD_NAME_PT, T.C_TEXT, false)     # 絵の無い札だけ名前の字
+		name_l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT); name_l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT, T.FS_CARD_NAME_MAX_PT))
+		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name_l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
+		b.add_child(name_l)
+		var desc := T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB, false)
+		desc.set_meta("fs_max_pt", T.FS_SMALL_PT); desc.add_theme_font_size_override("font_size", T.fs_cap(T.FS_SMALL_PT, T.FS_SMALL_PT))   # 字の大きさ「大」でも大きくしない(縫い目に重ねない)
+		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		desc.clip_text = true
+		desc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		desc.offset_left = T.px(T.CARD_STITCH_SIDE_PT); desc.offset_right = -T.px(T.CARD_STITCH_SIDE_PT)
+		desc.offset_bottom = -T.px(T.CARD_STITCH_BOTTOM_PT); desc.offset_top = -T.px(T.CARD_DESC_BAND_PT)
+		b.add_child(desc)
+		var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力の丸(と選んだ順)だけ
+		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.COST_DOT_PT + 4)
+		b.add_child(top)
+		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top)
 		b.pressed.connect(bs.tap_card.bind(i))
 		b.mouse_entered.connect(func(): bs._hover_card = i; _layout_fan(bs))      # パソコン:乗ると少し上がる
 		b.mouse_exited.connect(func(): if bs._hover_card == i: bs._hover_card = -1; _layout_fan(bs))

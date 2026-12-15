@@ -70,3 +70,4 @@
 - 2026-12-14 予告の形の印を マスのまん中 → 右手前のすみ(立つ人形・敵の顔に重ねない)。
 - 2026-12-14 片付け(作者の OK):docs/UI案/(案 1〜3 の見本・mock)と 見直し_ディテール.md(残りは画面とボタン.md の「まだの所」へ)を消した。消す前の形はブランチ archive/2026-12-14-before-tidy。PR 1(構想)・PR 10 は閉じた。
 - 2026-12-15 HAKO の中で手本(ComfyUI・WAI170)→ 作り直した敵 9・歯車のマス・UI の板 4 を入れ、UI の絵を焼き直した(GameDev-Notes claude/hako-app-1207 eaf5330)。主の板の hover は字の差 4.5 を守るため gain 0.98 に。
+- 2026-12-15 人形の見た目 4 種(HAKO の tomoshi_mori_a〜d・hariko_a〜d)を入れた。BoardConfig.DOLL_LOOKS と doll_key(doll, look)。プレイヤーの "look"(0〜3)で選ぶ。選ぶ画面と通信は本体。

@@ -128,6 +128,13 @@ const DIGIT_BOX_PT := Vector2(46, 60)   # あいことばの 1 けた(打つと�
 const CODE_BOX_PT := Vector2(66, 86)    # 作ったあいことばの 1 けた(相棒に伝える。大きく)
 const FS_CODE_PT := 46.0                # その字
 const WINDOW_BTN_PT := Vector2(150, 56) # 大きな札の窓のボタン(勝ち負け・まつ・わかった)
+const TITLE_BTN_PT := Vector2(200, 56)  # タイトルの 4 つ(右下:部屋を作る・部屋に入る/左下:設定・終了。両手の親指)
+const TITLE_NAME_Y := 0.27              # タイトルの題字のまん中の高さ(画面に対して。下のボタンと重ならない上の方)
+const ROOM_TOP_PT := 14.0               # 部屋の画面の上のすき間
+const ROOM_GAP_PT := 10.0               # 部屋の画面のかたまりの間
+const LOOK_BTN_PT := Vector2(62, 78)    # 見た目を選ぶ板 1 枚(人形の小さな絵。選んだ物はランタンの色の縁)
+const LOOK_MATE_PT := Vector2(40, 50)   # 相棒の選んだ見た目の小さな絵
+const LINK_BTN_PT := Vector2(200, 48)   # 「招待のリンクをコピー」
 
 # ---- 動き(秒) ----
 const EV_MOVE := 0.35

@@ -119,6 +119,9 @@ func _gone(id: int) -> void:
 	if _ended(room):   # 勝ち負けのあとに切れた = 部屋を出た
 		_leave_room(room, p["seat"])
 		return
+	if _in_lobby(room) and p["seat"] == 1:   # 待ち合いで入った人が切れた = 席をあける(作った人は待ちつづける・ほかの人が入れる)
+		_free_guest(room)
+		return
 	seat["peer"] = -1
 	seat["gone_at"] = now
 	_log("部屋 %s:席 %d が切れた" % [room["code"], p["seat"]])
@@ -129,9 +132,13 @@ func _gone(id: int) -> void:
 func _handle(id: int, msg: Dictionary) -> void:
 	match msg["t"]:
 		"create":
-			_create(id, msg.get("turn_seconds"))
+			_create(id, msg.get("turn_seconds"), msg.get("look"))
 		"join":
-			_join(id, msg.get("code"))
+			_join(id, msg.get("code"), msg.get("look"))
+		"lobby":
+			_lobby(id, msg)
+		"begin":
+			_begin(id)
 		"rejoin":
 			_rejoin(id, msg.get("code"), msg.get("token"))
 		"select":
@@ -152,7 +159,7 @@ func _handle(id: int, msg: Dictionary) -> void:
 			_kick(id, "bad_message")
 
 # turn_seconds = 部屋を作る人が選んだ 1 ターンの秒(TURN_SECONDS_CHOICES のどれか。ほかは TURN_SECONDS)
-func _create(id: int, turn_seconds = null) -> void:
+func _create(id: int, turn_seconds = null, look = null) -> void:
 	if peers[id]["room"] != "":
 		_send(id, "error", {"why": "already_in_room"})
 		return
@@ -164,12 +171,13 @@ func _create(id: int, turn_seconds = null) -> void:
 		code = str(_rng.randi_range(0, 10 ** NetData.CODE_DIGITS - 1)).pad_zeros(NetData.CODE_DIGITS)
 	var ts: int = turn_seconds if turn_seconds is int and Data.TURN_SECONDS_CHOICES.has(turn_seconds) else Data.TURN_SECONDS
 	var room := {"code": code, "state": {}, "run": {}, "picks": [null, null], "deadline": 0.0, "again": [false, false], "turn_seconds": ts,
-		"seats": [_new_seat(id), {"peer": -1, "token": "", "gone_at": -1.0}]}
+		"looks": [_look(look), 0], "seats": [_new_seat(id), _empty_seat()]}
 	rooms[code] = room
 	_seat_peer(id, room, 0)
 	_log("部屋 %s を作った(1 ターン %d 秒)" % [code, ts])
+	_send_lobby(room)
 
-func _join(id: int, code) -> void:
+func _join(id: int, code, look = null) -> void:
 	if peers[id]["room"] != "":
 		_send(id, "error", {"why": "already_in_room"})
 		return
@@ -181,8 +189,10 @@ func _join(id: int, code) -> void:
 		_send(id, "error", {"why": "room_full"})
 		return
 	room["seats"][1] = _new_seat(id)
+	room["looks"][1] = _look(look)
 	_seat_peer(id, room, 1)
-	_start(room)
+	_log("部屋 %s:2 人そろった(作った人のスタートを待つ)" % code)
+	_send_lobby(room)
 
 func _rejoin(id: int, code, token) -> void:
 	if peers[id]["room"] != "" or not (code is String) or not rooms.has(code) or not (token is String):
@@ -204,6 +214,8 @@ func _rejoin(id: int, code, token) -> void:
 				_send(id, "state", _state_body(room, i))
 			elif not room["run"].is_empty():
 				_send(id, "run", _run_body(room, i))
+			else:
+				_send(id, "lobby", _lobby_body(room))
 			if _ended(room) and room["again"].has(true):
 				_send(id, "again", {"seat": room["again"].find(true), "ready": room["again"]})
 			_to_room(room, "partner", {"seat": i, "status": "back"}, id)
@@ -274,7 +286,7 @@ func _again(id: int) -> void:
 func _after_battle(room: Dictionary) -> void:
 	room["again"] = [false, false]
 	if room["run"].get("phase", "") == "clear":
-		room["run"] = Run.new_run(_rng.randi(), 1)
+		room["run"] = Run.new_run(_rng.randi(), 1, room["looks"])
 	else:
 		room["run"]["battle"] = room["state"]
 		Run.finish_battle(room["run"])
@@ -320,6 +332,13 @@ func _leave(id: int) -> void:
 	_leave_room(room, peers[id]["seat"])
 
 func _leave_room(room: Dictionary, seat: int) -> void:
+	if _in_lobby(room) and seat == 1:   # 待ち合いで入った人が出た:部屋は残し、席をあける
+		_log("部屋 %s:入った人が待ち合いから出た" % room["code"])
+		if peers.has(room["seats"][1]["peer"]):
+			peers[room["seats"][1]["peer"]]["room"] = ""
+			peers[room["seats"][1]["peer"]]["seat"] = -1
+		_free_guest(room)
+		return
 	_log("部屋 %s:席 %d が出た" % [room["code"], seat])
 	var s: Dictionary = room["seats"][seat]
 	if peers.has(s["peer"]):
@@ -329,6 +348,9 @@ func _leave_room(room: Dictionary, seat: int) -> void:
 	_close_room(room, "partner_left")
 
 # ---- 部屋 ----
+
+func _empty_seat() -> Dictionary:
+	return {"peer": -1, "token": "", "gone_at": -1.0}
 
 func _new_seat(id: int) -> Dictionary:
 	return {"peer": id, "token": Crypto.new().generate_random_bytes(12).hex_encode(), "gone_at": -1.0}
@@ -345,9 +367,64 @@ func _room_of(id: int):
 func _ended(room: Dictionary) -> bool:
 	return not room["state"].is_empty() and room["state"]["result"] != ""
 
-# 2 人そろった:新しい 1 回(1 章の地図から)
+# ---- 待ち合い(部屋を作ってから、作った人が「スタート」を押すまで)----
+# 2 人とも人形の見た目(0〜LOOK_COUNT-1)を選べる。1 ターンの秒は作った人だけ。2 人そろって作った人の begin で 1 回が始まる。
+
+func _in_lobby(room: Dictionary) -> bool:
+	return room["run"].is_empty() and room["state"].is_empty()
+
+static func _look(v) -> int:
+	return int(v) if (v is int or v is float) and int(v) >= 0 and int(v) < NetData.LOOK_COUNT else 0
+
+func _lobby_body(room: Dictionary) -> Dictionary:
+	var here := []
+	for s in room["seats"]: here.append(s["token"] != "")
+	return {"code": room["code"], "here": here, "looks": room["looks"].duplicate(), "turn_seconds": room["turn_seconds"]}
+
+func _send_lobby(room: Dictionary) -> void:
+	_to_room(room, "lobby", _lobby_body(room))
+
+func _free_guest(room: Dictionary) -> void:
+	room["seats"][1] = _empty_seat()
+	room["looks"][1] = 0
+	_send_lobby(room)
+
+# 見た目(自分の席の分)・1 ターンの秒(作った人だけ)を変える → 2 人に "lobby"
+func _lobby(id: int, msg: Dictionary) -> void:
+	var room = _room_of(id)
+	if room == null or not _in_lobby(room):
+		_send(id, "error", {"why": "bad_phase"})
+		return
+	var seat: int = peers[id]["seat"]
+	var look = msg.get("look")
+	var ts = msg.get("turn_seconds")
+	if look != null and not ((look is int or look is float) and int(look) >= 0 and int(look) < NetData.LOOK_COUNT):
+		_send(id, "error", {"why": "bad_pick"})
+		return
+	if ts != null and (seat != 0 or not ((ts is int or ts is float) and Data.TURN_SECONDS_CHOICES.has(int(ts)))):
+		_send(id, "error", {"why": "not_host" if seat != 0 else "bad_pick"})
+		return
+	if look != null: room["looks"][seat] = int(look)
+	if ts != null: room["turn_seconds"] = int(ts)
+	_send_lobby(room)
+
+# 作った人の「スタート」:2 人そろっていれば 1 回が始まる
+func _begin(id: int) -> void:
+	var room = _room_of(id)
+	if room == null or not _in_lobby(room):
+		_send(id, "error", {"why": "bad_phase"})
+		return
+	if peers[id]["seat"] != 0:
+		_send(id, "error", {"why": "not_host"})
+		return
+	if room["seats"][1]["token"] == "" or room["seats"][1]["peer"] == -1:
+		_send(id, "error", {"why": "not_ready"})
+		return
+	_start(room)
+
+# 2 人そろってスタート:新しい 1 回(1 章の地図から)
 func _start(room: Dictionary) -> void:
-	room["run"] = Run.new_run(_rng.randi(), 1)
+	room["run"] = Run.new_run(_rng.randi(), 1, room["looks"])
 	room["state"] = {}
 	room["picks"] = [null, null]
 	room["again"] = [false, false]

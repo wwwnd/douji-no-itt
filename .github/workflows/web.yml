@@ -43,7 +43,8 @@ jobs:
           if [ -n "$SERVER_URL" ]; then
             sed -i -E "s#^const WEB_SERVER_URL := \"[^\"]*\"#const WEB_SERVER_URL := \"$SERVER_URL\"#" game/net/net_data.gd
           fi
-          grep '^const WEB_SERVER_URL' game/net/net_data.gd
+          sed -i -E "s#^const BUILD := \"[^\"]*\"#const BUILD := \"${GITHUB_SHA::7}\"#" game/net/net_data.gd
+          grep -E '^const (WEB_SERVER_URL|BUILD)' game/net/net_data.gd
       - name: 設定を写す(オープニング・ブラウザ版のプリセット)
         run: python3 tools/apply_config.py
       - name: 読みこみ(import。はじめての読みこみはまれに落ちるので 3 回まで)

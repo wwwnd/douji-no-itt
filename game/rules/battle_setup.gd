@@ -12,7 +12,7 @@ const Phases = preload("res://rules/battle_phases.gd")
 const DOLL_ORDER := ["tomoshi", "hariko"]  # プレイヤー 0 = ランタ、1 = ツムギ
 
 # info:hp_rate(敵の HP の倍率)・fray(ほつれ)・safe・talk・script・gears・timed・relics・chapter・stage・stages・name・boss
-# carry:1 回の 2 人 [{doll, hp, max_hp, deck, next_block?}](無ければはじめの山札・HP 最大)
+# carry:1 回の 2 人 [{doll, hp, max_hp, deck, next_block?, look?}](無ければはじめの山札・HP 最大)
 static func new_battle(seed_value: int, lineup: Array = Data.FIRST_BATTLE, info: Dictionary = {},
 		carry: Array = []) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
@@ -36,6 +36,7 @@ static func new_battle(seed_value: int, lineup: Array = Data.FIRST_BATTLE, info:
 			hp = c["hp"]
 			mx = c.get("max_hp", mx)
 			p["block"] = int(c.get("next_block", 0))
+			p["look"] = int(c.get("look", 0))     # 人形の見た目(盤の形だけ)
 		p["hp"] = hp
 		p["max_hp"] = mx
 		p["draw"] = deck

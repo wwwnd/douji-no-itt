@@ -213,3 +213,13 @@ func test_same_seed_same_run(t) -> void:
 	_both(a, "0"); _both(b, "0")
 	_win(a); _win(b)
 	t.same(var_to_str(a["offers"]), var_to_str(b["offers"]), "同じ種なら同じごほうび")
+
+# 人形の見た目(部屋で選ぶ 0〜3)は 1 回の 2 人に入り、戦いの盤・負けて章のはじめから も同じ見た目
+func test_looks_carry_to_battle(t) -> void:
+	var run := Run.new_run(3, 1, [2, 3])
+	t.check(run["players"].map(func(p): return p["look"]) == [2, 3], "1 回の 2 人に見た目が入る")
+	Run.jump_to(run, "c1_second")
+	t.check(run["battle"]["players"].map(func(p): return p.get("look")) == [2, 3], "戦いの盤の players に見た目が入る")
+	Run.retry_chapter(run)
+	t.check(run["players"].map(func(p): return p["look"]) == [2, 3], "章のはじめからでも同じ見た目")
+	t.check(Run.new_run(3, 1)["players"].map(func(p): return p["look"]) == [0, 0], "選ばないときは 0")

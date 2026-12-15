@@ -37,60 +37,8 @@ func _ready() -> void:
 	_contrast()
 	# ---- タイトル(大きなボタン 2 つ)----
 	await _title()
-	# ---- 部屋の画面(タイトルの延長:作る/入る の 2 つ+作る人の 1 ターンの秒)----
-	var room := RoomScreen.new()
-	room.over_title = true
-	add_child(room)
-	await _frames(3)
-	scr = "部屋・はじめ"; _check_controls(room.tappables()); _check_fonts(room)
-	_ok(room.veil.color.a < 1.0, "部屋の画面はタイトルの世界の上(下地を塗らない・幕 %.2f)" % room.veil.color.a)
-	_ok(room.turn_btns.size() == Data.TURN_SECONDS_CHOICES.size() and room.turn_row.is_visible_in_tree(), "部屋を作る所に 1 ターンの秒を 1 行")
-	_ok(RoomScreen.turn_seconds() == Data.TURN_SECONDS, "はじめは %d 秒を選んだ状態" % Data.TURN_SECONDS)
-	_ok(not room.lbl_server.visible, "つなぐ先はつながらないときだけ出す")
-	_check_reach([room.btn_create, room.btn_join], "部屋")
-	await _shot("room")
-	room.press_join_menu(); room.press_digit("0"); room.press_digit("4")
-	await _frames(3)
-	if pc:     # パソコン:キーボードの数字でも打てる・Backspace で消す
-		await _key(KEY_2); await _key(KEY_KP_7)
-		_ok(room.digits == "0427", "あいことばをキーボードの数字で打てる(%s)" % room.digits)
-		await _key(KEY_BACKSPACE); await _key(KEY_BACKSPACE)
-		_ok(room.digits == "04", "Backspace で 1 けたずつ消す(%s)" % room.digits)
-		_ok(room.sub.text.contains("キーボード"), "パソコンでは「キーボードの数字でも打てる」と出す")
-	else:
-		_ok(not room.sub.text.contains("キーボード"), "タッチの端末ではキーボードの案内を出さない")
-	scr = "部屋・数字"; _check_controls(room.tappables())
-	await _shot("room_keypad")
-	# つながらないとき:だれも待っていないポートにつなぐ → まず「サーバーを起こしています」でつなぎ直す(眠っている無料のサーバー)
-	room.url = "ws://127.0.0.1:9"
-	room.press_back(); room.press_create()
-	for i in 400:
-		await get_tree().process_frame
-		if room.sub.text.contains("起こして"): break
-	scr = "部屋・起こしている"
-	_ok(room.sub.text.contains("起こして") and room.mode == RoomScreen.Mode.CONNECTING, "つながらないと「サーバーを起こしています」でつなぎ直す(「%s」)" % room.sub.text)
-	_check_controls(room.tappables()); _check_fonts(room)
-	await _shot("room_waking")
-	# 起こす時間(WAKE_SECONDS)が過ぎた → 知らせが出て、はじめの画面に戻る
-	room._wake_until = 0.0
-	for i in 400:
-		await get_tree().process_frame
-		if room.notice.text != "": break
-	scr = "部屋・つながらない"
-	_ok(room.notice.text != "" and room.mode == RoomScreen.Mode.MENU, "つながらないときに知らせが出る(「%s」)" % room.notice.text)
-	_check_controls(room.tappables())
-	_ok(room.lbl_server.visible, "つながらないときは つなぐ先も出す")
-	await _shot("room_error")
-	# 作った:あいことばを大きく(サーバーなしで、届いた形にする)
-	room._close(); room._last_want = "create"; room.notice.text = ""
-	room._set_mode(RoomScreen.Mode.WAITING); room._show_digits("4123")
-	await _frames(3)
-	scr = "部屋・あいことば"
-	var bx: Vector2 = room.digit_boxes[0].size * _k()
-	_ok(bx.y >= T.CODE_BOX_PT.y - 0.5, "作ったあいことばは大きく(%.0f×%.0f)" % [bx.x, bx.y])
-	_check_controls(room.tappables()); _check_fonts(room)
-	await _shot("room_code")
-	room.queue_free()
+	# ---- 部屋の画面(タイトルの延長):あいことばを打つ・つながらない・待ち合い(見た目・秒・スタート・招待のリンク)----
+	await _room()
 	# ---- 戦いの画面(案 2:扇・決定・相棒の札)。字の大きさ「小」と「大」の 2 回 ----
 	_seen_all()
 	for ts in ["small", "large"]:
@@ -379,7 +327,111 @@ func _new_card(ts: String) -> void:
 	_ok(not b2.new_layer.visible and b2.new_shown.is_empty(), "一度見た札は次から窓を出さない")
 	b2.queue_free(); await _frames(2)
 
-## タイトル:「あそぶ」「設定」の 2 つだけ・大きなボタン・右下の親指の届く所・パソコンは Enter で押せる
+## 部屋の待ち合いの点検用:サーバーなしで、つながっている客のふり
+class StubNet:
+	var code := ""
+	var seat := 0
+	var sent := []
+	func poll() -> Array: return []
+	func is_open() -> bool: return true
+	func is_closed() -> bool: return false
+	func close() -> void: pass
+	func leave() -> void: sent.append("leave")
+	func send_lobby(look := -1, ts := 0) -> void: sent.append("lobby %d %d" % [look, ts])
+	func send_begin() -> void: sent.append("begin")
+
+## 部屋の画面:タイトルの「部屋に入る」→ 数字のパッド/「部屋を作る」→ つながらない → タイトルへ(知らせ)/待ち合い(サーバーなしで届いた形にする)
+func _room() -> void:
+	var room := RoomScreen.new()
+	room.over_title = true
+	room.start_as = "join"
+	add_child(room)
+	await _frames(3)
+	_ok(room.veil.color.a < 1.0, "部屋の画面はタイトルの世界の上(下地を塗らない・幕 %.2f)" % room.veil.color.a)
+	_ok(room.mode == RoomScreen.Mode.KEYPAD, "「部屋に入る」からは すぐ数字のパッド")
+	_ok(not room.lbl_server.visible, "つなぐ先はつながらないときだけ出す")
+	room.press_digit("0"); room.press_digit("4")
+	await _frames(3)
+	if pc:     # パソコン:キーボードの数字でも打てる・Backspace で消す
+		await _key(KEY_2); await _key(KEY_KP_7)
+		_ok(room.digits == "0427", "あいことばをキーボードの数字で打てる(%s)" % room.digits)
+		await _key(KEY_BACKSPACE); await _key(KEY_BACKSPACE)
+		_ok(room.digits == "04", "Backspace で 1 けたずつ消す(%s)" % room.digits)
+		_ok(room.sub.text.contains("キーボード"), "パソコンでは「キーボードの数字でも打てる」と出す")
+	else:
+		_ok(not room.sub.text.contains("キーボード"), "タッチの端末ではキーボードの案内を出さない")
+	scr = "部屋・数字"; _check_controls(room.tappables()); _check_fonts(room)
+	await _shot("room_keypad")
+	room.queue_free(); await _frames(2)
+	# 部屋を作る:だれも待っていないポートにつなぐ → まず「サーバーを起こしています」→ 時間が過ぎたらタイトルへ(知らせつき)
+	room = RoomScreen.new(); room.over_title = true; room.start_as = "create"
+	var notes := []
+	room.back_requested.connect(func(n): notes.append(n))
+	add_child(room)
+	room.url = "ws://127.0.0.1:9"; room._connect("create")
+	for i in 400:
+		await get_tree().process_frame
+		if room.sub.text.contains("起こして"): break
+	scr = "部屋・起こしている"
+	_ok(room.sub.text.contains("起こして") and room.mode == RoomScreen.Mode.CONNECTING, "つながらないと「サーバーを起こしています」でつなぎ直す(「%s」)" % room.sub.text)
+	_check_controls(room.tappables()); _check_fonts(room)
+	await _shot("room_waking")
+	room._wake_until = 0.0
+	for i in 400:
+		await get_tree().process_frame
+		if not notes.is_empty(): break
+	_ok(notes.size() == 1 and str(notes[0]) != "", "作れないときは知らせつきでタイトルへ(「%s」)" % [notes])
+	room.queue_free(); await _frames(2)
+	# 待ち合い(作った人):あいことばを大きく・招待のリンク・見た目の 4 枚・1 ターンの秒・スタート(2 人そろうまで押せない)
+	RoomScreen.test_page = "https://wwwnd.github.io/douji-no-itt/"
+	room = RoomScreen.new(); room.over_title = true; room.start_as = "create"
+	add_child(room)
+	await _frames(2)
+	room._close()
+	room.net = StubNet.new(); room.net.code = "4123"; room.net.seat = 0
+	room.seat = 0
+	room.on_lobby({"here": [true, false], "looks": [1, 0], "turn_seconds": 20})
+	room._show_digits("4123")
+	await _frames(3)
+	scr = "部屋・作った"
+	var bx: Vector2 = room.digit_boxes[0].size * _k()
+	_ok(bx.y >= T.CODE_BOX_PT.y - 0.5, "作ったあいことばは大きく(%.0f×%.0f)" % [bx.x, bx.y])
+	_ok(room.btn_start.visible and room.btn_start.disabled, "1 人のあいだはスタートを押せない")
+	_ok(room.btn_link.visible and room.invite_url() == "https://wwwnd.github.io/douji-no-itt/?room=4123&server=" + room.url.uri_encode(), "招待のリンク(%s)" % room.invite_url())
+	_ok(room.look_btns.size() == 4 and room.look_btns.all(func(b): return b.icon != null), "見た目の板 4 枚に人形の絵")
+	_ok(room.turn_btns.size() == Data.TURN_SECONDS_CHOICES.size() and room.turn_row.is_visible_in_tree(), "作った人は 1 ターンの秒を選べる")
+	for b in room.look_btns:
+		_ok(b.size.y * _k() >= (T.PC_TAP_MIN_PX if pc else T.TAP_MIN_PT) - 0.5 and b.size.x * _k() >= (T.PC_TAP_MIN_PX if pc else T.TAP_MIN_PT) - 0.5, "見た目の板が押しやすい(%.0f×%.0f)" % [b.size.x * _k(), b.size.y * _k()])
+	_check_controls(room.tappables()); _check_fonts(room)
+	_check_reach([room.btn_start], "部屋")
+	await _shot("room_code")
+	room.on_lobby({"here": [true, true], "looks": [1, 3], "turn_seconds": 20})
+	room.press_look(2)
+	await _frames(3)
+	scr = "部屋・そろった"
+	_ok(not room.btn_start.disabled, "2 人そろうとスタートを押せる")
+	_ok(room.net.sent.has("lobby 2 0"), "選んだ見た目を相棒に送る")
+	_ok(room.looks[0] == 2 and room.look_btns[2].get_theme_stylebox("normal") != room.look_btns[0].get_theme_stylebox("normal"), "選んだ見た目の板は ちがう見た目(ランタンの色の縁)")
+	_ok(room.mate_pic.texture != null and room.mate_pic.texture == RoomScreen.look_texture("hariko", 3), "相棒の選んだ見た目が見える")
+	_check_controls(room.tappables()); _check_fonts(room)
+	await _shot("room_both")
+	# 入った人:スタートは無く「待っている」・秒は選べない
+	room.seat = 1; room.net.seat = 1
+	room.on_lobby({"here": [true, true], "looks": [2, 3], "turn_seconds": 30})
+	await _frames(3)
+	scr = "部屋・入った"
+	_ok(not room.btn_start.visible and room.wait_l.visible and not room.turn_row.visible, "入った人はスタート・秒の代わりに「待っている」")
+	_ok(room.look_btns[3].icon == RoomScreen.look_texture("hariko", 3), "入った人の板はツムギの見た目")
+	var wr: Rect2 = room.wait_l.get_global_rect()
+	_ok(not wr.intersects(room.look_row.get_global_rect()) and not wr.intersects(room.mate_l.get_global_rect()), "「待っている」が見た目の板に重ならない")
+	_check_controls(room.tappables()); _check_fonts(room)
+	await _shot("room_guest")
+	room.net = null
+	room.queue_free()
+	RoomScreen.test_page = ""
+	await _frames(2)
+
+## タイトル:「部屋を作る」「部屋に入る」「設定」「終了」の 4 つ・大きなボタン・下の左右の親指の届く所・パソコンは Enter で押せる
 func _title() -> void:
 	scr = "タイトル"
 	for lang in ["ja", "en"]:
@@ -388,12 +440,19 @@ func _title() -> void:
 		add_child(tl)
 		await _frames(3)
 		var bs: Array = tl.tappables()
-		_ok(bs.size() == 2, "タイトルの押せる物は「あそぶ」「設定」の 2 つ(%d・%s)" % [bs.size(), lang])
+		_ok(bs.size() == 4, "タイトルの押せる物は「部屋を作る」「部屋に入る」「設定」「終了」の 4 つ(%d・%s)" % [bs.size(), lang])
+		var names: Array = bs.map(func(b): return b.text)
+		_ok(names.has(Cfg.ja("create")) and names.has(Cfg.ja("join")) and names.has(Cfg.ja("quit")), "4 つの字(%s)" % [names])
 		_check_controls(bs); _check_fonts(tl)
 		for b in bs:
-			_ok(b.size.y * _k() >= (T.PC_TAP_MIN_PX if pc else T.ROOM_BTN_PT.y) - 0.5, "タイトルのボタンの高さ(%.0f)" % (b.size.y * _k()))
+			_ok(b.size.y * _k() >= (T.PC_TAP_MIN_PX if pc else T.TITLE_BTN_PT.y) - 0.5, "タイトルのボタンの高さ(%.0f)" % (b.size.y * _k()))
 		_check_reach(bs, "タイトル")
-		if pc: _ok(tl._play.has_focus(), "パソコン:はじめは「あそぶ」が選ばれている(Enter・矢印でも押せる)")
+		var name_c: float = tl._name_box.get_global_rect().get_center().y
+		_ok(name_c < get_viewport().get_visible_rect().size.y * 0.35, "題字は上(まん中 %.0f %%)" % (name_c / get_viewport().get_visible_rect().size.y * 100.0))
+		var top_btn := INF
+		for b in bs: top_btn = minf(top_btn, b.get_global_rect().position.y)
+		_ok(tl._name_box.get_global_rect().end.y - 40.0 < top_btn, "題字とボタンが重ならない")
+		if pc: _ok(tl._play.has_focus(), "パソコン:はじめは「部屋を作る」が選ばれている(Enter・矢印でも押せる)")
 		else: _ok(bs.all(func(b): return b.focus_mode == Control.FOCUS_NONE), "タッチ:キーの枠を出さない")
 		if lang == "ja": await _shot("title")
 		tl.queue_free()

@@ -24,11 +24,14 @@ var lose := false       # 相棒の自動の手も「わざと負ける」(--los
 var _seed := 7
 var _out := []
 
-func _init(seed_value := 7, my_seat := 0, start := "") -> void:
+var looks: Array = []     # 2 人の人形の見た目(0〜3。部屋の画面で選んだ物)
+
+func _init(seed_value := 7, my_seat := 0, start := "", look_pair: Array = []) -> void:
 	seat = my_seat
 	_seed = seed_value
+	looks = look_pair
 	var key := str(start)
-	run = Run.new_run(seed_value, 2 if key.begins_with("c2_") or key == "map2" else 1)
+	run = Run.new_run(seed_value, 2 if key.begins_with("c2_") or key == "map2" else 1, looks)
 	if key != "" and key != "map2":
 		Run.jump_to(run, key)
 		full = run["battle"]
@@ -62,7 +65,7 @@ func send_again() -> void:
 	if run["phase"] == "clear":
 		_out.append(_wire("again", {"seat": seat, "ready": [true, true]}))
 		_seed += 1
-		run = Run.new_run(_seed, 1)
+		run = Run.new_run(_seed, 1, looks)
 		_out.append(_run_msg())
 		return
 	if full.is_empty() or full["result"] == "": return

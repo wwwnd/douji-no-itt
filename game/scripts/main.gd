@@ -1,6 +1,6 @@
 extends Control
-## ゲームの本体の入口(タイトルの「ゲーム開始」で来る)。部屋の画面(scripts/room_screen.gd)→ 章の地図(scripts/run_screen.gd)⇄ 戦いの画面(scripts/battle/battle_screen.gd)
-## → 勝ち負け →「次へ」(ごほうび・地図)/「もう一度」(章のはじめから)・「タイトルへ」でタイトル。相棒が出たら知らせて部屋の画面。
+## ゲームの本体の入口(タイトルの「部屋を作る」「部屋に入る」・招待のリンクで来る。RoomScreen.launch)。部屋の画面(scripts/room_screen.gd)→ 章の地図(scripts/run_screen.gd)⇄ 戦いの画面(scripts/battle/battle_screen.gd)
+## → 勝ち負け →「次へ」(ごほうび・地図)/「もう一度」(章のはじめから)・「タイトルへ」でタイトル。相棒が出たら知らせてタイトル。
 ## オープニングとのつなぎで、することは 4 つ(テンプレートの決まり):
 ##  1. Keys.ensure() を最初に呼ぶ(操作の割り当て)。
 ##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)は、部屋の画面のあいだは止めない(作者の決定 2026-12-14:部屋はタイトルの延長。
@@ -8,7 +8,7 @@ extends Control
 ##     題字が部屋の字に重なるので、BootAmbience に title_dock があれば呼ぶ(題字を小さく上へよける・グラフィックの担当が足す)。
 ##  3. SaveGame.start_mode("new" / "continue")を見て、始め方を決める(いまは 1 戦だけなので、どちらも部屋の画面から)。
 ##  4. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で保存して終わる。
-## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join と --auto-code=ファイル(自動で部屋を作る・入る・カードを出す)/
+## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join|link と --auto-code=ファイル(自動で部屋を作る・入る・リンクで入る・カードを出す。--room=1234 = 招待のリンクのかわり)/
 ##   --auto-quit(勝ち負けが出たら終わる)/--local(通信なしで、手もとのルールと自動の相棒で 1 戦)/--shot=ファイル(勝ち負けで画面を撮る)/--shot-battle=ファイル(戦いの途中の画面)/
 ##   --auto-input=touch|keys(自動の手を、画面へのタッチ・キーボードの入力として送る。クロスプレイの試し)/--device=touch|pc(端末の種類を決め打ち)/
 ##   --auto-again(勝ち負けのあと「もう一度」を押し、2 戦目が始まったら --shot-again=ファイル を撮って終わる)/--lose(自動の手がわざと負ける。--local なら相棒も)/
@@ -76,11 +76,15 @@ func _open_room(note := "") -> void:
 	room = RoomScreen.new()
 	room.over_title = amb != null
 	room.first_notice = note
+	room.start_as = RoomScreen.launch
+	room.link_code = RoomScreen.launch_code
+	if _args.has("auto"):     # 試し:作る側は作る・入る側は数字で入る(--auto-room=link なら招待のリンク)
+		room.start_as = "join" if _args["auto"] == "join" else ("link" if _args["auto"] == "link" else "create")
 	room.auto = _args.get("auto", "")
 	room.auto_code_file = _args.get("auto-code", "")
 	room.auto_input = str(_args.get("auto-input", ""))
 	room.started.connect(_route)
-	room.back_requested.connect(_to_title)
+	room.back_requested.connect(func(note: String): _to_title(note))
 	add_child(room); move_child(room, 0)
 
 ## 幕でうめる(もう うまっていれば そのまま)/あける
@@ -190,7 +194,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 func _start_local() -> void:
 	var LocalNet := load("res://scripts/battle/local_net.gd")
 	var st := str(_args.get("stage", "c2_march" if _args.has("lose") else ""))
-	var n = LocalNet.new(int(_args.get("seed", "7")), 0, st)
+	var n = LocalNet.new(int(_args.get("seed", "7")), 0, st, [DollLook.of("tomoshi"), DollLook.of("hariko")])
 	n.lose = _args.has("lose")
 	n.turn_seconds = RoomScreen.turn_seconds()
 	BattleWarm.begin(self)      # 部屋を通らない試しでも、部屋にいるときと同じく先に温める
@@ -216,20 +220,20 @@ func _watch_rematch() -> void:
 	print("AUTO REMATCH START round %d turn %d stage %d chapter %d" % [_round, battle.turn if battle else -1, int(battle.state.get("stage", 0)) if battle else -1, int(battle.state.get("chapter", 0)) if battle else -1])
 	if _args.has("auto-quit"): get_tree().quit(0 if battle and battle.result_action == "" else 1)
 
-func _battle_done(action: String) -> void:
+func _battle_done(_action: String) -> void:
 	var note := battle.leave_note if battle else (run_screen.leave_note if run_screen else "")
 	await _cover()
 	_drop_prologue()
 	if battle: battle.queue_free(); battle = null
 	if run_screen: run_screen.queue_free(); run_screen = null
-	if action == "title": _to_title()
-	else: _open_room(note); _reveal()
+	_to_title(note)      # 「タイトルへ」も、相棒が出た・時間切れも タイトルへ(知らせはタイトルに出る。部屋を作る・入るはそこから)
 
 func _save() -> void:
 	SaveGame.write({"version": 1})     # いまは 1 戦だけ(持ちこす物はまだ無い)
 
-func _to_title() -> void:
+func _to_title(note := "") -> void:
 	_save()
+	preload("res://scripts/title.gd").notice = note
 	var amb := _amb()
 	if room and amb and amb.call("is_on"):      # 部屋から:タイトルの延長なので、幕も曲の切りかえもなしで戻る
 		_dock_title(false)

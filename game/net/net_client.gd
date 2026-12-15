@@ -28,6 +28,29 @@ static func server_url() -> String:
 			return NetData.WEB_SERVER_URL
 	return NetData.SERVER_URL
 
+# 招待のリンクで開いたとき(ブラウザ版のページの ?room=1234・試しは --room=1234)のあいことば。無ければ ""
+static func invite_code() -> String:
+	var c := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--room="): c = a.substr(7)
+	if c == "" and OS.has_feature("web"):
+		var q = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('room') || ''", true)
+		if q is String: c = q
+	c = c.strip_edges()
+	return c if c.length() == NetData.CODE_DIGITS and c.is_valid_int() else ""
+
+# 招待のリンクを使ったあと、ページの URL から ?room= を消す(読みこみ直し・タイトルに戻ったときに また入らない)
+static func forget_invite() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("(function(){var u=new URL(location.href);u.searchParams.delete('room');history.replaceState(null,'',u.pathname+u.search+u.hash)})()", true)
+
+# 招待のリンク:ページの URL + ?room=あいことば。つなぐ先が既定(WEB_SERVER_URL)でなければ &server= もつける
+static func invite_link(page: String, code: String, server: String) -> String:
+	var link := page + "?room=" + code
+	if server != "" and server != NetData.WEB_SERVER_URL:
+		link += "&server=" + server.uri_encode()
+	return link
+
 func open(to: String) -> Error:
 	url = to
 	ws = WebSocketPeer.new()
@@ -64,12 +87,27 @@ func send(t: String, body: Dictionary = {}) -> void:
 	_last_send = Time.get_ticks_msec() / 1000.0
 	ws.send_text(Protocol.encode(t, body))
 
-# turn_seconds = 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES のどれか)
-func create_room(turn_seconds := 0) -> void:
-	send("create", {"turn_seconds": turn_seconds} if turn_seconds > 0 else {})
+# turn_seconds = 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES のどれか)・look = 自分の人形の見た目(0〜3。-1 = 送らない)
+# → "room" のあと "lobby"(待ち合い)。2 人そろっても始まらない:作った人が send_begin() で始める
+func create_room(turn_seconds := 0, look := -1) -> void:
+	var body := {}
+	if turn_seconds > 0: body["turn_seconds"] = turn_seconds
+	if look >= 0: body["look"] = look
+	send("create", body)
 
-func join_room(c: String) -> void:
-	send("join", {"code": c})
+func join_room(c: String, look := -1) -> void:
+	send("join", {"code": c, "look": look} if look >= 0 else {"code": c})
+
+# 待ち合いで:自分の見た目(look 0〜3)・1 ターンの秒(作った人だけ)を変える。-1 / 0 は送らない → 2 人に "lobby"
+func send_lobby(look := -1, turn_seconds := 0) -> void:
+	var body := {}
+	if look >= 0: body["look"] = look
+	if turn_seconds > 0: body["turn_seconds"] = turn_seconds
+	send("lobby", body)
+
+# 作った人の「スタート」(2 人そろっているとき)→ 2 人に "run"(1 章の地図)
+func send_begin() -> void:
+	send("begin")
 
 func rejoin() -> void:
 	send("rejoin", {"code": code, "token": token})

@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## 起動 → コアラマテリアルのロゴ → Loading(更新)→ タイトル → メニュー → ゲーム開始 で使う、
 ## 名前・配る先・ロゴ・背景の絵・環境音・フォント・色・字を、全部ここに持つ。
-## 流れと動き(秒数・波紋・浮かび方・丸い幕)はコードの中にあり、ここには無い。タイトルのボタン(あそぶ・設定)は本体の title.gd が大きなボタンで出す。
+## 流れと動き(秒数・波紋・浮かび方・丸い幕)はコードの中にあり、ここには無い。タイトルのボタン(部屋を作る・部屋に入る・設定・終了)は本体の title.gd が大きなボタンで出す。
 ##
 ## 書きかえたら、かならず:  python3 tools/apply_config.py
 ##   (project.godot の名前・アイコン・起動の色と、書き出しの「入口に入れるファイル」をここに合わせる)
@@ -31,6 +31,8 @@ const LOGO_VIDEO := "res://assets/logo/koala_material_logo.ogv"          # ロ�
 const LOGO_SOUND := "res://assets/logo/koala_material_logo_sound.wav"    # ロゴの音(動画と同じ長さ)
 const LOGO_BG := Color(0, 0, 0)                # 動画の最初のコマの色(真っ黒から始まる。起動の画面とつなぎ目を見せないため、同じ色にする)
 const LOGO_SAFETY := 11.5                      # 動画が流れなかったときも、この秒数で先へ進む(動画の長さ + 1.5 秒)
+const LOGO_FIT := "cover"                      # 画面への合わせ方:"cover" = 縦横の比を保って画面いっぱい(はみ出た所は切る・黒い帯なし)/"contain" = 全部見せる(帯が出る)/"stretch" = 引きのばす(つぶれる)
+const LOGO_ASPECT := 1.7778                     # 動画の縦横の比(1920×1080 = 16:9)
 # アイコンもコアラマテリアルの印(六角形・背景は透明)。ゲームごとのアイコンにしたいときだけ、ここを差しかえる
 # (お店に出す用の、暗い背景つきの正方形は assets/icon/koala_material_icon_512.png・_1024.png。iPhone は透明が使えないのでこちら)
 const ICON := "res://assets/icon/koala_material_mark_256.png"    # アプリのアイコン(png)
@@ -110,8 +112,9 @@ const TEXT := {
 	"offline": ["Offline. Starting the current version", "つながらないので、いまの版で始めます"],
 	"wait": ["Waiting for a connection", "つながるのを待っています"],
 	"broken": ["Could not start. Please start the game again", "始められませんでした。もう一度起動してください"],
-	# タイトルのボタン(作者の決定 2026-12-14:スマホで押しやすい大きなボタン 2 つだけ。つづきから・はじめから・ゲームを終わる は無し)
-	"play": ["Play", "あそぶ"],
+	# タイトルのボタン(作者の決定 2026-12-15:大きなボタン 4 つ。部屋を作る・部屋に入る・設定・終了。つづきから・はじめから は無し)
+	"create": ["Create Room", "部屋を作る"],
+	"join": ["Join Room", "部屋に入る"],
 	"settings": ["Settings", "設定"],
 	# 終わる確認(丸い幕)
 	"quit": ["Quit", "終了"],

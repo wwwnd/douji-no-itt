@@ -17,6 +17,8 @@ const DOT_PX := 4.0          # 1280 × 720 の基準で 360 ドットの 1 ド�
 
 var _rect: ColorRect
 var _mat: ShaderMaterial
+var _prog := 0.0
+var _warm := false     # はじめの 2 フレームは 幕がなくても描く(シェーダーを先に組み立てる。ブラウザ版で 幕を引くときに止まらない)
 
 func _init() -> void:
 	layer = 90
@@ -31,6 +33,9 @@ func _init() -> void:
 func _ready() -> void:
 	_fit()
 	get_viewport().size_changed.connect(_fit)
+	for i in 2: await get_tree().process_frame
+	_warm = true
+	set_progress(_prog)
 
 func _fit() -> void:
 	var s := get_viewport().get_visible_rect().size
@@ -39,7 +44,9 @@ func _fit() -> void:
 	_mat.set_shader_parameter("dot_px", maxf(2.0, roundf(win.y / 360.0)))
 
 func set_progress(v: float) -> void:
+	_prog = v
 	_mat.set_shader_parameter("prog", v)
+	_rect.visible = v > 0.0 or not _warm     # 幕が無いときは描かない(画面の大きさの 1 枚を 毎フレーム 計算しない)
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP if v > 0.5 else Control.MOUSE_FILTER_IGNORE   # 幕の間は押せない
 
 static func _calm() -> bool:

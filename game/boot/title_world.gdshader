@@ -33,6 +33,10 @@ uniform float title_on = 0.0;
 uniform float exposure = 1.0;
 uniform float gamma = 1.0;
 uniform vec3 mud = vec3(1.0);
+// 上にかぶせる うす暗さ(前は画面の大きさの ColorRect を重ねていた。ここ = ドットの大きさで 1 回に まとめた。boot/ambience.gd の set_dim・set_veil)
+uniform float dim = 0.0;              // まん中が濃く 外へうすい暗さ(タイトルの字のうしろ。shaders/quit_veil.gdshader と同じ形)のまん中の濃さ
+uniform float dim_size = 0.62;
+uniform vec4 veil = vec4(0.0);        // 全体に 1 色の うす暗さ(部屋の画面。色と濃さ)
 uniform float near_gain = 1.0;      // 色のある所(ランタンのまわり・題名)の 明るさ
 
 const int BAYER[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};   // 4×4 の決まった模様(0〜15)
@@ -105,5 +109,8 @@ void fragment() {
 	vec3 s = sqrt(max(c, vec3(0.0)));
 	s = floor(s * q + 0.5 + bayer4(px) * dither) / q;
 	c = s * s;
+	vec2 dd = ((px + 0.5) * px_size - 0.5) * vec2(aspect, 1.0) * vec2(0.72, 1.0);   // ドットのまん中で(1 ドットの中は同じ色)
+	c *= 1.0 - dim * exp(-dot(dd, dd) / (dim_size * dim_size));
+	c = mix(c, veil.rgb, veil.a);
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

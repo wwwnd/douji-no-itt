@@ -4,7 +4,7 @@ extends CanvasLayer
 ##   Loading 画面が作り、タイトル(本体の title.gd)はあれば使う。ゲームに入るときに消え、タイトルにもどるとまた出る。
 ## **入口(boot/)の部品**:本体(scripts/ の class)を使わない。本体からは名前で探して call する(get_node_or_null("/root/BootAmbience"))。
 ##   本体が呼んでよいのは fade_in(秒)・fade_out(秒)・stop_now() の 3 つ(変えない)と、2026-12-03 に足した big_ripple(uv)。
-##   big_ripple は古い入口には無いので、本体は has_method で確かめてから呼ぶ。
+##   big_ripple は古い入口には無いので、本体は has_method で確かめてから呼ぶ。set_dim・set_veil(2026-12-15)も同じ。
 ## 絵は boot/bg/、動きは boot/loading_bg.gdshader(docs/loading_bg.md)。
 ## BG_MODE = "world" のときは、絵の代わりに HAKO の物を並べた小さな 3D の世界(boot/title_world.gd・置き方は boot/title_world_config.gd)。
 
@@ -52,6 +52,7 @@ func _init() -> void:
 	add_child(_bg)
 	if Cfg.BG_MODE == "world":
 		_init_world()
+		_bg.visible = false        # 世界の絵が画面をすき間なく おおう(下地を塗ると 画面の大きさで 1 回 よけいに描く)
 	else:
 		_init_pictures()
 	if ResourceLoader.exists(AMB):
@@ -171,6 +172,20 @@ func title_dock(on: bool, sec: float = 0.6) -> void:
 	var tw := create_tween().set_parallel(true)
 	tw.tween_method(func(v): _mat.set_shader_parameter("title_c", v), from, to, sec).set_trans(Tween.TRANS_SINE)
 	tw.tween_method(func(v): _mat.set_shader_parameter("title_box", v), from_box, WC.TITLE_BOX * k, sec).set_trans(Tween.TRANS_SINE)
+
+## 上にかぶせる うす暗さを 世界の仕上げ(title_world.gdshader・ドットの大きさ)の中で かける。
+## 前は 本体が 画面の大きさの ColorRect を重ねていた(タイトルの字のうしろ・部屋の幕)。世界でないときは false(本体が自分で重ねる)
+## set_dim:まん中が濃く外へうすい暗さ(strength = まん中の濃さ・size = 広がり。shaders/quit_veil.gdshader と同じ形)
+func set_dim(strength: float, size: float = 0.62) -> bool:
+	if _world == null: return false
+	_mat.set_shader_parameter("dim", strength); _mat.set_shader_parameter("dim_size", size)
+	return true
+
+## set_veil:全体に 1 色の うす暗さ(色の a = 濃さ。Color(0, 0, 0, 0) で消す)
+func set_veil(c: Color) -> bool:
+	if _world == null: return false
+	_mat.set_shader_parameter("veil", Vector4(c.r, c.g, c.b, c.a))
+	return true
 
 ## 題名を 3D の世界の字(HAKO の題字)で出すか。出すなら本体は 2D の題名を見えなくする(場所と波紋はそのまま)
 func has_world_title() -> bool:

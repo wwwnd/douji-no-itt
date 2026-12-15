@@ -36,6 +36,7 @@ var _amb: Node             # Loading から続く背景と環境音(入口の bo
 var _starting := false
 
 var _dim: ColorRect
+var _dim_in_world := false   # 字のうしろの暗さを 背景の世界の仕上げで かける(BootAmbience.set_dim)
 var _name_box: SubViewportContainer
 var _name_mat: ShaderMaterial
 var _press: Label
@@ -75,6 +76,9 @@ func _ready() -> void:
 		dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(dim)
 		_dim = dim
+		# 背景の世界があれば、暗さはその仕上げ(ドットの大きさ)の中でかける。この ColorRect は描かず、濃さ(modulate.a)の入れ物だけ
+		if _amb.has_method("set_dim") and _amb.call("set_dim", 0.0, 0.62):
+			_dim_in_world = true; dim.visible = false
 	else:
 		_amb = null
 		var bg := TextureRect.new()
@@ -160,6 +164,9 @@ func _ready() -> void:
 			get_viewport().get_texture().get_image().save_png(s.trim_prefix("--titleshot="))
 			get_tree().quit()
 
+func _exit_tree() -> void:
+	if _dim_in_world and is_instance_valid(_amb): _amb.call("set_dim", 0.0, 0.62)
+
 ## Loading のあと(作者 2026-12-03):背景がゆっくり暗くなる → 背景に大きな波紋が広がり、名前がその輪の内側から浮かび上がる
 ## → 下に「Press Any Key」がぽやぽや → なにか押すとメニューが出る。出きるまでは押しても何も起きない。
 func _intro(sub: Control) -> void:
@@ -208,6 +215,7 @@ func _name_uv() -> Vector2:
 	return (r.position + r.size * 0.5) / vs if r.size.x > 0.0 else Vector2(0.5, 0.35)
 
 func _process(dt: float) -> void:
+	if _dim_in_world: _amb.call("set_dim", UiTheme.C_TITLE_DIM.a * 1.25 * _dim.modulate.a, 0.62)
 	if _press_t < 0.0: return
 	_press_t += dt
 	# ぽやぽや:0.18〜0.55 のあいだを、ゆっくり息をするように(出はじめは 0 から)

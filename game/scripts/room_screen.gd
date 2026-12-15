@@ -55,6 +55,7 @@ var title: Label
 var notice: Label
 var sub: Label
 var veil: ColorRect
+var _veil_amb: Node        # 幕を かける背景(_amb_veil)
 var code_row: HBoxContainer
 var digit_boxes: Array[Label] = []
 var keypad: GridContainer
@@ -79,6 +80,8 @@ func _ready() -> void:
 	veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
+	_veil_amb = _amb_veil()
+	if _veil_amb: veil.visible = false    # 幕は 背景の世界の仕上げ(ドットの大きさ)の中でかける(画面の大きさで 1 枚 重ねない)
 	title = T.label("", T.FS_HEAD_PT, T.C_TEXT_HI)
 	add_child(title)
 	sub = _wrap(T.label("", T.FS_BODY_PT, T.C_TEXT_SUB))
@@ -244,9 +247,20 @@ func tappables() -> Array:
 	if turn_row.visible: out.append_array(turn_btns.values())
 	return out
 
+## タイトルの背景(BootAmbience)に幕をかける set_veil があれば その背景(世界のときだけ。無ければ null で、幕は ColorRect)
+func _amb_veil() -> Node:
+	if not over_title: return null
+	var a := get_node_or_null("/root/BootAmbience")
+	if a and a.has_method("set_veil") and a.call("set_veil", veil.color): return a
+	return null
+
+func _exit_tree() -> void:
+	if _veil_amb and is_instance_valid(_veil_amb): _veil_amb.call("set_veil", Color(0, 0, 0, 0))
+
 func _set_mode(m: Mode) -> void:
 	mode = m
 	if over_title: veil.color = T.C_ROOM_VEIL_DEEP if m in [Mode.KEYPAD, Mode.LOBBY] else T.C_ROOM_VEIL
+	if _veil_amb: _veil_amb.call("set_veil", veil.color)
 	var big := m == Mode.LOBBY
 	for l in digit_boxes:     # あいことばの箱:打つときはふつう、待ち合い(相棒に伝える)は大きく
 		var bs: Vector2 = T.CODE_BOX_PT if big else T.DIGIT_BOX_PT

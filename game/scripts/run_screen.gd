@@ -205,12 +205,25 @@ func _mate_done() -> bool:
 func _doll_name(i: int) -> String:
 	return tr(Data.DOLLS[run["players"][i]["doll"]]["name"])
 
+var _art_ch := -1
+func _set_art(ch: int) -> void:     # 章の絵(battle_theme.gd の RUN_ART)。無い章は古紙だけ
+	if ch == _art_ch: return
+	_art_ch = ch
+	var mat := bg.material as ShaderMaterial
+	var path: String = T.RUN_ART[ch - 1] if ch >= 1 and ch <= T.RUN_ART.size() else ""
+	var tex: Texture2D = load(path) if path != "" and ResourceLoader.exists(path) else null
+	mat.set_shader_parameter("art", tex)
+	mat.set_shader_parameter("use_art", 1.0 if tex else 0.0)
+	mat.set_shader_parameter("art_aspect", T.RUN_ART_ASPECT)
+	mat.set_shader_parameter("art_shade", T.RUN_ART_SHADE)
+
 func _rebuild() -> void:
 	if run.is_empty(): return
 	var W := get_viewport_rect().size.x
 	var H := get_viewport_rect().size.y
 	size = Vector2(W, H)
 	(bg.material as ShaderMaterial).set_shader_parameter("aspect", W / maxf(H, 1.0))
+	_set_art(int(run["chapter"]))
 	for c in content.get_children(): c.queue_free()
 	buttons.clear(); btn_main = null; btn_title = null
 	lines.nodes = []; lines.queue_redraw()

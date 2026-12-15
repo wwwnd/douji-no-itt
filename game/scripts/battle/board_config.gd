@@ -10,7 +10,7 @@ const DOT_MIN := 2                # 1 ドットは 画面の 2 ドット以上(�
 const COLOR_LEVELS := 12.0        # 1 色あたりの段(タイトルと同じ。点々のざらつきを減らす)
 const DITHER := 0.0
 const SATURATION := 1.0
-const VIGNETTE := 0.45
+const VIGNETTE := 0.12            # 四すみの暗さ(作者 2026-12-15「敵が見えづらい」→ 弱く)
 const SHADE_BANDS := 4.0
 const GLOW_GAIN := 2.4
 
@@ -36,7 +36,7 @@ const SUN_COLOR := Color(0.90, 0.62, 0.50)
 const SUN_ENERGY := 1.25
 const SUN_ROT := Vector3(-50.0, -200.0, 0.0)
 const FOG_COLOR := Color(0.10, 0.08, 0.12)
-const FOG_DENSITY := 0.035
+const FOG_DENSITY := 0.012
 const LANTERN_COLOR := Color(1.0, 0.62, 0.28)
 const LANTERN_ENERGY := 2.0
 const LANTERN_RANGE := 3.2
@@ -47,13 +47,13 @@ const FILL_ENERGY := 0.55
 const FILL_ROT := Vector3(-38.0, 8.0, 0.0)      # カメラの側から、奥へ
 ## ふちの光(逆光の夕日が 輪郭に当たる)。人形 = 夕日の色、敵 = 暗いむらさき(敵は暗く・でも形は読める)
 const RIM_DOLL := Color(1.0, 0.66, 0.42)
-const RIM_ENEMY := Color(0.42, 0.30, 0.50)
+const RIM_ENEMY := Color(0.70, 0.55, 0.85)
 const RIM_GAIN := 0.85
 const RIM_POWER := 2.6
 ## 1 ドットの縁(物を大きくした裏返しの殻)。敵 = くすんだ紙の色(明るさ 55 %)で暗いマスから形を浮かせる(見直し #1)、人形 = 墨
 const EDGE_ENEMY := Color(0.62, 0.55, 0.47)
 const EDGE_DOLL := Color(0.07, 0.05, 0.10)
-const EDGE_W := 0.014            # 縁の太さ(m。縦 585 ドットで約 1 ドット。作者 2026-12-14「太すぎる」→ 半分)
+const EDGE_W := 0.007            # 縁の太さ(m)。作者 2026-12-15「もっと細く」→ 半分
 const EDGE_PUSH := 0.12          # 縁の殻を カメラから 奥へ ずらす(m)。同じ体の 手前の面に 線が かからない
 ## 地平の夕日のにじみ(盤のうしろの空)
 const HORIZON_GLOW := Color(0.20, 0.09, 0.06)
@@ -86,7 +86,7 @@ const RESTORE_SAT := 1.6                        # もどった色の あざや�
 # 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)
 const EXPOSURE := 1.15                            # 全体の明るさ
 const GAMMA := 0.85                               # < 1 で 暗い所を 持ち上げる
-const MUD := Color(0.97, 0.92, 0.84)                      # あせた所に かける 濁りの色(白 = なし)
+const MUD := Color(1.0, 1.0, 1.0)                      # あせた所に かける 濁りの色(白 = なし)
 const RESTORE_GAIN := 1.3                        # もどった所の 明るさ
 const RESTORE_WARM := Color(1.10, 1.02, 0.88)     # もどった所を少し暖かく
 const RESTORE_STEPS := 6.0                       # 1 段ずつ(なめらかでなく 段で広がる・ドットらしく)
@@ -140,6 +140,7 @@ const HOP_H := 0.35              # 攻撃のときの跳ねる高さ
 const ACTOR_SCALE := 1.2         # 人形・敵だけ大きく(盤の上だけ。見直し #2)
 const ACTOR_LEAN := -16.0        # 人形・敵を 足もとを軸に少しカメラへ傾ける(度。上から見ても顔が見える。ジオラマの見せ方)
 const ACTOR_LIFT := Color(0.10, 0.10, 0.17)   # いちばん暗い色(髪・黒い布)を 青い暗さへ持ち上げる(黒くつぶさない。影は青寄り)
+const ENEMY_LIFT := Color(0.20, 0.17, 0.27)   # 敵は もっと持ち上げる(作者 2026-12-15「敵が見えづらい」。影の敵でも 形と顔が読める)
 ## 攻撃の手ごたえ:予兆(しゃがむ)→ ヒット(前へ)+止め → 余韻(もどる)。合計は EV_MAX 以内(見直し #14)
 const ATK_WIND := 0.10           # 予兆の秒
 const ATK_SQUAT := 0.9           # 予兆で しゃがむ高さ

@@ -7,7 +7,7 @@ GODOT=${GODOT:-~/.tools/godot/godot}
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT=${PORT:-18912}; HTTP=${HTTP:-8765}
 mkdir -p "$ROOT/build/web"
-[ "${SKIP_EXPORT:-}" = 1 ] || (cd "$ROOT/game" && timeout 300 $GODOT --headless --path . --export-release "Web" ../build/web/index.html >/tmp/web_export.log 2>&1)
+[ "${SKIP_EXPORT:-}" = 1 ] || (cd "$ROOT/game" && timeout 300 $GODOT --headless --path . --export-release "Web" ../build/web/index.html >/tmp/web_export.log 2>&1 && python3 ../tools/patch_web.py ../build/web/index.js >>/tmp/patch_web.log)
 # 試し用の引数(タイトルを自動で進める・自動の手)を入れたページを作る(本物の index.html は変えない)
 python3 - "$ROOT/build/web" <<'PY'
 import sys, re

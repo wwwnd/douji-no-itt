@@ -38,6 +38,7 @@ var _mat_ground: ShaderMaterial
 var _mat_tile_paper: ShaderMaterial
 var _mat_tile_blue: ShaderMaterial
 var _t := 0.0
+var _post_vp: SubViewport         # 仕上げを描く所(set_post)
 
 func _init() -> void:
 	own_world_3d = true
@@ -49,8 +50,8 @@ func _init() -> void:
 	_mat_plain = _obj_mat(0.0)
 	_mat_glow = _obj_mat(C.GLOW_GAIN)
 	_mat_ground = _obj_mat(0.0); _mat_ground.set_shader_parameter("tint", C.GROUND_TINT)
-	_mat_tile_paper = _tile_mat(C.TILE_TINT_PAPER)
-	_mat_tile_blue = _tile_mat(C.TILE_TINT_BLUE)
+	_mat_tile_paper = _tile_mat(C.TILE_TINT_PAPER, C.TILE_FLAT_PAPER)
+	_mat_tile_blue = _tile_mat(C.TILE_TINT_BLUE, C.TILE_FLAT_BLUE)
 	_build_env()
 	_build_ground()
 	_build_board()
@@ -66,8 +67,10 @@ func fit(aspect: float, real_h: int = 0) -> void:
 	var h := C.PIX_H
 	if real_h > 0:
 		var k := maxi(C.DOT_MIN, int(round(float(real_h) / C.PIX_H)))
+		while ceil(float(real_h) / k) > C.PIX_MAX: k += 1
 		h = int(ceil(float(real_h) / k))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
+	if _post_vp: _post_vp.size = size
 	_apply_frustum()
 
 ## 盤が area(画面の座標)に収まり、まん中に来るように、広さとずらしを決める。敵の頭(heads)は head_top(画面の座標)より下、
@@ -211,7 +214,7 @@ func set_state(s: Dictionary) -> bool:
 	if dolls.is_empty():
 		var i := 0
 		for p in s["players"]:
-			var d := _actor(C.DOLL_KEYS[p["doll"]], C.RIM_DOLL, C.EDGE_DOLL, p["doll"] == "tomoshi", i)
+			var d := _actor(C.doll_key(p["doll"], int(p.get("look", 0))), C.RIM_DOLL, C.EDGE_DOLL, p["doll"] == "tomoshi", i)
 			if p["doll"] == "tomoshi": _add_lantern(d)
 			dolls.append(d); i += 1
 		var kings := _king_roles(s["enemies"])
@@ -387,8 +390,19 @@ func _process(dt: float) -> void:
 			post.set_shader_parameter("shake_px", Vector2.ZERO)
 
 ## 仕上げの数字を入れる(BattleScreen が post を渡したあとに呼ぶ)
-func set_post(m: ShaderMaterial) -> void:
+## 仕上げ(shaders/battle_pixel.gdshader)を、盤と同じドットの大きさの絵に描いて返す。仕上げの色は 1 ドットの中で同じなので、
+## 画面の大きさで描くのと同じ絵になり、描く数は 1 / k²(k = 1 ドットが画面の何ドットか)。画面は最近点で のばして出すだけ
+func set_post(m: ShaderMaterial) -> Texture2D:
 	post = m
+	_post_vp = SubViewport.new(); _post_vp.disable_3d = true
+	_post_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_post_vp.size = size
+	var r := TextureRect.new(); r.texture = get_texture(); r.material = m
+	r.stretch_mode = TextureRect.STRETCH_SCALE; r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_post_vp.add_child(r)
+	add_child(_post_vp)
 	post.set_shader_parameter("horizon_glow", C.HORIZON_GLOW)
 	post.set_shader_parameter("restore_sat", C.RESTORE_SAT)
 	post.set_shader_parameter("restore_warm", C.RESTORE_WARM)
@@ -398,6 +412,7 @@ func set_post(m: ShaderMaterial) -> void:
 	post.set_shader_parameter("restore_levels_add", C.RESTORE_LEVELS_ADD)
 	post.set_shader_parameter("restore_r", 0.0)
 	post.set_shader_parameter("fade_out", 0.0)
+	return _post_vp.get_texture()
 
 # ---- 短い動き・勝ち負けの演出・技の光(board_anim.gd)----
 func intro() -> float: return Anim.intro(self)
@@ -417,7 +432,7 @@ func fx_enemy(name: String, idx: int) -> void: Anim.fx_enemy(self, name, idx)
 func fx_tiles(name: String, tiles: Array) -> void: Anim.fx_tiles(self, name, tiles)
 
 # ---- 作る(景色・マス・人形と敵の形)(board_build.gd)----
-func _tile_mat(tint: Color) -> ShaderMaterial: return Build._tile_mat(self, tint)
+func _tile_mat(tint: Color, flat: Array = []) -> ShaderMaterial: return Build._tile_mat(self, tint, flat)
 func _obj_mat(glow: float) -> ShaderMaterial: return Build._obj_mat(self, glow)
 func _build_env() -> void: Build._build_env(self)
 func _build_board() -> void: Build._build_board(self)

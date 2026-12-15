@@ -12,17 +12,20 @@ const Deck = preload("res://rules/deck.gd")
 const BATTLE_KINDS := ["battle", "elite", "boss"]
 
 # ---- はじめ ----
-static func new_run(seed_value: int, chapter := 1) -> Dictionary:
+# looks = 2 人の人形の見た目(0〜3。部屋で選ぶ・盤の形だけ。ルールには使わない)
+static func new_run(seed_value: int, chapter := 1, looks: Array = []) -> Dictionary:
 	var run := {"seed": seed_value, "rng_state": 0, "chapter": chapter, "step": 0, "phase": "map", "at": -1, "visited": [],
 		"picks": [null, null], "players": [], "relics": [], "unlocked": [], "gifted": [], "offers": [[], []], "battle": {},
 		"got": [{}, {}], "battles_won": 0, "turns": 0, "retries": 0}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	run["rng_state"] = rng.state
-	for doll in Setup.DOLL_ORDER:
+	for i in Setup.DOLL_ORDER.size():
+		var doll: String = Setup.DOLL_ORDER[i]
 		var d: Dictionary = Data.DOLLS[doll]
 		run["players"].append({"doll": doll, "hp": d["hp"], "max_hp": d["hp"], "gold": 0,
-			"deck": (d["first_deck"] if chapter == 1 else d["deck"]).duplicate(), "next_block": 0})
+			"deck": (d["first_deck"] if chapter == 1 else d["deck"]).duplicate(), "next_block": 0,
+			"look": int(looks[i]) if i < looks.size() else 0})
 	if chapter > 1:   # 2 章から始める(テスト・釣り合いの試し):前の章でもらうはずの札も(山札は deck に入っている)
 		for ch in chapter - 1:
 			for step in CD.CHAPTERS[ch].get("fixed", []):

@@ -87,3 +87,6 @@ if __name__ == "__main__":
         p = os.path.join(sys.argv[1], SONGS[name])
         if not os.path.exists(p): print(f"{name}: まだ無い({SONGS[name]})"); continue
         build(name, p, os.path.join(OUT, name + ".ogg"))
+        # Godot には「そのまま」持たせる(importer="keep")。ブラウザ版はこの OGG を Web Audio に直接わたす(scripts/bgm.gd)
+        with open(os.path.join(OUT, name + ".ogg.import"), "w", encoding="utf-8", newline="\n") as f:
+            f.write('[remap]\n\nimporter="keep"\n')

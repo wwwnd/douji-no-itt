@@ -29,7 +29,7 @@ static func _show_result(bs: BattleScreen, r: String) -> void:
 			bs.result_card.top.text = "― %s ―" % bs._stage_text()
 			bs.lbl_result.text = bs.tr("夜が きた")
 			bs.lbl_result_sub.text = bs.tr("2 人とも倒れた。\nランタンの火は まだ小さく残っている") + "\n" + _down_text(bs) + "\n" + bs.tr("もう一度:この章のはじめから")
-			var m: ShaderMaterial = bs.view.material     # 色があせて夜に(盤の描き方の数字は変えず、明るさの段だけ下げる)
+			var m: ShaderMaterial = bs.board.post     # 色があせて夜に(盤の描き方の数字は変えず、明るさの段だけ下げる)
 			if bs.reduce_motion(): m.set_shader_parameter("saturation", 0.2)
 			else: bs.create_tween().tween_method(func(v): m.set_shader_parameter("saturation", v), BC.SATURATION, 0.2, 0.8)
 		_:

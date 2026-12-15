@@ -109,7 +109,6 @@ func _ready() -> void:
 	board = BoardView.new()
 	add_child(board)
 	view = TextureRect.new()
-	view.texture = board.get_texture()
 	view.stretch_mode = TextureRect.STRETCH_SCALE
 	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -118,8 +117,7 @@ func _ready() -> void:
 	mat.set_shader_parameter("sky_low", T.C_SKY_LOW); mat.set_shader_parameter("levels", BC.COLOR_LEVELS)
 	mat.set_shader_parameter("dither", BC.DITHER); mat.set_shader_parameter("saturation", BC.SATURATION)
 	mat.set_shader_parameter("vignette", BC.VIGNETTE)
-	view.material = mat
-	board.set_post(mat)      # 演出(色がもどる・ゆれ)は盤が仕上げに入れる
+	view.texture = board.set_post(mat)      # 仕上げはドットの大きさで描く(board_view.gd)。演出(色がもどる・ゆれ)は盤が仕上げに入れる
 	view.mouse_filter = Control.MOUSE_FILTER_STOP
 	view.gui_input.connect(_on_view_input)
 	add_child(view)

@@ -36,6 +36,10 @@ func _ready() -> void:
 	video.expand = true
 	video.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(video)
+	if Cfg.LOGO_FIT != "stretch":     # 縦横の比を保つ(cover = はみ出た所を切って画面いっぱい・2026-12-15 作者「つぶさないけど横に黒い余白は出したくない」)
+		video.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		get_viewport().size_changed.connect(_fit_video)
+		_fit_video()
 	sound = AudioStreamPlayer.new()
 	sound.stream = load(Cfg.LOGO_SOUND)
 	add_child(sound)
@@ -44,6 +48,14 @@ func _ready() -> void:
 	black.set_anchors_preset(Control.PRESET_FULL_RECT); layer.add_child(black)
 	video.finished.connect(func(): _leave(FADE, HOLD))
 	video.play(); sound.play()
+
+## 動画を縦横の比のまま、画面のまん中に置く(cover = 画面を全部うめる・contain = 全部見せる)
+func _fit_video() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var k := maxf(vs.x / Cfg.LOGO_ASPECT, vs.y) if Cfg.LOGO_FIT == "cover" else minf(vs.x / Cfg.LOGO_ASPECT, vs.y)
+	var sz := Vector2(k * Cfg.LOGO_ASPECT, k)
+	video.size = sz
+	video.position = (vs - sz) * 0.5
 
 ## 起動したらすぐ、設定の「全画面」に合わせる(2026-12-03 作者「起動時は窓なのに、更新のあとは全画面になる。設定で統一して、はじめは全画面」)。
 ## 設定は本体の Gfx と同じ user://graphics.json の fullscreen(無いときは全画面)。入口なので Gfx は使わず、ファイルを直接読む。

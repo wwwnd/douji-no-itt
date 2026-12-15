@@ -43,7 +43,8 @@ jobs:
           if [ -n "$SERVER_URL" ]; then
             sed -i -E "s#^const WEB_SERVER_URL := \"[^\"]*\"#const WEB_SERVER_URL := \"$SERVER_URL\"#" game/net/net_data.gd
           fi
-          grep '^const WEB_SERVER_URL' game/net/net_data.gd
+          sed -i -E "s#^const BUILD := \"[^\"]*\"#const BUILD := \"${GITHUB_SHA::7}\"#" game/net/net_data.gd
+          grep -E '^const (WEB_SERVER_URL|BUILD)' game/net/net_data.gd
       - name: 設定を写す(オープニング・ブラウザ版のプリセット)
         run: python3 tools/apply_config.py
       - name: 読みこみ(import。はじめての読みこみはまれに落ちるので 3 回まで)
@@ -53,6 +54,7 @@ jobs:
           mkdir -p build/web
           cd game && ~/godot/godot --headless --path . --export-release "Web" ../build/web/index.html
           test -s ../build/web/index.wasm && test -s ../build/web/index.pck
+          python3 ../tools/patch_web.py ../build/web/index.js     # 縦向きのスマホでも横画面(大きさと指の場所)
           touch ../build/web/.nojekyll
           ls -la ../build/web
       - uses: actions/upload-pages-artifact@v3

@@ -114,20 +114,25 @@ func closed_soon(c: Cl, sec := 3.0) -> bool:
 		pump()
 	return c.net.is_closed()
 
-# 部屋を作って 2 人入るまで → 2 人に 1 章の地図("run")→ 2 人で同じマスを押す → 戦い。[A, B, start(A), start(B)]
-func pair(turn_seconds := 0) -> Array:
+# 部屋を作って 2 人入るまで → 待ち合い("lobby")→ 作った人の「スタート」→ 2 人に 1 章の地図("run")→ 2 人で同じマスを押す → 戦い。
+# [A, B, start(A), start(B)]。looks = 2 人の人形の見た目(作る・入るときに送る)
+func pair(turn_seconds := 0, looks := [-1, -1]) -> Array:
 	var a := client("A")
 	var b := client("B")
-	a.net.create_room(turn_seconds)
+	a.net.create_room(turn_seconds, looks[0])
 	var room := wait(a, "room")
 	same(str(room.get("code", "")).length(), NetData.CODE_DIGITS, "あいことばは 4 けた")
-	b.net.join_room(room.get("code", ""))
+	same(wait(a, "lobby").get("here"), [true, false], "作ったら待ち合い(1 人)")
+	b.net.join_room(room.get("code", ""), looks[1])
 	var rb := wait(b, "room")
 	same(rb.get("seat"), 1, "入った人は席 1")
+	same(wait(a, "lobby").get("here"), [true, true], "入ると作った人に待ち合い(2 人)")
+	same(wait(b, "lobby").get("here"), [true, true], "入った人にも待ち合い(2 人)")
+	a.net.send_begin()
 	var ra := wait(a, "run")
 	var rb2 := wait(b, "run")
 	runs = [ra.get("run", {}), rb2.get("run", {})]
-	check(runs[0].get("phase") == "map" and runs[1].get("phase") == "map", "2 人そろうと 2 人に 1 章の地図が届く")
+	check(runs[0].get("phase") == "map" and runs[1].get("phase") == "map", "スタートで 2 人に 1 章の地図が届く")
 	if runs[0].is_empty() or runs[1].is_empty(): return [a, b, {}, {}]
 	var st := advance(a, b, runs[0], runs[1])
 	return [a, b, st[0], st[1]]
@@ -180,6 +185,67 @@ static func pick(state: Dictionary, seat: int) -> Array:
 	return out
 
 # ---- テスト ----
+
+# 待ち合い:2 人そろってもすぐには始まらない。作った人の「スタート」だけで始まる。見た目は相手にも届き、1 回と盤の players[i].look に入る
+func test_lobby_start_and_looks() -> void:
+	var a := client("A")
+	var b := client("B")
+	a.net.create_room(0, 2)
+	wait(a, "room")
+	same(wait(a, "lobby").get("looks"), [2, 0], "作った人の見た目が待ち合いに入る")
+	a.net.send_begin()
+	same(wait(a, "error").get("why"), "not_ready", "1 人ではスタートできない")
+	b.net.join_room(a.net.code, 3)
+	wait(b, "room")
+	same(wait(a, "lobby").get("looks"), [2, 3], "入った人の見た目が作った人に届く")
+	same(wait(b, "lobby").get("looks"), [2, 3], "作った人の見た目が入った人に届く")
+	check(wait(a, "run", 0.5).is_empty() and wait(b, "run", 0.1).is_empty(), "2 人そろってもスタートを押すまで始まらない")
+	b.net.send_lobby(1)
+	same(wait(a, "lobby").get("looks"), [2, 1], "選びなおした見た目が相手に届く")
+	wait(b, "lobby")
+	b.net.send_lobby(-1, 45)
+	same(wait(b, "error").get("why"), "not_host", "1 ターンの秒は作った人だけ")
+	b.net.send_begin()
+	same(wait(b, "error").get("why"), "not_host", "入った人はスタートを押せない")
+	a.net.send_lobby(-1, 45)
+	same(wait(b, "lobby").get("turn_seconds"), 45, "作った人が選んだ 1 ターンの秒が入った人に見える")
+	wait(a, "lobby")
+	a.net.send_lobby(7)
+	same(wait(a, "error").get("why"), "bad_pick", "見た目は 0〜%d だけ" % (NetData.LOOK_COUNT - 1))
+	a.net.send_begin()
+	var ra := wait(a, "run")
+	var rb := wait(b, "run")
+	check(not ra.is_empty() and not rb.is_empty(), "作った人のスタートで 2 人に 1 章の地図")
+	if ra.is_empty(): return
+	same(ra["run"]["players"].map(func(p): return p.get("look")), [2, 1], "1 回の 2 人に見た目が入る")
+	same(server.rooms[a.net.code]["turn_seconds"], 45, "部屋の 1 ターンの秒は待ち合いで選んだ物")
+	var st := advance(a, b, ra["run"], rb["run"])
+	var looks: Array = st[0].get("state", {}).get("players", []).map(func(p): return p.get("look"))
+	same(looks, [2, 1], "戦いの盤の players[i].look に見た目が入る(作った人)")
+	same(st[1].get("state", {}).get("players", []).map(func(p): return p.get("look")), [2, 1], "戦いの盤の players[i].look に見た目が入る(入った人)")
+	a.net.send_lobby(0)
+	same(wait(a, "error").get("why"), "bad_phase", "始まったあとは見た目を変えられない")
+
+# 待ち合いで入った人が出た・切れた:部屋は残り、作った人に 1 人の待ち合い。ほかの人が入れる
+func test_lobby_guest_leaves() -> void:
+	var a := client("A")
+	var b := client("B")
+	a.net.create_room()
+	wait(a, "room"); wait(a, "lobby")
+	b.net.join_room(a.net.code, 1)
+	wait(b, "room"); wait(a, "lobby")
+	b.net.leave()
+	same(wait(a, "lobby").get("here"), [true, false], "入った人が「やめる」→ 作った人に 1 人の待ち合い")
+	var c := client("C")
+	c.net.join_room(a.net.code)
+	same(wait(c, "room").get("seat"), 1, "あいた席にほかの人が入れる")
+	same(wait(a, "lobby").get("here"), [true, true], "また 2 人")
+	c.net.close()
+	same(wait(a, "lobby").get("here"), [true, false], "入った人が切れた → 席があく")
+	check(server.rooms.has(a.net.code), "部屋は残る")
+	a.net.leave()
+	pump_for(0.2)
+	check(not server.rooms.has(a.net.code), "作った人が「やめる」→ 部屋は消える")
 
 func test_full_battle() -> void:
 	var r := pair()

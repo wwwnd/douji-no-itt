@@ -62,3 +62,14 @@ func test_prologue_only_at_first_map(t) -> void:
 	t.check(not Prologue.wanted(run), "見たら次の回からは出さない")
 	Gfx.no_save = was
 	StoryBook.forget()
+
+func test_doll_look_shapes(t) -> void:
+	var d: Dictionary = DollLook._migrate({"tomoshi": 2}, 0)
+	t.check(d.get("looks", {}).get("tomoshi") == 2, "版のない形({人形: 数})は looks に移る")
+	t.check(DollLook._migrate({"looks": {"hariko": 1}}, 1)["looks"]["hariko"] == 1, "今の版はそのまま")
+	DollLook._loaded = true
+	DollLook._looks = {"tomoshi": 9, "hariko": "x"}
+	t.check(DollLook.of("tomoshi") == 0 and DollLook.of("hariko") == 0 and DollLook.of("none") == 0, "外れた数・ちがう種類・無い人形は 0")
+	DollLook._looks = {"hariko": 3.0}
+	t.check(DollLook.of("hariko") == 3, "数は int/float どちらでも読む")
+	DollLook.forget()

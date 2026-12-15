@@ -214,7 +214,7 @@ func _warm_up() -> void:
 		var m := ShaderMaterial.new(); m.shader = load(sh); r.material = m
 		_warm.add_child(r)
 	var en_words := Cfg.PRESS_ANY_KEY; var ja_words := ""
-	for k in ["play", "settings", "quit", "return"]:
+	for k in ["create", "join", "settings", "quit", "return"]:
 		en_words += " " + Cfg.en(k); ja_words += " " + Cfg.ja(k)
 	var ja_font: Font = load(Cfg.FONT_JA)
 	for f in [[Cfg.make_display_font(), Cfg.TITLE_FONT_SIZE, Cfg.GAME_TITLE], [Cfg.make_en_font(Cfg.FONT_EN_WEIGHT, ja_font), 18, en_words], [ja_font, 18, ja_words]]:

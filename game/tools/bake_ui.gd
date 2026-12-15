@@ -5,7 +5,7 @@ extends Node
 
 const ITEMS := [   # key・絵の大きさ(ドット)・板の大きさ(m)
 	{"key": "ui_plate", "px": Vector2i(176, 88), "size": Vector2(1.0, 0.5)},
-	{"key": "ui_plate_main", "px": Vector2i(176, 88), "size": Vector2(1.0, 0.5), "gain": {"hover": 1.06, "selected": 0.86}},
+	{"key": "ui_plate_main", "px": Vector2i(176, 88), "size": Vector2(1.0, 0.5), "gain": {"hover": 0.98, "selected": 0.86}},
 	{"key": "ui_panel", "px": Vector2i(256, 256), "size": Vector2(1.0, 1.0)},
 	{"key": "ui_card", "px": Vector2i(126, 180), "size": Vector2(0.7, 1.0)},
 ]

@@ -54,6 +54,7 @@ func _ready() -> void:
 	for f in ResourceLoader.list_directory(VFX_SHADERS):
 		if f.ends_with(".gdshader"): _keep.append(load(VFX_SHADERS + f))
 	_board = BoardView.new()
+	_board.size = Vector2i(64, 32)      # 組み立てだけが目的なので小さく描く(部屋のあいだの重さを減らす)
 	var run := Run.new_run(1, 2)
 	Run.jump_to(run, STAGE)
 	_board.set_state(run["battle"])

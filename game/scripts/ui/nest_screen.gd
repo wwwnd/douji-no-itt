@@ -4,6 +4,7 @@ class_name NestScreen
 ## 地図の画面(戦いのあいだ以外)の右上「部屋」で、地図の上にかぶせて開く。地図はそのまま(相棒は地図で待てる・もどれば続き)。
 ## 品を押す → 置きたい所(光る丸)か ほかの品を押す → 動く(入れかえ)。品を選んでいる間は「思い出す」で その品の会話。
 ## 部屋の中身と相棒とのそろえ方は scripts/nest.gd(Nest)。相棒が動かすと すぐ描き直す。数字と色は battle_theme.gd(T)の NEST_*。
+## 右上「記録」→ 相棒ごとの記録(NestSlots:書き出し・読みこみ)。
 ## 部屋の絵と品の絵は いまは画面で描く仮の物(HAKO の型ができたら絵にかえる)。
 
 signal closed
@@ -17,8 +18,9 @@ var _art: RoomArt
 var _spots := {}                # 所 → Button(置ける所の印)
 var _items := {}                # 品 → ItemButton
 var lbl_title: Label; var lbl_mate: Label; var lbl_hint: Label
-var btn_back: Button; var btn_talk: Button
+var btn_back: Button; var btn_talk: Button; var btn_slots: Button
 var talk: TalkBox
+var slots: NestSlots
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -43,11 +45,14 @@ func _ready() -> void:
 	add_child(btn_back)
 	btn_talk = T.keyable(T.button("思い出す", T.RUN_BTN_PT, true)); btn_talk.pressed.connect(_remember)
 	add_child(btn_talk)
+	btn_slots = T.keyable(T.button("記録", T.NEST_SLOT_OPEN_PT)); btn_slots.pressed.connect(_open_slots)
+	add_child(btn_slots)
 	get_viewport().size_changed.connect(_rebuild)
 	Nest.send_here(true)
 	_rebuild()
 
 func close() -> void:
+	if slots: slots.close(); return       # 記録が開いていれば先にそちらを閉じる
 	Nest.send_here(false)
 	Sfx.play(self, "ui_back")
 	closed.emit()
@@ -67,8 +72,9 @@ func _rebuild() -> void:
 	var btn_h := T.px(T.RUN_BTN_PT.y)
 	lbl_title.position = Vector2(side, top); lbl_title.size = Vector2(W * 0.4, T.fs(T.FS_HEAD_PT) * 1.4)
 	lbl_mate.text = tr("相棒も 部屋にいる") if Nest.mate_here else (tr("相棒は 地図にいる") if Nest.mate != "" else "")
-	lbl_mate.position = Vector2(W * 0.5, top); lbl_mate.size = Vector2(W * 0.5 - side, T.fs(T.FS_SMALL_PT) * 1.4)
-	var art := Rect2(side, lbl_title.position.y + lbl_title.size.y + T.px(4), W - side * 2.0, 0)
+	btn_slots.size = Vector2(T.px(T.NEST_SLOT_OPEN_PT.x), T.px(T.NEST_SLOT_OPEN_PT.y)).max(btn_slots.get_combined_minimum_size()); btn_slots.position = Vector2(W - side - btn_slots.size.x, top)
+	lbl_mate.position = Vector2(W * 0.5, top); lbl_mate.size = Vector2(btn_slots.position.x - T.px(T.TAP_GAP_PT) - W * 0.5, T.fs(T.FS_SMALL_PT) * 1.4)
+	var art := Rect2(side, maxf(lbl_title.position.y + lbl_title.size.y, btn_slots.position.y + btn_slots.size.y) + T.px(4), W - side * 2.0, 0)
 	art.size.y = bottom - btn_h - T.px(T.TAP_GAP_PT) - art.position.y
 	_art.position = art.position; _art.size = art.size; _art.queue_redraw()
 	# 品
@@ -99,6 +105,7 @@ func _rebuild() -> void:
 	lbl_hint.size = Vector2(btn_talk.position.x - T.px(T.TAP_GAP_PT) - lbl_hint.position.x, btn_h)
 	lbl_hint.text = _hint()
 	if talk: move_child(talk, -1)
+	if slots: move_child(slots, -1)
 	T.refont(self)
 
 func _hint() -> String:
@@ -125,6 +132,14 @@ func _on_spot(s: String) -> void:
 	Sfx.play(self, "card_decide")
 	pick = ""
 	_rebuild()
+
+func _open_slots() -> void:
+	if slots or talk: return
+	Sfx.play(self, "ui_tap")
+	pick = ""
+	slots = NestSlots.new()
+	slots.closed.connect(func(): slots = null; _rebuild())
+	add_child(slots)
 
 func _remember() -> void:
 	if pick == "" or talk: return

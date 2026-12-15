@@ -64,9 +64,11 @@ void fragment() {
 	c *= 1.0 - vig * smoothstep(0.45 - 0.3 * fade_out, 1.05, length(vd));
 	c *= 1.0 - 0.35 * fade_out;
 	c += vec3(0.25, 0.10, 0.08) * flash;
-	float q = max(levels + restore_levels_add * inside - 1.0, 1.0);
-	vec3 s = sqrt(max(c, vec3(0.0)));
-	s = floor(s * q + 0.5 + bayer4(px) * dither) / q;
-	c = s * s;
+	if (levels > 0.0) {   // levels = 0:色の段を切らない(作者 2026-12-15「色数は縛らなくていい」)
+		float q = max(levels + restore_levels_add * inside - 1.0, 1.0);
+		vec3 s = sqrt(max(c, vec3(0.0)));
+		s = floor(s * q + 0.5 + bayer4(px) * dither) / q;
+		c = s * s;
+	}
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

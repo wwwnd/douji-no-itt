@@ -39,7 +39,7 @@ static func long(card: Dictionary) -> String:
 		"guard_all":
 			lines.append(t.call("2 人とも 守り %d。") % card["block"])
 		"shift":
-			lines.append(t.call("敵 1 体の予告を %d マスずらす。光るマスが見えるのは ランタだけ。") % card["tiles"])
+			lines.append(t.call("敵 1 体の予告を %d マスずらす。攻撃が来るマスが見えるのは ランタだけ。") % card["tiles"])
 		"clear":
 			lines.append(t.call("自分のまわり %d マスの予告を消す(動いたあとの場所)。") % card["radius"])
 		"swap":

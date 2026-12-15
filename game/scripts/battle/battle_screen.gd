@@ -336,7 +336,14 @@ func tap_card(i: int) -> void:
 func tap_tile(t: Vector2i) -> void:
 	if not can_choose() or pending.is_empty(): return
 	var choices := _choices()
-	if not choices.has(t): return
+	if not choices.has(t):
+		# ずらすの向きを待つあいだに ほかの敵を押したら、その敵に選び直す(作者 2026-12-15「戻すを押すまで選び直せない」)
+		var other := _enemy_at(t)
+		if pending["need"] == "shift_dir" and other >= 0 and other != int(pending["target"]) and _alive_enemies().has(other):
+			pending["target"] = other
+			Sfx.play(self, "ui_tap")
+			_changed()
+		return
 	match pending["need"]:
 		"dir":
 			plays.append({"card": pending["card"], "idx": pending["idx"], "dir": t - _planned_pos(seat, plays)})

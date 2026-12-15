@@ -50,17 +50,19 @@ class CardTop extends Control:
 	var cost := 1
 	var order := 0
 	var off := false
+	var band := true      # false = 帯と種類の印を描かない(手札:力の丸を絵の左上に重ねる)
 	func _draw() -> void:
 		var a := 0.45 if off else 1.0
-		draw_rect(Rect2(Vector2.ZERO, size), Color(BattleTheme.C_KIND.get(kind, BattleTheme.C_BTN), 0.9 * a))
+		if band: draw_rect(Rect2(Vector2.ZERO, size), Color(BattleTheme.C_KIND.get(kind, BattleTheme.C_BTN), 0.9 * a))
 		var r := size.y * 0.4
 		var cp := Vector2(r + 3, size.y * 0.5)
 		draw_circle(cp, r, Color(BattleTheme.C_PAPER, a)); draw_arc(cp, r, 0, TAU, 20, Color(BattleTheme.C_INK, a), 2.0)
 		var f := UiTheme.font()
 		var fsz := int(r * 1.3)
 		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
-		var ic := BattleTheme.px(BattleTheme.KIND_ICON_PT)
-		draw_kind(self, str(BattleTheme.KIND_ICON.get(kind, "")), Rect2(Vector2(size.x * 0.5 - ic * 0.5, size.y * 0.5 - ic * 0.5), Vector2(ic, ic)), Color(BattleTheme.C_INK, a))
+		if band:
+			var ic := BattleTheme.px(BattleTheme.KIND_ICON_PT)
+			draw_kind(self, str(BattleTheme.KIND_ICON.get(kind, "")), Rect2(Vector2(size.x * 0.5 - ic * 0.5, size.y * 0.5 - ic * 0.5), Vector2(ic, ic)), Color(BattleTheme.C_INK, a))
 		if order > 0:
 			var q := Rect2(Vector2(size.x - r * 2 - 3, size.y * 0.5 - r), Vector2(r * 2, r * 2))
 			draw_rect(q, BattleTheme.C_TEXT_WARM); draw_rect(q, BattleTheme.C_INK, false, 2.0)

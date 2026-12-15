@@ -64,8 +64,11 @@ var lbl_server: Label
 var btn_link: Button       # 招待のリンクをコピー(ブラウザ版だけ)
 var lbl_link: Label        # コピーしたリンク(コピーできなかったときも読める)
 var look_head: Label
-var look_row: HBoxContainer
-var look_btns: Array[Button] = []
+var look_row: HBoxContainer      # ◀ 大きな絵 ▶
+var look_prev: Button
+var look_next: Button
+var look_big: TextureRect
+var mate_box: VBoxContainer      # 相棒の小さな絵と字(大きな絵の左)
 var mate_l: Label
 var mate_pic: TextureRect
 var turn_row: HBoxContainer
@@ -134,21 +137,39 @@ func _build_lobby() -> void:
 	look_head = T.label("自分の見た目", T.FS_BODY_PT, T.C_TEXT)
 	add_child(look_head)
 	look_row = HBoxContainer.new(); look_row.add_theme_constant_override("separation", int(T.px(T.TAP_GAP_PT)))
+	look_row.alignment = BoxContainer.ALIGNMENT_END
 	add_child(look_row)
-	for i in NetData.LOOK_COUNT:
-		var b := T.keyable(T.button("", T.LOOK_BTN_PT))
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-		b.tooltip_text = tr("見た目 %d") % (i + 1)
-		b.pressed.connect(press_look.bind(i))
-		look_row.add_child(b); look_btns.append(b)
-	mate_l = T.label("", T.FS_BODY_PT, T.C_PARTNER)
-	add_child(mate_l)
+	# 左:相棒の選んだ見た目(小さな絵と字)
+	mate_box = VBoxContainer.new(); mate_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	mate_box.custom_minimum_size.x = T.px(T.LOOK_MATE_W_PT)
 	mate_pic = TextureRect.new(); mate_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mate_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mate_pic.custom_minimum_size = Vector2(T.px(T.LOOK_MATE_PT.x), T.px(T.LOOK_MATE_PT.y))
 	mate_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(mate_pic)
+	mate_box.add_child(mate_pic)
+	mate_l = T.label("", T.FS_SMALL_PT, T.C_PARTNER)
+	mate_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mate_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mate_l.custom_minimum_size.x = T.px(T.LOOK_MATE_W_PT)
+	mate_box.add_child(mate_l)
+	look_row.add_child(mate_box)
+	# ◀ 大きな絵 ▶(1 体ずつ。押すとすぐ相棒にも届く)
+	look_prev = T.keyable(T.button("◀", T.LOOK_ARROW_PT)); look_prev.pressed.connect(press_look_step.bind(-1))
+	look_prev.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	look_row.add_child(look_prev)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", T.box(T.C_LOOK_BG, T.C_LOOK_BORDER, 3, 2.0))
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	look_big = TextureRect.new(); look_big.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	look_big.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	look_big.custom_minimum_size = Vector2(T.px(T.LOOK_BIG_PT.x), T.px(T.LOOK_BIG_PT.y))
+	look_big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(look_big)
+	look_row.add_child(frame)
+	look_next = T.keyable(T.button("▶", T.LOOK_ARROW_PT)); look_next.pressed.connect(press_look_step.bind(1))
+	look_next.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	look_row.add_child(look_next)
+	look_prev.focus_neighbor_right = look_prev.get_path_to(look_next); look_next.focus_neighbor_left = look_next.get_path_to(look_prev)
 	turn_row = HBoxContainer.new(); turn_row.add_theme_constant_override("separation", int(T.px(T.TAP_GAP_PT)))
 	turn_row.alignment = BoxContainer.ALIGNMENT_END
 	var tl := T.label("1 ターン", T.FS_BODY_PT, T.C_TEXT_SUB)
@@ -226,12 +247,8 @@ func _layout_lobby(side: float, top: float, bottom: float, R: float, cs: Vector2
 	look_row.size = rs
 	var lx := R - rs.x
 	look_head.position = Vector2(lx, top); look_head.size = Vector2(rs.x, T.px(T.FS_BODY_PT * 1.6))
+	look_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	look_row.position = Vector2(lx, look_head.position.y + look_head.size.y)
-	mate_pic.size = mate_pic.custom_minimum_size
-	mate_pic.position = Vector2(lx, look_row.position.y + rs.y + T.px(6))
-	mate_l.position = Vector2(lx + mate_pic.size.x + T.px(8), mate_pic.position.y)
-	mate_l.size = Vector2(rs.x - mate_pic.size.x - T.px(8), mate_pic.size.y)
-	mate_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 ## 押せる物の一覧(点検のテストが使う)
 func tappables() -> Array:
@@ -240,11 +257,12 @@ func tappables() -> Array:
 		if not c.visible: continue
 		if c == keypad: out.append_array(keypad.get_children())
 		else: out.append(c)
-	if look_row.visible: out.append_array(look_btns)
+	if look_row.visible: out.append_array([look_prev, look_next])
 	if turn_row.visible: out.append_array(turn_btns.values())
 	return out
 
 func _set_mode(m: Mode) -> void:
+	WebBusy.show(m == Mode.CONNECTING)     # つないでいる間は右下に回るマーク
 	mode = m
 	if over_title: veil.color = T.C_ROOM_VEIL_DEEP if m in [Mode.KEYPAD, Mode.LOBBY] else T.C_ROOM_VEIL
 	var big := m == Mode.LOBBY
@@ -255,7 +273,7 @@ func _set_mode(m: Mode) -> void:
 		l.add_theme_font_size_override("font_size", T.fs(T.FS_CODE_PT if big else T.FS_BIG_PT))
 	keypad.visible = m == Mode.KEYPAD
 	code_row.visible = m != Mode.CONNECTING
-	for c in [look_head, look_row, mate_l, mate_pic, lbl_link]: c.visible = m == Mode.LOBBY
+	for c in [look_head, look_row, lbl_link]: c.visible = m == Mode.LOBBY
 	btn_link.visible = m == Mode.LOBBY and invite_url() != ""
 	btn_back.text = tr("やめる") if m == Mode.LOBBY else tr("もどる")
 	lbl_server.text = tr("サーバー %s") % url
@@ -287,10 +305,9 @@ func _refresh_lobby() -> void:
 	title.text = tr("部屋を作った") if host else tr("部屋に入った")
 	var mine: String = Setup.DOLL_ORDER[seat]
 	var mate: String = Setup.DOLL_ORDER[1 - seat]
-	for i in look_btns.size():
-		look_btns[i].icon = look_texture(mine, i)
-		T.set_selected(look_btns[i], i == looks[seat])
-	look_head.text = tr("自分の見た目(%s)") % tr(Data.DOLLS[mine]["name"]) if Data.DOLLS[mine].has("name") else tr("自分の見た目")
+	look_big.texture = look_texture(mine, looks[seat])
+	var nm: String = tr(Data.DOLLS[mine]["name"]) if Data.DOLLS[mine].has("name") else ""
+	look_head.text = (tr("自分の見た目(%s)") % nm if nm != "" else tr("自分の見た目")) + "  %d / %d" % [looks[seat] + 1, NetData.LOOK_COUNT]
 	var mate_here: bool = here[1 - seat]
 	mate_pic.texture = look_texture(mate, looks[1 - seat]) if mate_here else null
 	mate_l.text = tr("相棒の見た目") if mate_here else tr("相棒を待っている…")
@@ -362,6 +379,11 @@ func press_look(i: int) -> void:
 	if net != null: net.send_lobby(i)
 	_refresh_lobby()
 
+## ◀ ▶:見た目を 1 つ前・次へ(はしは ぐるっと回る)
+func press_look_step(d: int) -> void:
+	if seat < 0: return
+	press_look(posmod(int(looks[seat]) + d, NetData.LOOK_COUNT))
+
 ## 1 ターンの秒(作った人だけ。覚えておき、次に作るときもこの秒)
 func press_turn(t: int) -> void:
 	if mode != Mode.LOBBY or seat != 0: return
@@ -424,6 +446,7 @@ func _keep_waking(now: float) -> void:
 		_retry_at = now + NetData.WAKE_RETRY_SECONDS
 
 func _close() -> void:
+	WebBusy.show(false)
 	if net != null: net.close()
 	net = null; _want = ""
 

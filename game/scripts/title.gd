@@ -35,7 +35,8 @@ var _settings: SettingsPanel   # はじめて開くときに作る(部品が多�
 var _amb: Node             # Loading から続く背景と環境音(入口の boot/ambience.gd。無いこともある)
 var _starting := false
 
-var _dim: ColorRect
+var _dim: Control             # 字のうしろの うすい暗さ(濃さは modulate.a。背景の仕上げ set_title_dim があれば そこへ渡し、自分では描かない)
+var _dim_last := -1.0
 var _name_box: SubViewportContainer
 var _name_mat: ShaderMaterial
 var _press: Label
@@ -57,6 +58,7 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Keys.ensure()
 	Updater.mark_boot_ok()   # 本体が動くところまで来た(新しい版は大丈夫)
+	WebBusy.show(false)      # ページを開いたときからの「通信中…」を消す
 	Gfx.apply_light(get_tree())   # 画質はゲームに入るとき(main.gd)に当てる。ここで当てると切りかわりで一瞬止まる
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	# 背景:Loading 画面から続く背景と環境音があれば、そのまま使う(2026-12-03 作者「タイトル画面までずっと背景と音が続いていてほしい」)。
@@ -65,13 +67,15 @@ func _ready() -> void:
 	_start_bgm()
 	if _amb and _amb.has_method("fade_in"):
 		_amb.call("fade_in", 0.8)
-		var dim := ColorRect.new()      # 動く絵の上でも字とボタンが読めるように、字のあるまん中だけ少し暗くする
+		# 動く絵の上でも字とボタンが読めるように、字のあるまん中だけ少し暗くする
 		# 前は画面全体に同じ暗さ(C_TITLE_DIM)。四隅が暗すぎた(作者 2026-12-04)ので、まん中が濃く外へうすくなる形に
+		# 背景の仕上げ(ドットの大きさで描く)の中でかけられるなら そちらで(画面の大きさの幕を 1 枚へらす:作者 2026-12-15「タイトルがラグい」)
+		var dim: Control = Control.new() if _amb.has_method("set_title_dim") else ColorRect.new()
 		var dm := ShaderMaterial.new(); dm.shader = load("res://shaders/quit_veil.gdshader")
 		dm.set_shader_parameter("strength", UiTheme.C_TITLE_DIM.a * 1.25)
 		dm.set_shader_parameter("size", 0.62)
 		dm.set_shader_parameter("aspect", get_viewport_rect().size.aspect())
-		dim.material = dm
+		if dim is ColorRect: dim.material = dm
 		dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(dim)
 		_dim = dim
@@ -208,6 +212,8 @@ func _name_uv() -> Vector2:
 	return (r.position + r.size * 0.5) / vs if r.size.x > 0.0 else Vector2(0.5, 0.35)
 
 func _process(dt: float) -> void:
+	if _dim and not (_dim is ColorRect) and _dim.modulate.a != _dim_last:     # うすい暗さを背景の仕上げへ
+		_dim_last = _dim.modulate.a; _amb.call("set_title_dim", _dim_last)
 	if _press_t < 0.0: return
 	_press_t += dt
 	# ぽやぽや:0.18〜0.55 のあいだを、ゆっくり息をするように(出はじめは 0 から)
@@ -267,6 +273,7 @@ func _layout() -> void:
 	_note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_build.size = Vector2(T.px(120), T.px(T.FS_SMALL_PT * 1.6))
 	_build.position = Vector2((vs.x - _build.size.x) * 0.5, vs.y - T.bottom_px() - _build.size.y)
+	if _amb and _amb.has_method("title_home"): _amb.call("title_home", Vector2(0.5, T.TITLE_NAME_Y))   # 向きが変わったら 3D の題字も置き直す
 
 ## 押せる物の一覧(点検のテストが使う)
 func tappables() -> Array:

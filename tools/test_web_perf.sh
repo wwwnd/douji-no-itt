@@ -17,7 +17,7 @@ LIMIT_TITLE_1920=${LIMIT_TITLE_1920:-170}; LIMIT_TITLE_2560=${LIMIT_TITLE_2560:-
 LIMIT_BATTLE_1920=${LIMIT_BATTLE_1920:-185}; LIMIT_BATTLE_2560=${LIMIT_BATTLE_2560:-265}; LIMIT_BATTLE_844=${LIMIT_BATTLE_844:-240}
 LIMIT_ROOM_1920=${LIMIT_ROOM_1920:-215}
 OUT=/tmp/web_perf; mkdir -p $OUT "$ROOT/build/web"; : >$OUT/perf.log
-[ "${SKIP_EXPORT:-}" = 1 ] || (cd "$ROOT/game" && timeout 300 $GODOT --headless --path . --export-release "Web" ../build/web/index.html >$OUT/export.log 2>&1)
+[ "${SKIP_EXPORT:-}" = 1 ] || (cd "$ROOT/game" && timeout 300 $GODOT --headless --path . --export-release "Web" ../build/web/index.html >$OUT/export.log 2>&1 && python3 ../tools/patch_web.py ../build/web/index.js >>/tmp/patch_web.log)
 python3 - "$ROOT/build/web" <<'PY'
 import sys, re
 d = sys.argv[1]; s = open(f"{d}/index.html", encoding="utf-8").read()

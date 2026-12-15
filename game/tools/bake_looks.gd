@@ -5,7 +5,16 @@
 extends Node
 
 const C := preload("res://scripts/battle/board_config.gd")
-const PX := Vector2i(192, 240)     # 絵の大きさ(ドット。板は 60 × 75 pt ほど・スマホは 1 pt = 3 ドット)
+const PX := Vector2i(384, 480)     # 絵の大きさ(ドット。部屋の大きな絵 LOOK_BIG_PT 120 × 150 pt・スマホは 1 pt = 3 ドット)
+# 光:盤の光(青く暗い夕ぐれ)ではなく、人形の色が分かる明るい正面の光(作者 2026-12-15「色あいが暗くてキャラの良さ伝わんない」)
+const UI_AMBIENT := Color(0.86, 0.84, 0.88)
+const UI_AMBIENT_ENERGY := 1.05
+const UI_KEY_COLOR := Color(1.0, 0.93, 0.84)   # 正面の少し左上から(暖かい白)
+const UI_KEY_ENERGY := 1.5
+const UI_KEY_ROT := Vector3(-28.0, -24.0, 0.0)
+const UI_FILL_COLOR := Color(0.80, 0.86, 1.0)  # 右うしろから うすい青(形のふち)
+const UI_FILL_ENERGY := 0.5
+const UI_FILL_ROT := Vector3(-10.0, 150.0, 0.0)
 const OUT := "res://assets/ui/looks"
 const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
 
@@ -23,18 +32,18 @@ func _bake(key: String, glow: bool) -> void:
 	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	# 盤と同じ光と色の付け方(board_build.gd の _build_env・_actor。霧はなし)
+	# 色の付け方は盤と同じ(board_build.gd の _actor)・光は UI_*(明るい正面の光)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = C.AMBIENT; env.ambient_light_energy = C.AMBIENT_ENERGY
+	env.ambient_light_color = UI_AMBIENT; env.ambient_light_energy = UI_AMBIENT_ENERGY
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = C.SUN_COLOR; sun.light_energy = C.SUN_ENERGY; sun.rotation_degrees = C.SUN_ROT
+	sun.light_color = UI_KEY_COLOR; sun.light_energy = UI_KEY_ENERGY; sun.rotation_degrees = UI_KEY_ROT
 	vp.add_child(sun)
 	var fill := DirectionalLight3D.new()
-	fill.light_color = C.FILL_COLOR; fill.light_energy = C.FILL_ENERGY; fill.rotation_degrees = C.FILL_ROT
+	fill.light_color = UI_FILL_COLOR; fill.light_energy = UI_FILL_ENERGY; fill.rotation_degrees = UI_FILL_ROT
 	vp.add_child(fill)
 	var root: Node3D = (load("res://assets/3d/%s.glb" % key) as PackedScene).instantiate()
 	vp.add_child(root)

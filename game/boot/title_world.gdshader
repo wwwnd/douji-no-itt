@@ -8,6 +8,7 @@ uniform vec3 sky_top; uniform vec3 sky_mid; uniform vec3 sky_low;
 uniform float horizon_y = 0.40;
 uniform float levels = 6.0;
 uniform float dither = 1.0;
+uniform float sky_dither = 0.0;      // 空(物の無い所)だけの ディザ(空は画面に止まっているので ちかちか しない。色の段の帯を消す)
 uniform float saturation = 0.82;
 uniform float vignette = 0.55;
 uniform float center_dark = 0.35;
@@ -34,6 +35,8 @@ uniform float exposure = 1.0;
 uniform float gamma = 1.0;
 uniform vec3 mud = vec3(1.0);
 uniform float near_gain = 1.0;      // 色のある所(ランタンのまわり・題名)の 明るさ
+uniform float title_dim = 0.0;      // 字とボタンの うしろの うすい暗さ(まん中の濃さ。前は本体が画面の大きさで重ねていた幕 quit_veil と同じ形)
+uniform float title_dim_size = 0.62;
 
 const int BAYER[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};   // 4×4 の決まった模様(0〜15)
 
@@ -95,6 +98,8 @@ void fragment() {
 	// 題名とメニューの所(まん中の縦の帯・上寄り)を暗く空ける・四すみを暗く
 	vec2 cd = (uv - vec2(0.5, 0.52)) * vec2(aspect * 1.1, 0.75);
 	c *= 1.0 - center_dark * exp(-dot(cd, cd) / 0.10);
+	vec2 te = (uv - 0.5) * vec2(aspect * 0.72, 1.0);
+	c *= 1.0 - title_dim * exp(-dot(te, te) / (title_dim_size * title_dim_size));
 	vec2 vd = (uv - 0.5) * vec2(aspect / 1.7778, 1.0);
 	c *= 1.0 - vignette * smoothstep(0.35, 0.95, length(vd));
 	c += vec3(0.06, 0.07, 0.10) * rg;            // 波紋の輪をうすく光らせる
@@ -103,7 +108,7 @@ void fragment() {
 	// (暗い所の段を細かくするため、平方根の上で段を切ってから戻す)
 	float q = max(levels - 1.0, 1.0);
 	vec3 s = sqrt(max(c, vec3(0.0)));
-	s = floor(s * q + 0.5 + bayer4(px) * dither) / q;
+	s = floor(s * q + 0.5 + bayer4(px) * mix(sky_dither, dither, w.a)) / q;
 	c = s * s;
 	COLOR = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

@@ -13,7 +13,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PORT=${PORT:-18914}; HTTP=${HTTP:-8767}; OUTD=${OUTD:-/tmp/pair}
 SERVER=${SERVER:-}
 mkdir -p "$ROOT/build/web" "$OUTD"
-[ "${SKIP_EXPORT:-}" = 1 ] || (cd "$ROOT/game" && timeout 300 $GODOT --headless --path . --export-release "Web" ../build/web/index.html >/tmp/pair_export.log 2>&1)
+[ "${SKIP_EXPORT:-}" = 1 ] || (cd "$ROOT/game" && timeout 300 $GODOT --headless --path . --export-release "Web" ../build/web/index.html >/tmp/pair_export.log 2>&1 && python3 ../tools/patch_web.py ../build/web/index.js >>/tmp/patch_web.log)
 python3 - "$ROOT/build/web" <<'PY'
 import sys, re
 d = sys.argv[1]; s = open(f"{d}/index.html", encoding="utf-8").read()

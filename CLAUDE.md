@@ -27,6 +27,7 @@
 
 ## 確かめ方
 - **全部を 1 つで**:`bash tools/test_all.sh`(最後に合計の「OK n・NG m」・記録 `/tmp/test_all/`・約 25 分)。ブラウザ版と入口の更新を省く:`--quick`(約 5 分)。1 つだけ:`ONLY="rules ui" bash tools/test_all.sh`(名前と中の命令は test_all.sh の頭)。
+- **確かめは作者が遊んでする**。テストの命令は回さない(全部は約 25 分と重い)。作者が言ったときだけ、下の命令を使う。
 - 新しい絵・GLB・シェーダー・`class_name` が入ったあとは、先に `~/.tools/godot/godot --headless --path game --import`(しないとテストが NG を出す)
 - ルールのテスト(クラウド):`bash tools/setup_cloud.sh && ~/.tools/godot/godot --headless --path game -s res://tests/run_tests.gd`(「OK n・NG m」。全部の .gd が読めるか・`test_data`・`test_save` も)
 - 画面の点検(iPhone 3 つ+パソコン 5 つ×字の「小」「大」):`bash tools/test_ui.sh`(一覧 `/tmp/ui_sheet.png`・`/tmp/ui_sheet_pc.png`)。中身は `画面とボタン.md` の終わり

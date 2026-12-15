@@ -232,6 +232,10 @@ const C_SCREEN_BG := Color(0.06, 0.055, 0.09)       # 部屋の画面の下地(�
 const C_PROLOGUE_BG := Color(0.0, 0.0, 0.0)          # はじめの話の黒地
 const C_RUN_PAPER_DARK := Color(0.07, 0.06, 0.07)     # 地図・ごほうび・店の下地(暗い古紙 shaders/run_paper.gdshader)の暗い所
 const C_RUN_PAPER_LIGHT := Color(0.17, 0.14, 0.11)    # 同じ下地の明るい所(字の差はここではかる)
+const RUN_ART := ["res://assets/ui/run_art/ch1.webp", "res://assets/ui/run_art/ch2.webp"]   # 章の絵(地図・ごほうび・店の下地。1 章 夕ぐれの野原・2 章 ブリキの町)
+const RUN_ART_ASPECT := 1504.0 / 688.0                # 章の絵の横:縦
+const RUN_ART_SHADE := 0.32                            # 章の絵を暗くする(字の差 4.5 を守る)
+const C_RUN_ART_TOP := Color(0.27, 0.24, 0.17)         # 章の絵のいちばん明るい所(夕日 0.84,0.73,0.51 × RUN_ART_SHADE)。字の差はここではかる
 const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.55)  # タイトルの世界の上に部屋を出すときの うす暗さ(字を読めるように)
 const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.78)   # あいことばを打つ・伝えるとき
 
@@ -321,6 +325,7 @@ const CONTRAST_PAIRS := [
 	["C_INK_BAD", "C_PAPER", 4.5], ["C_TEXT_HI", "C_DMG_TAG", 4.5], ["C_TEXT", "C_ENEMY_TAG", 4.5],
 	["C_TEXT_WARM", "C_ENEMY_TAG", 4.5], ["C_TIMER_LOW", "C_BAND", 3.0],
 	["C_TEXT_SUB", "C_RUN_PAPER_LIGHT", 4.5], ["C_TEXT_OFF", "C_RUN_PAPER_LIGHT", 3.0],
+	["C_TEXT_SUB", "C_RUN_ART_TOP", 4.5], ["C_TEXT_OFF", "C_RUN_ART_TOP", 3.0],
 	["C_TEXT", "C_PROLOGUE_BG", 4.5], ["C_TEXT_SUB", "C_PROLOGUE_BG", 4.5],
 ]
 

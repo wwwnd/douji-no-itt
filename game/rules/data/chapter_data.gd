@@ -10,10 +10,10 @@ extends RefCounted
 const BATTLES := {
 	"c1_first": {"name": "はじめの一歩", "fray": false, "safe": true,
 		"lineup": [{"kind": "kage_nezumi", "pos": Vector2i(2, 1), "hp": 30}],
-		"talk": ["光るマスをツムギに伝えよう", "ダメージの数とねらう人を伝えよう"],
+		"talk": ["攻撃が来るマスをツムギに伝えよう", "ダメージの数とねらう人を伝えよう"],
 		"script": [
 			{"hand": [["aruku", "aruku", "tomosu", "tomosu", "tomosu"], ["aruku", "aruku", "nuu", "tomosu", "tomosu"]], "at": {0: 0},
-				"talk": ["光る列から 上へ 1 歩 にげよう。ツムギにも「上へ」と伝えて", "「次 8」を伝えて、どこへ歩くか聞こう。縫うで攻撃も"]},
+				"talk": ["攻撃が来る列から 上へ 1 歩 にげよう。ツムギにも「上へ」と伝えて", "「次 8」を伝えて、どこへ歩くか聞こう。縫うで攻撃も"]},
 			{"hand": [["tomosu", "tomosu", "tomosu", "aruku", "aruku"], ["nuu", "tomosu", "tomosu", "aruku", "aruku"]], "at": {0: 1},
 				"talk": ["またねらわれた。灯すの守り 5 で ダメージが へる", "ツムギも灯すで守れる。縫うも 1 枚"]},
 			{"hand": [["nuu", "nuu", "tomosu", "aruku", "tomosu"], ["nuu", "nuu", "nuu", "aruku", "tomosu"]], "at": {0: 0},

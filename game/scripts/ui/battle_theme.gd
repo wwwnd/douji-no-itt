@@ -298,8 +298,12 @@ const MAP_NODE_PT := Vector2(64, 70)      # 地図のマス(タロットの小�
 const MAP_GAP_PT := 22.0                  # 地図の列のすき間(線を引く所)
 const OFFER_CARD_PT := Vector2(132, 176)  # ごほうび・店の札
 const OFFER_GAP_PT := 14.0
+const OFFER_SLOT_PT := Vector2(176, 260)  # ごほうび・店の札 1 枚の場所(上に手札と同じ札の顔・下に名前と説明・値段)の いちばん大きい
+const OFFER_FACE_K := Vector2(1.0, 1.8)   # ごほうび・店の札の顔は 手札(CARD_PT)の この倍(x = いちばん小さい・y = いちばん大きい)
+const LIST_FACE_K := Vector2(0.75, 1.25)  # 休む・店でけす の札の顔(並ぶ数で小さく)
+const OFFER_TEXT_GAP_PT := 4.0            # 札の顔と下の字のすき間
+const FS_OFFER_NAME_PT := 15.0            # ごほうび・店の札の下の名前(太字)
 const RUN_BTN_PT := Vector2(160, 56)      # 下のボタン(飛ばす・OK・出る など)
-const LIST_BTN_PT := Vector2(124, 52)     # 札の名前のボタン(休む・店でけす)
 const C_MAP_LINE := Color(0.62, 0.56, 0.50)        # 地図のマスをつなぐ線
 const C_MAP_DONE := Color(0.32, 0.30, 0.36)        # 通ったマスの線
 const C_TAG_ME := Color(1.0, 0.80, 0.50)           # 「あなた」の札(地図の選び)
@@ -314,6 +318,7 @@ const C_INK_BAD := Color(0.52, 0.14, 0.12)    # 札の上の悪い知らせ
 const CARD_BORDER_PX := 4
 const BIG_CARD_PT := Vector2(260, 300)        # 大きな札(窓)の大きさの上限
 const BIG_CARD_BAND_PT := 44.0                # 札の下の題の帯
+const NEW_FACE_K := 1.8                       # はじめての札の窓:左にそえる札の顔(手札の この倍・窓の高さまで)
 
 ## 字と下地の組(テストが 4.5:1 以上かをはかる。使えない字は 3:1)
 const CONTRAST_PAIRS := [

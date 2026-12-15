@@ -227,7 +227,7 @@ static func _hint(bs: BattleScreen) -> Array:
 static func _fit_desc(l: Label, t: String) -> void:
 	var f: Font = l.get_theme_font("font")
 	var w := l.size.x if l.size.x > 0.0 else T.px(T.CARD_PT.x - T.CARD_STITCH_SIDE_PT * 2)
-	var sz := T.fs_cap(T.FS_SMALL_PT, T.FS_SMALL_PT)
+	var sz := T.fs_cap(T.FS_CARD_DESC_PT, T.FS_CARD_DESC_PT)
 	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w: t = t.replace(" ", "")
 	var lo := int(T.px(T.FS_CARD_DESC_MIN_PT))
 	while sz > lo and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w: sz -= 1

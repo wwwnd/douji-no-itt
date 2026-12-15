@@ -257,8 +257,9 @@ static func _build_hand(bs: BattleScreen) -> void:
 		name_l.set_anchors_preset(Control.PRESET_FULL_RECT)
 		name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
 		b.add_child(name_l)
-		var desc := T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB, false)
-		desc.set_meta("fs_max_pt", T.FS_SMALL_PT); desc.add_theme_font_size_override("font_size", T.fs_cap(T.FS_SMALL_PT, T.FS_SMALL_PT))   # 字の大きさ「大」でも大きくしない(縫い目に重ねない)
+		var desc := T.label("", T.FS_CARD_DESC_PT, T.C_TEXT_SUB, false)
+		desc.set_meta("fs_max_pt", T.FS_CARD_DESC_PT); desc.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_DESC_PT, T.FS_CARD_DESC_PT))   # 字の大きさ「大」でも大きくしない(縫い目に重ねない)
+		desc.add_theme_font_override("font", UiTheme.font_head())    # 太字(作者「もう少し太字」)
 		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		desc.clip_text = true
 		desc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -267,7 +268,7 @@ static func _build_hand(bs: BattleScreen) -> void:
 		b.add_child(desc)
 		var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力の丸(と選んだ順)だけ
 		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.COST_DOT_PT + 4)
+		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT)
 		b.add_child(top)
 		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top)
 		b.pressed.connect(bs.tap_card.bind(i))

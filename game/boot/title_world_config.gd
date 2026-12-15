@@ -16,14 +16,14 @@ const DOT_MIN := 2                # 1 ドットは 画面の 2 ドット以上(�
 const COLOR_LEVELS := 0.0         # 1 色あたりの段(0 = 切らない:作者 2026-12-15「色数は縛らなくていい」。前は 12・6 だと「ガビガビ」)
 const SKY_DITHER := 1.0           # 空(物の無い所)だけの ディザ。空は画面に止まっているので ちかちか しない(作者 2026-12-15「色の段の帯が目立つ」)
 const DITHER := 0.0             # (動くカメラで点々が ちかちか しないよう弱く)4×4 の決まった模様のディザの強さ(0 = なし)
-const SATURATION := 0.6          # 色あせ(1 = そのまま)。案 A:ランタンのまわりの外は 大きく あせる
+const SATURATION := 1.08         # 色あせ(1 = そのまま)。作者 2026-12-15「全体を鮮やかに」で あせさせない(前は 0.6 = 案 A)。ランタンのまわりとの差は明るさ(NEAR_GAIN・光)で出す
 # ---- 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)----
-const EXPOSURE := 1.15             # 全体の明るさ
-const GAMMA := 0.85                # < 1 で 暗い所を 持ち上げる
-const MUD := Color(0.97, 0.92, 0.84)       # あせた所に かける 濁りの色(白 = なし)
+const EXPOSURE := 1.05             # 全体の明るさ
+const GAMMA := 1.0                 # < 1 で 暗い所を 持ち上げる(1 = そのまま。持ち上げると 白っぽい膜に見えた)
+const MUD := Color(1.0, 1.0, 1.0)          # あせた所に かける 濁りの色(白 = なし。作者 2026-12-15「フィルターみたい」で なし)
 const NEAR_GAIN := 1.25            # 色のある所(ランタンのまわり・題名)の 明るさ
 # ---- 案 A:ランタンのまわりだけ色・色の波(作者 2026-12-14「タイトルだけは色があって動きがある方がいい・色がついたり消えたりの波」) ----
-const SAT_NEAR := 1.5             # ランタンのまわりと 題名のまわりの あざやかさ
+const SAT_NEAR := 1.2             # ランタンのまわりと 題名のまわりの あざやかさ
 const COLOR_R := 0.24             # 色のある円の半径(画面の高さに対して)
 const COLOR_SOFT := 0.14          # 円のふちの ぼかし
 const WAVE_SEC := 9.0             # ランタンから 色の波が 出る間(秒)。波は 1 つずつ ゆっくり 広がって 消える(点滅なし)
@@ -39,7 +39,7 @@ const TITLE_DOCK_UV := Vector2(0.5, 0.1)   # 部屋の画面などで 題字を 
 const TITLE_DOCK_SCALE := 0.5             # よけたときの 大きさ
 const TITLE_WAVE_SEC := 6.0       # 題字の 色の波:左から右へ 1 回 通る秒
 const TITLE_WAVE_LOW := 0.45      # 波の 谷で 字の あざやかさが ここまで 下がる(1 = 下がらない)
-const SHADE_BANDS := 4.0         # 陰の段(HAKO の 4 段の陰)
+const SHADE_BANDS := 0.0         # 陰の段(0 = なめらか。作者 2026-12-15「色の段差が出過ぎ」。前は HAKO の 4 段)
 
 # ---- 空(色だけ)・霧・光 ----
 const SKY_TOP := Color(0.10, 0.11, 0.20)     # 空の上(夜に近い青)
@@ -47,14 +47,14 @@ const SKY_MID := Color(0.27, 0.22, 0.36)        # 空のまん中(灰紫)
 const SKY_LOW := Color(0.74, 0.46, 0.32)        # 地平の近く(あせた夕焼け)
 const SKY_HORIZON_Y := 0.40                     # 地平のだいたいの高さ(画面の上 0 〜 下 1)
 const FOG_COLOR := Color(0.32, 0.28, 0.40)      # 霧(遠い物が地平の色にとける)
-const FOG_DENSITY := 0.03
+const FOG_DENSITY := 0.014        # 霧はうすく(灰色の膜に見えないように。前は 0.03)
 const AMBIENT := Color(0.30, 0.34, 0.52)        # 空からの光(影は青寄り)
-const AMBIENT_ENERGY := 2.2
+const AMBIENT_ENERGY := 2.7      # 作者 2026-12-15「全体が薄暗い」(前は 2.2)
 const SUN_COLOR := Color(0.85, 0.55, 0.45)      # 沈みかけの日(奥の左から・弱い)
-const SUN_ENERGY := 1.9
+const SUN_ENERGY := 2.3
 const SUN_ROT := Vector3(-14.0, -150.0, 0.0)    # 日の向き(度)
 const LANTERN_COLOR := Color(1.0, 0.62, 0.28)   # ランタのランタンの光(画面でただ 1 つの暖かい光)
-const LANTERN_ENERGY := 2.2
+const LANTERN_ENERGY := 3.6      # まわりより はっきり明るい(作者 2026-12-15「ランタンを持っている人のまわりとの明暗の差は出したい」)
 const LANTERN_RANGE := 3.2
 const LANTERN_PULSE := 0.04                      # 環境音の拍ごとに、ランタンが少しだけ明るくなる(0 = なし)
 const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)  # ランタの足もとから見たランタンの火の場所(向きは置いた向きで回る)
@@ -62,7 +62,7 @@ const HALO_COLOR := Color(1.0, 0.60, 0.25)      # ランタンのまわりのに
 const HALO_SIZE := 0.05                          # にじみの大きさ(画面の高さに対して)
 const HALO_STRENGTH := 0.55
 const GLOW_GAIN := 2.6                           # 光る所(ランタンの火・ねずみの目)の明るさ
-const VIGNETTE := 0.25                           # 四すみの暗さ
+const VIGNETTE := 0.15                           # 四すみの暗さ(作者 2026-12-15「フィルターみたい」→ 弱く。前は 0.25)
 const CENTER_DARK := 0.0                        # 題名とメニューの所(まん中の上から下)を暗く空ける強さ
 
 # ---- カメラ(ゆっくり横にパン) ----

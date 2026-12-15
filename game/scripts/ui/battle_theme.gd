@@ -267,8 +267,8 @@ const C_KIND := {
 
 # ---- 色:盤のマスの印(3D の盤の上。色 + 模様 + 縁) ----
 const C_INTENT := [Color(0.86, 0.30, 0.42), Color(0.95, 0.52, 0.22)]  # 敵 0・1 の予告(模様の向きも敵ごとに変える)
-const INTENT_FILL_A := 0.38
-const INTENT_STRIPE_A := 0.55
+const INTENT_FILL_A := 0.48     # マスを あざやかにしたので 予告も濃く(作者 2026-12-15。前は 0.38)
+const INTENT_STRIPE_A := 0.72   # 同じく(前は 0.55)
 const C_PICK := Color(0.55, 0.85, 0.95)       # タップで選べるマス(縁が太い・模様なし)
 const C_KEY_CURSOR := Color(0.96, 0.90, 0.70) # キー・マウスで選んでいるマスの枠(紙の色・黒い縁をそえる)
 const PICK_FILL_A := 0.22

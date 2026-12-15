@@ -7,6 +7,7 @@ uniform float glow_gain = 0.0;
 uniform float sat = 1.0;          // 題字:0 = 灰色・1 = 色がもどった(ほかの物は 1 のまま)
 uniform float grey_k = 0.62;      // 灰色のときの明るさ
 uniform float emit = 0.0;         // 題字の & の灯(0〜)
+uniform float sat_boost = 1.0;    // 題字:先に あざやかにしておく倍(仕上げの色あせ SATURATION を打ち消す。題名のまわりの光 TITLE_GLOW を消しても 字は色のまま)
 uniform float self_light = 0.0;   // 題字:日が うしろでも 字の色が 読めるように、自分の色で 少し 光る
 
 varying float v_glow;
@@ -20,7 +21,8 @@ void vertex() {
 
 void fragment() {
 	float lum = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
-	ALBEDO = mix(vec3(lum * grey_k) * vec3(0.92, 0.94, 1.0), COLOR.rgb, sat);
+	vec3 cc = max(mix(vec3(lum), COLOR.rgb, sat_boost), vec3(0.0));
+	ALBEDO = mix(vec3(lum * grey_k) * vec3(0.92, 0.94, 1.0), cc, sat);
 	EMISSION = COLOR.rgb * (v_glow * glow_gain + emit) + ALBEDO * self_light;
 	if (glow_gain <= 0.0) ALBEDO *= 1.0 - 0.6 * v_glow;          // 光らせない物の火は消えている(街灯)
 }

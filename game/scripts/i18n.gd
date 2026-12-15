@@ -48,7 +48,7 @@ const EN := {
 	"あいことばを入れる": "Enter Code", "消す": "Del", "入る": "Join", "もどる": "Back", "やめる": "Cancel", "タイトルへ": "Title",
 	"1 人が部屋を作り、もう 1 人が あいことば(4 けた)で入る": "One player creates a room. The other joins with its 4-digit code.",
 	"相棒から聞いた 4 けたの数字": "The 4-digit code from your partner",
-	"つないでいる…": "Connecting…", "相棒を待っている…": "Waiting for your partner…",
+	"つないでいる…": "Connecting…", "通信中…": "Loading…", "相棒を待っている…": "Waiting for your partner…",
 	"この あいことば を相棒に伝える": "Tell your partner this code",
 	"サーバー %s": "Server %s", "サーバーのアドレスがおかしい(%s)": "Bad server address (%s)",
 	"サーバーにつながらない。少し待ってもう一度": "Cannot reach the server. Wait a moment and try again.",

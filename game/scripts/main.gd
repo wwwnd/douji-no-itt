@@ -163,6 +163,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	_drop_prologue()
 	_leave_title()
 	await _cover()
+	WebBusy.show(true)                # 幕の裏で止まる間も、右下のマークは回る
 	await BattleWarm.finish(self)     # 温め終わっていなければ、残りを幕の裏で
 	if room: room.queue_free(); room = null
 	if battle: battle.queue_free(); battle = null
@@ -178,6 +179,7 @@ func _start_battle(net, seat: int, msg: Dictionary) -> void:
 	add_child(battle); move_child(battle, 0)
 	await get_tree().process_frame      # 幕の裏で 2 フレームに分ける(作る・置く。ブラウザ版で 1 フレームが長くならない)
 	battle.start(net, seat, msg)
+	WebBusy.show(false)
 	_reveal()
 	var st: Dictionary = msg.get("state", {})
 	var stage := int(st.get("stage", 1))

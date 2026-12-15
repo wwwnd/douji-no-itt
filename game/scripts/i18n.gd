@@ -78,6 +78,8 @@ const EN := {
 	"%d 番め": "#%d",
 	"みんなが動いている…": "Resolving…", "倒れている。相棒を見守る": "You are down. Watch your partner.",
 	"相棒を待っている": "Waiting for your partner", "動く先:光るマスをタップ": "Tap a glowing tile to move",
+	"!あなたのマスは敵の攻撃が来る光るマス。動くか守ろう": "! Your tile is glowing: an attack is coming. Move or guard",
+	"!敵があなたをねらっている。ランタに安全なマスを聞こう": "! An enemy is aiming at you. Ask Lanta for a safe tile",
 	"ねらう敵:光るマスをタップ": "Tap an enemy to target", "予告をずらす向き:光るマスをタップ": "Tap a glowing tile to shift the warning",
 	"山札 %d 枚\n捨て札 %d 枚\n%s": "Deck %d\nDiscard %d\n%s",
 	"勝ち": "Victory", "おしまい": "Ended", "色が少しだけ もどった": "A little color returned",

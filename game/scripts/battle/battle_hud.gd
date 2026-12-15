@@ -210,11 +210,25 @@ static func _hint(bs: BattleScreen) -> Array:
 			"shift_dir": line = bs.tr("予告をずらす向き:光るマスをクリック") if pc else bs.tr("予告をずらす向き:光るマスをタップ")
 	elif not bs.plays.is_empty():
 		step = 3; line = bs.tr("よければ右下の「決定」")
+	if bs.pending.is_empty():
+		var warn := _danger_text(bs)
+		if warn != "": line = warn + "\n" + line
 	var names := [bs.tr("えらぶ"), bs.tr("マス"), bs.tr("決定")]
 	var parts := []
 	for i in 3:
 		parts.append(("▶%d%s" if i + 1 == step else "%d%s") % [i + 1, names[i]])
 	return [" ".join(parts), line]
+
+## 自分が ねらわれているときの一言(作者 2026-12-15「自分のいるマスが攻撃されるマスだと最初わからなかった」)
+## ランタ:動いたあとの自分のマスが予告(光るマス)に入っている/ツムギ:ねらう人が自分の敵がいる
+static func _danger_text(bs: BattleScreen) -> String:
+	var pos := bs._planned_pos(bs.seat, bs.plays)
+	for e in bs.state["enemies"]:
+		if e["hp"] <= 0: continue
+		if (e.get("intent", []) as Array).has(pos): return bs.tr("!あなたのマスは敵の攻撃が来る光るマス。動くか守ろう")
+		if e.has("aim") and int(e["aim"]) == bs.seat and int(e.get("wait", 0)) <= 0 and not e.get("winding", false):
+			return bs.tr("!敵があなたをねらっている。ランタに安全なマスを聞こう")
+	return ""
 
 static func _card_desc(bs: BattleScreen, card: Dictionary) -> String:
 	return CardText.short(card)

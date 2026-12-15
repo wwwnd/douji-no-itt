@@ -3,6 +3,7 @@ extends RefCounted
 
 func test_all_songs_load(t) -> void:
 	for n in Bgm.LOOP_FROM:
+		t.check(FileAccess.get_file_as_string(Bgm.DIR + n + ".ogg.import").contains('importer="keep"'), "OGG をそのまま持つ(ブラウザ版は Web Audio に渡す): " + n)
 		var st := Bgm.stream(n)
 		t.check(st != null, "BGM が読めない: " + n)
 		if st == null: continue

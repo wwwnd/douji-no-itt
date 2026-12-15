@@ -2,6 +2,9 @@
 # 画面からは BattleScreen.TarotCard などの名前で使える
 extends RefCounted
 
+const CardArt := preload("res://scripts/ui/card_art.gd")
+const T := preload("res://scripts/ui/battle_theme.gd")
+
 # ---- 小さな部品(色・大きさは T の名前だけ) ----
 
 ## 上の顔の四角(人形の色の地+頭の丸)。決めたら ✓ の印(字の「決めた」もそえる)
@@ -90,6 +93,77 @@ class CardTop extends Control:
 			"needle":   # 針(ななめの線+穴)
 				ci.draw_line(o + Vector2(w * 0.12, w * 0.88), o + Vector2(w * 0.82, w * 0.18), c, maxf(2.0, w * 0.12))
 				ci.draw_arc(o + Vector2(w * 0.82, w * 0.18), w * 0.12, 0, TAU, 12, c, maxf(1.5, w * 0.07))
+
+## 札の顔(手札・ごほうび・店・休む で同じ形):HAKO の札の台・絵は札の上までいっぱい・左上に力の丸(絵に重ねる)・下に効きめの太字(縫い目の内)。
+## k = 手札(CARD_PT)の何倍か(絵・力の丸・下の字が k 倍。台のふちと縫い目の内は同じ)。中の部品は meta の art・name・desc・top
+static func card_face(k := 1.0) -> Button:
+	var b := T.button("", T.CARD_PT * k)
+	b.clip_contents = true
+	UiSkin.apply_button(b, "ui_card", Vector2.ONE * T.px(3))    # 手札の台(HAKO の絵)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
+		sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
+	var inset := T.px(3)
+	var band := T.px(T.CARD_DESC_BAND_PT * k)
+	var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.offset_left = inset; art.offset_top = inset; art.offset_right = -inset; art.offset_bottom = -band
+	b.add_child(art)
+	var name_l := T.label("", T.FS_CARD_NAME_PT, T.C_TEXT, false)     # 絵の無い札だけ名前の字
+	name_l.set_meta("fs_pt", T.FS_CARD_NAME_PT * k); name_l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT * k)
+	name_l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT * k, T.FS_CARD_NAME_MAX_PT * k))
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -band
+	b.add_child(name_l)
+	var desc := T.label("", T.FS_CARD_DESC_PT, T.C_TEXT_SUB, false)
+	desc.set_meta("fs_pt", T.FS_CARD_DESC_PT * k); desc.set_meta("fs_max_pt", T.FS_CARD_DESC_PT * k)   # 字の大きさ「大」でも大きくしない(縫い目に重ねない)
+	desc.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_DESC_PT * k, T.FS_CARD_DESC_PT * k))
+	desc.add_theme_font_override("font", UiTheme.font_head())    # 太字(作者「もう少し太字」)
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	desc.clip_text = true
+	desc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	desc.offset_left = T.px(T.CARD_STITCH_SIDE_PT); desc.offset_right = -T.px(T.CARD_STITCH_SIDE_PT)
+	desc.offset_bottom = -T.px(T.CARD_STITCH_BOTTOM_PT); desc.offset_top = -band
+	b.add_child(desc)
+	var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力の丸(と選んだ順)だけ
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT * k)
+	b.add_child(top)
+	b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top); b.set_meta("k", k)
+	return b
+
+## 札の顔に札を入れる:絵(無い札は名前の字)・力の丸・下の効きめの字。off = 使えない・買えない(絵を暗く・字を沈める)
+static func set_card_face(b: Button, card: Dictionary, name_text: String, desc_text: String, off := false, sel := false) -> void:
+	var art: TextureRect = b.get_meta("art")
+	var name_l: Label = b.get_meta("name")
+	var desc: Label = b.get_meta("desc")
+	var top: CardTop = b.get_meta("top")
+	top.kind = card["kind"]; top.cost = card["cost"]; top.off = off; top.queue_redraw()
+	art.texture = CardArt.of(card)
+	art.visible = art.texture != null
+	art.modulate = T.C_CARD_ART_OFF if off else Color.WHITE
+	name_l.visible = not art.visible     # 絵の無い札だけ名前の字(名前はツールチップと説明に残る)
+	name_l.text = name_text
+	fit_card_desc(b, desc_text)
+	for l in [name_l, desc]:
+		l.add_theme_color_override("font_color", T.C_TEXT_OFF if off else (T.C_TEXT_HI if sel else T.C_TEXT))
+
+## 札の下の字を縫い目の内の幅に収める:まず間の空白を外し、まだ広ければ字を小さく(FS_CARD_DESC_MIN_PT の k 倍まで)
+static func fit_card_desc(b: Button, t: String) -> void:
+	var l: Label = b.get_meta("desc")
+	var k: float = b.get_meta("k", 1.0)
+	var f: Font = l.get_theme_font("font")
+	var bw := b.size.x if b.size.x > 0.0 else T.px(T.CARD_PT.x * k)
+	var w := bw - T.px(T.CARD_STITCH_SIDE_PT) * 2
+	var sz := T.fs_cap(T.FS_CARD_DESC_PT * k, T.FS_CARD_DESC_PT * k)
+	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w: t = t.replace(" ", "")
+	var lo := int(T.px(T.FS_CARD_DESC_MIN_PT * k))
+	while sz > lo and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w: sz -= 1
+	l.text = t
+	l.add_theme_font_size_override("font_size", sz)
 
 ## 大きなタロットの札(窓):紙の地・黒い枠・上に小さな題・下の帯に大きな題
 class TarotCard extends PanelContainer:

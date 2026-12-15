@@ -155,6 +155,9 @@ const DOWN_TILT := 70.0
 const TILE_TINT_PAPER := Color(0.80, 0.78, 0.82)
 const TILE_TINT_BLUE := Color(1.18, 1.16, 1.12)
 const TILE_SAT := 0.6
+## マスは面ごとに 1 色(GLB の点の色の平均:[上の面, ふち])。点の色の むらが色の段で斜めの帯になり、明るいマスだけに出ていたため(作者 2026-12-15「両方とも平らに」)
+const TILE_FLAT_PAPER := [Color(0.397, 0.315, 0.169), Color(0.369, 0.275, 0.148)]
+const TILE_FLAT_BLUE := [Color(0.175, 0.227, 0.278), Color(0.148, 0.188, 0.254)]
 ## 祭壇:ふだんは石の灰、色がもどると金
 const ALTAR_GOLD := Color(1.35, 1.1, 0.6)
 ## 入りの演出:マスが まん中から順に下から上がる(戦いの始まり)

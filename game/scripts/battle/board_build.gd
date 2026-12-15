@@ -9,10 +9,13 @@ const SOFT_SHADER := preload("res://shaders/board_soft.gdshader")
 const EDGE_SHADER := preload("res://shaders/board_edge.gdshader")
 
 # ---- 作る ----
-static func _tile_mat(bv: BoardView, tint: Color) -> ShaderMaterial:
+static func _tile_mat(bv: BoardView, tint: Color, flat: Array = []) -> ShaderMaterial:
 	var m := _obj_mat(bv, 0.0)
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("sat", C.TILE_SAT)
+	if flat.size() == 2:      # 面ごとに 1 色(上の面・ふち)
+		m.set_shader_parameter("flat_shade", 1.0)
+		m.set_shader_parameter("flat_top", flat[0]); m.set_shader_parameter("flat_side", flat[1])
 	return m
 
 static func _obj_mat(bv: BoardView, glow: float) -> ShaderMaterial:

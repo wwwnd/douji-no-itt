@@ -12,6 +12,9 @@ uniform vec3 rim_color = vec3(0.0);   // 0 なら ふちの光なし(マス・�
 uniform float rim_power = 2.6;
 uniform float hit = 0.0;              // 当たった瞬間 1 → 0(紙の色へ明るく)
 uniform vec3 hit_color = vec3(0.98, 0.92, 0.80);
+uniform float flat_shade = 0.0;       // マス:1 で点の色の むらを消して 面ごとに 1 色(上の面 flat_top・ふち flat_side。作者 2026-12-15「両方とも平らに」)
+uniform vec3 flat_top = vec3(0.5);
+uniform vec3 flat_side = vec3(0.5);
 
 varying float v_glow;
 
@@ -24,6 +27,10 @@ void vertex() {
 
 void fragment() {
 	vec3 base = COLOR.rgb;
+	if (flat_shade > 0.0) {
+		vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		base = mix(base, wn.y > 0.7 ? flat_top : flat_side, flat_shade);
+	}
 	base = mix(vec3(dot(base, vec3(0.299, 0.587, 0.114))), base, sat);
 	base = base + (vec3(1.0) - base) * lift;
 	ALBEDO = base * tint;

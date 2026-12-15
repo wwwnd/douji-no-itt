@@ -6,7 +6,8 @@ const Data := preload("res://rules/data/battle_data.gd")
 const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
 const MARK_SHADER := preload("res://shaders/tile_mark.gdshader")
 const SOFT_SHADER := preload("res://shaders/board_soft.gdshader")
-const EDGE_SHADER := preload("res://shaders/board_edge.gdshader")
+const ACTOR_SHADERS := [preload("res://shaders/board_actor_doll.gdshader"), preload("res://shaders/board_actor_enemy.gdshader")]   # 人形・敵(stencil に印)
+const MASK_SHADERS := [preload("res://shaders/board_mask_doll.gdshader"), preload("res://shaders/board_mask_enemy.gdshader")]
 
 # ---- 作る ----
 static func _tile_mat(bv: BoardView, tint: Color, flat: Array = []) -> ShaderMaterial:
@@ -123,7 +124,8 @@ static func _build_ground(bv: BoardView) -> void:
 		if p["key"] == "altar":     # 祭壇だけ自分の色(色がもどると金)
 			bv._altar_mat = bv._mat_plain.duplicate(); _set_mat(bv, n, bv._altar_mat)
 
-## 人形・敵:置き場所(この Node3D)→ 中の body(GLB・のびちぢみ・倒れる)と 足もとの影。色は 1 体ずつ(当たると明るく)
+## 人形・敵:置き場所(この Node3D)→ 中の body(GLB・のびちぢみ・倒れる)と 足もとの影。色は 1 体ずつ(当たると明るく)。
+## 1 ドットの縁は形を写さず、描いた所に印(stencil)を書くだけ:edge が EDGE_ENEMY なら敵の印、ほかは人形の印(縁の色は仕上げ battle_pixel が持つ)
 static func _actor(bv: BoardView, key: String, rim: Color, edge: Color, glow: bool, idx: int) -> Node3D:
 	var root := Node3D.new()
 	bv.add_child(root)
@@ -132,14 +134,11 @@ static func _actor(bv: BoardView, key: String, rim: Color, edge: Color, glow: bo
 	n.scale = Vector3.ONE * C.ACTOR_SCALE
 	n.rotation.x = deg_to_rad(C.ACTOR_LEAN)
 	var m: ShaderMaterial = (bv._mat_glow if glow else bv._mat_plain).duplicate()
+	m.shader = ACTOR_SHADERS[1 if edge == C.EDGE_ENEMY else 0]
 	m.set_shader_parameter("rim_color", rim * C.RIM_GAIN)
 	m.set_shader_parameter("rim_power", C.RIM_POWER)
 	m.set_shader_parameter("lift", C.ENEMY_LIFT if rim == C.RIM_ENEMY else C.ACTOR_LIFT)
-	var e := ShaderMaterial.new(); e.shader = EDGE_SHADER
-	e.set_shader_parameter("color", edge); e.set_shader_parameter("width", C.EDGE_W)
-	e.set_shader_parameter("push", C.EDGE_PUSH)
 	_set_mat(bv, n, m)
-	_add_edges(n, e)
 	root.set_meta("mat", m)
 	root.set_meta("phase", idx * 1.7)
 	var sh := MeshInstance3D.new()
@@ -207,38 +206,17 @@ static func _model(bv: BoardView, key: String, glow: bool) -> Node3D:
 	bv.add_child(n)
 	return n
 
-## 縁の殻:体の 形ごとに、法線を ならした 写し(_edge_mesh)を 子に 置く。
-## HAKO の形は 面ごとに 法線が ちがう(角ばった 見た目)ので、そのまま ふくらませると 面が ばらばらに はなれて すきまや とげが 出る
-static func _add_edges(n: Node, e: Material) -> void:
-	for c in n.get_children(): _add_edges(c, e)
-	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
-		var h := MeshInstance3D.new(); h.name = "edge"
-		h.mesh = _edge_mesh((n as MeshInstance3D).mesh)
-		h.material_override = e; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(h)
-
-static var _edge_cache := {}
-
-## 同じ 場所の 点の 法線を 平均した 写し(形の 色・UV は いらない)
-static func _edge_mesh(src: Mesh) -> ArrayMesh:
-	if _edge_cache.has(src): return _edge_cache[src]
-	var out := ArrayMesh.new()
-	for si in src.get_surface_count():
-		var a := src.surface_get_arrays(si)
-		var pos: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var nor: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var sum := {}
-		for i in pos.size():
-			var k := (pos[i] * 2000.0).round()
-			sum[k] = sum.get(k, Vector3.ZERO) + nor[i]
-		var sm := PackedVector3Array(); sm.resize(pos.size())
-		for i in pos.size():
-			sm[i] = (sum[(pos[i] * 2000.0).round()] as Vector3).normalized()
-		var b := []; b.resize(Mesh.ARRAY_MAX)
-		b[Mesh.ARRAY_VERTEX] = pos; b[Mesh.ARRAY_NORMAL] = sm; b[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
-	_edge_cache[src] = out
-	return out
+## 縁の印を 仕上げへ渡す:画面いっぱいの 2 枚(人形・敵)。stencil の印の所だけ 盤の絵の alpha を変える(board_mask_*.gdshader)。
+## 縁は 仕上げ(battle_pixel.gdshader)が その印のまわりに 1 ドット引く(前は 体の形ごとに ふくらませた写しを重ねていて、描く数が 2 倍だった)
+static func _build_edge_masks(bv: BoardView) -> void:
+	for sh in MASK_SHADERS:
+		var q := MeshInstance3D.new(); q.mesh = QuadMesh.new(); q.name = "edge_mask"
+		var m := ShaderMaterial.new(); m.shader = sh; m.render_priority = Material.RENDER_PRIORITY_MAX
+		m.set_shader_parameter("push", C.EDGE_PUSH)
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.extra_cull_margin = 16384.0       # 画面いっぱいに描く(カメラの向きで消さない)
+		bv.add_child(q)
 
 static func _set_mat(bv: BoardView, n: Node, m: Material) -> void:
 	if n is MeshInstance3D:

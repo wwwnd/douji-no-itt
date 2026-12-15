@@ -12,8 +12,10 @@ func _init() -> void:
 	var img := Image.create(480, 270, false, Image.FORMAT_RGBA8)
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
 	for y in 270:
-		for x in 480:     # 上の 3 分の 1 は 空(すき通る所)もまぜる
-			img.set_pixel(x, y, Color(rng.randf(), rng.randf(), rng.randf(), 1.0 if y > 90 else (0.0 if rng.randf() < 0.5 else 0.6)))
+		for x in 480:     # 上の 3 分の 1 は 空(すき通る所)もまぜる・その下に縁の印
+			var a := 1.0 if y > 90 else (0.0 if rng.randf() < 0.5 else 0.6)
+			if y > 90 and y < 150 and rng.randf() < 0.5: a = (64 + rng.randi() % 32) / 255.0    # 人形・敵の縁の印(battle_pixel が 1 ドットの縁を引く)
+			img.set_pixel(x, y, Color(rng.randf(), rng.randf(), rng.randf(), a))
 	var tex := ImageTexture.create_from_image(img)
 	var pairs := []
 	for sh in SHADERS:

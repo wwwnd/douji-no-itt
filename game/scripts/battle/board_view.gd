@@ -12,7 +12,6 @@ const Data := preload("res://rules/data/battle_data.gd")
 const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
 const MARK_SHADER := preload("res://shaders/tile_mark.gdshader")
 const SOFT_SHADER := preload("res://shaders/board_soft.gdshader")
-const EDGE_SHADER := preload("res://shaders/board_edge.gdshader")
 const Anim := preload("res://scripts/battle/board_anim.gd")
 const Build := preload("res://scripts/battle/board_build.gd")
 
@@ -56,6 +55,7 @@ func _init() -> void:
 	_build_ground()
 	_build_board()
 	_build_motes()
+	Build._build_edge_masks(self)
 	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_FRUSTUM
 	add_child(cam)
@@ -412,7 +412,14 @@ func set_post(m: ShaderMaterial) -> Texture2D:
 	post.set_shader_parameter("restore_levels_add", C.RESTORE_LEVELS_ADD)
 	post.set_shader_parameter("restore_r", 0.0)
 	post.set_shader_parameter("fade_out", 0.0)
+	post.set_shader_parameter("edge_doll", _fogged(C.EDGE_DOLL)); post.set_shader_parameter("edge_enemy", _fogged(C.EDGE_ENEMY))
 	return _post_vp.get_texture()
+
+## 縁の色に、盤の物と同じ霧(カメラから盤のまん中までの きょり)をかけた色(仕上げは 3D を描いた後の色に縁を足すので)
+static func _fogged(c: Color) -> Vector3:
+	var f := 1.0 - exp(-C.CAM_POS.distance_to(C.CAM_LOOK) * C.FOG_DENSITY)
+	var lin := c.srgb_to_linear().lerp(C.FOG_COLOR.srgb_to_linear(), f).linear_to_srgb()
+	return Vector3(lin.r, lin.g, lin.b)
 
 # ---- 短い動き・勝ち負けの演出・技の光(board_anim.gd)----
 func intro() -> float: return Anim.intro(self)

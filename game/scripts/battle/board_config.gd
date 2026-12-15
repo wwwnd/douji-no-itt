@@ -50,11 +50,10 @@ const RIM_DOLL := Color(1.0, 0.66, 0.42)
 const RIM_ENEMY := Color(0.70, 0.55, 0.85)
 const RIM_GAIN := 0.85
 const RIM_POWER := 2.6
-## 1 ドットの縁(物を大きくした裏返しの殻)。敵 = くすんだ紙の色(明るさ 55 %)で暗いマスから形を浮かせる(見直し #1)、人形 = 墨
+## 1 ドットの縁(描いた所の印から 仕上げ battle_pixel が引く。board_mask.gdshaderinc)。敵 = くすんだ紙の色(明るさ 55 %)で暗いマスから形を浮かせる(見直し #1)、人形 = 墨
 const EDGE_ENEMY := Color(0.62, 0.55, 0.47)
 const EDGE_DOLL := Color(0.07, 0.05, 0.10)
-const EDGE_W := 0.007            # 縁の太さ(m)。作者 2026-12-15「もっと細く」→ 半分
-const EDGE_PUSH := 0.12          # 縁の殻を カメラから 奥へ ずらす(m)。同じ体の 手前の面に 線が かからない
+const EDGE_PUSH := 0.12          # 縁は となりが この物より これ(m)以上 奥のときだけ 1 ドット引く(同じ体の 手前の面には 線が かからない)。shaders/board_mask.gdshaderinc
 ## 地平の夕日のにじみ(盤のうしろの空)
 const HORIZON_GLOW := Color(0.20, 0.09, 0.06)
 ## ランタンのゆらぎ(火の明るさが ゆっくり ゆれる。「おさえる」の設定では止める)

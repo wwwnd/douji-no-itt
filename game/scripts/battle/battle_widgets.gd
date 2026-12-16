@@ -150,7 +150,11 @@ class EffectBadge extends Control:
 		if k == "guard_all": k = "guard"
 		if not _tex.has(k):
 			var p := "res://assets/ui/marks/%s.png" % k
-			_tex[k] = load(p) if ResourceLoader.exists(p) else null
+			_tex[k] = null
+			if ResourceLoader.exists(p):
+				var img: Image = (load(p) as Texture2D).get_image()
+				img.generate_mipmaps()    # 144 の絵を 15 pt へ縮めても ギザギザが出ない
+				_tex[k] = ImageTexture.create_from_image(img)
 		return _tex[k]
 	## マーク = 札の左下の決まった所にまん中、数字 = その右の決まった所(7 種類とも同じ:作者 2026-12-16「回復のマークにそろえる」)
 	func _draw() -> void:

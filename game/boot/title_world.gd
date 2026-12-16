@@ -241,8 +241,8 @@ func _build_ground(aspect: float) -> void:
 	var yaw := W.CAM_PAN_X * (1.0 - W.CAM_LOOK_PAN) / (W.CAM_POS.z - W.CAM_LOOK.z)   # 左右に動くときの向きの傾き
 	for ix in range(g["x0"], g["x1"] + 1):
 		for iz in range(g["z0"], g["z1"] + 1):
-			var dz := W.CAM_POS.z - iz + W.CAM_POS.y         # 奥行き(見下ろしの分を足して 多めに)
-			if absf(ix) > W.CAM_PAN_X + dz * (tan_x + yaw) + W.GROUND_CULL_MARGIN: continue
+			var dz: float = W.CAM_POS.z - float(iz) + W.CAM_POS.y         # 奥行き(見下ろしの分を足して 多めに)
+			if absf(float(ix)) > W.CAM_PAN_X + dz * (tan_x + yaw) + W.GROUND_CULL_MARGIN: continue
 			var t := Transform3D(Basis.IDENTITY, Vector3(ix, 0.0, iz))
 			if (ix + iz) % 2 == 0: paper.append(t)
 			else: blue.append(t)

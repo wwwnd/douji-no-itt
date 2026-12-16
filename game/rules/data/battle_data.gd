@@ -17,22 +17,22 @@ const DAMAGE_ROLL := [-2, 0, 2]   # 敵の次のダメージ = 敵の damage + �
 #  /swap(相棒と場所を入れかえる。移動の段)/heal(HP をもどす)/guard_all(2 人とも守り)/clear(自分のまわり radius マスの予告を消す。守りの段・ランタが見るマス)
 # 見える物の分け方と合わせる:ランタの札はマス(予告)をいじる・守る。ツムギの札は数(ダメージ・ねらう人・ほつれ)を見て攻める
 const CARDS := {
-	"aruku": {"name": "歩く", "cost": 1, "kind": "move", "steps": 1, "doll": "any", "rare": "start", "up": {"cost": 0}},
-	"kakeashi": {"name": "かけ足", "cost": 1, "kind": "move", "steps": 2, "doll": "any", "rare": "common", "up": {"cost": 0}},
-	"irekawari": {"name": "入れかわり", "cost": 0, "kind": "swap", "doll": "any", "rare": "common", "up": {"block": 3}},
-	"hitoyasumi": {"name": "ひと休み", "cost": 1, "kind": "heal", "heal": 4, "exhaust": true, "doll": "any", "rare": "common", "up": {"heal": 7}},
-	"tomosu": {"name": "灯す", "cost": 1, "kind": "guard", "block": 5, "doll": "tomoshi", "rare": "start", "up": {"block": 8}},
-	"terasu": {"name": "照らす", "cost": 1, "kind": "shift", "tiles": 1, "doll": "tomoshi", "rare": "start", "up": {"cost": 0}},
-	"itoakari": {"name": "糸灯り", "cost": 1, "kind": "guard", "block": 3, "share": 3, "doll": "tomoshi", "rare": "common", "up": {"block": 5, "share": 5}},
-	"rounokabe": {"name": "ろうの壁", "cost": 2, "kind": "guard", "block": 10, "doll": "tomoshi", "rare": "common", "up": {"block": 14}},
-	"todai": {"name": "灯台", "cost": 1, "kind": "clear", "radius": 1, "doll": "tomoshi", "rare": "common", "up": {"cost": 0}},
-	"yuragi": {"name": "ゆらめき", "cost": 1, "kind": "shift", "tiles": 2, "doll": "tomoshi", "rare": "common", "up": {"cost": 0}},
+	"aruku": {"name": "足取り", "cost": 1, "kind": "move", "steps": 1, "doll": "any", "rare": "start", "up": {"cost": 0}},
+	"kakeashi": {"name": "駆け足", "cost": 1, "kind": "move", "steps": 2, "doll": "any", "rare": "common", "up": {"cost": 0}},
+	"irekawari": {"name": "糸渡り", "cost": 0, "kind": "swap", "doll": "any", "rare": "common", "up": {"block": 3}},
+	"hitoyasumi": {"name": "灯の祈り", "cost": 1, "kind": "heal", "heal": 4, "exhaust": true, "doll": "any", "rare": "common", "up": {"heal": 7}},
+	"tomosu": {"name": "灯火の盾", "cost": 1, "kind": "guard", "block": 5, "doll": "tomoshi", "rare": "start", "up": {"block": 8}},
+	"terasu": {"name": "影はらい", "cost": 1, "kind": "shift", "tiles": 1, "doll": "tomoshi", "rare": "start", "up": {"cost": 0}},
+	"itoakari": {"name": "光芒", "cost": 1, "kind": "guard", "block": 3, "share": 3, "doll": "tomoshi", "rare": "common", "up": {"block": 5, "share": 5}},
+	"rounokabe": {"name": "燭壁", "cost": 2, "kind": "guard", "block": 10, "doll": "tomoshi", "rare": "common", "up": {"block": 14}},
+	"todai": {"name": "光輪", "cost": 1, "kind": "clear", "radius": 1, "doll": "tomoshi", "rare": "common", "up": {"cost": 0}},
+	"yuragi": {"name": "幻灯", "cost": 1, "kind": "shift", "tiles": 2, "doll": "tomoshi", "rare": "common", "up": {"cost": 0}},
 	"yoake": {"name": "夜明け", "cost": 2, "kind": "guard_all", "block": 10, "exhaust": true, "doll": "tomoshi", "rare": "rare", "up": {"block": 14}},
-	"nuu": {"name": "縫う", "cost": 1, "kind": "attack", "damage": 6, "doll": "hariko", "rare": "start", "up": {"damage": 9}},
-	"nuitome": {"name": "縫いとめ", "cost": 1, "kind": "attack", "damage": 3, "stop": true, "doll": "hariko", "rare": "common", "up": {"damage": 6}},
-	"matsuri": {"name": "まつり縫い", "cost": 2, "kind": "attack", "damage": 5, "hits": 2, "doll": "hariko", "rare": "common", "up": {"damage": 7}},
-	"tachikiri": {"name": "裁ち切り", "cost": 2, "kind": "attack", "damage": 7, "row": true, "doll": "hariko", "rare": "common", "up": {"damage": 10}},
-	"kinnohari": {"name": "金の針", "cost": 3, "kind": "attack", "damage": 20, "doll": "hariko", "rare": "rare", "up": {"damage": 28}},
+	"nuu": {"name": "針の一撃", "cost": 1, "kind": "attack", "damage": 6, "doll": "hariko", "rare": "start", "up": {"damage": 9}},
+	"nuitome": {"name": "影縫い", "cost": 1, "kind": "attack", "damage": 3, "stop": true, "doll": "hariko", "rare": "common", "up": {"damage": 6}},
+	"matsuri": {"name": "かがり縫い", "cost": 2, "kind": "attack", "damage": 5, "hits": 2, "doll": "hariko", "rare": "common", "up": {"damage": 7}},
+	"tachikiri": {"name": "裁断", "cost": 2, "kind": "attack", "damage": 7, "row": true, "doll": "hariko", "rare": "common", "up": {"damage": 10}},
+	"kinnohari": {"name": "金針撃", "cost": 3, "kind": "attack", "damage": 20, "doll": "hariko", "rare": "rare", "up": {"damage": 28}},
 }
 const UP_MARK := "+"   # 強くした札の名前の印
 

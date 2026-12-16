@@ -2,8 +2,8 @@ extends CanvasLayer
 class_name SettingsPanel
 ## メニューの窓(設定)。Esc・右上の「メニュー」・タイトルの「設定」で開く・閉じる。
 ## 作者の決定(2026-12-14「スマホで選択するなら押しやすいボタン形式に・無駄な選択肢は省く」):
-##   タブをやめて 1 枚に、いま本当に要る 6 つだけ。どれも 押しやすい大きなボタンを横に並べて 1 つ選ぶ(スイッチ・つまみ は使わない)。
-##   言葉/字の大きさ/動きを減らす/BGM/効果音/予告の模様を濃く。値は user://graphics.json(Gfx)に覚える。
+##   タブをやめて 1 枚に、いま本当に要る物だけ。どれも 押しやすい大きなボタンを横に並べて 1 つ選ぶ(スイッチ・つまみ は使わない)。
+##   言葉/字の大きさ/BGM/効果音/動きを減らす/予告の模様を濃く/フレームレートを表示(2026-12-16 足した)。値は user://graphics.json(Gfx)に覚える。
 ##   画質・全画面・垂直同期・キーの割り当て・ターンの時間 は窓から外した(画質は「高」・キーは決まり・ターンの時間は部屋を作るときに選ぶ)。
 ## 下:「ゲームに戻る」「タイトルに戻る」(「ゲームを終わる」はネイティブの PC 版だけ)。どちらも 1 回確認してから。続きは 2 人のセーブ(scripts/pair_save.gd)が地図などに来るたびに残す。
 ## タイトル画面から開いたとき(in_game = false)は「閉じる」だけ。色と字は UiTheme(ui_theme.gd)から。
@@ -14,14 +14,16 @@ signal closed
 
 const BT := preload("res://scripts/ui/battle_theme.gd")
 
-## 項目:[設定の名前, 見出し, [値…], {値: 字}]。順に 2 列 × 3 段に並ぶ(左の列が上から 1・2・3、右の列が 4・5・6)
+## 項目:[設定の名前, 見出し, [値…], {値: 字}]。はじめの 4 つは 2 列 × 2 段(左の列が上から 1・2、右の列が 3・4)、
+## 残りの「切/入」の 3 つは その下に横 1 列に並ぶ
 const ROWS := [
 	["lang", "言語", ["ja", "en"], {"ja": "日本語", "en": "English"}],
 	["text_size", "字の大きさ", ["small", "mid", "large"], {"small": "小", "mid": "中", "large": "大"}],
-	["reduce_motion", "動きを減らす", [false, true], {false: "切", true: "入"}],
 	["bgm_volume", "BGM", [0, 50, 100], {0: "なし", 50: "小", 100: "ふつう"}],
 	["sfx_volume", "効果音", [0, 50, 100], {0: "なし", 50: "小", 100: "ふつう"}],
+	["reduce_motion", "動きを減らす", [false, true], {false: "切", true: "入"}],
 	["strong_marks", "予告の模様を濃く", [false, true], {false: "切", true: "入"}],
+	["show_fps", "フレームレートを表示", [false, true], {false: "切", true: "入"}],
 ]
 const CHOICE_W := 128          # 選ぶボタン 1 つの幅(px・縦 720 の基準。スマホで約 66 pt)
 const COL_GAP := 56            # 2 つの列のあいだ
@@ -66,7 +68,10 @@ func _ready() -> void:
 	for c in 2:
 		var col := VBoxContainer.new(); col.add_theme_constant_override("separation", UiTheme.GAP)
 		cols.add_child(col)
-		for r in 3: col.add_child(_row(ROWS[c * 3 + r]))
+		for r in 2: col.add_child(_row(ROWS[c * 2 + r]))
+	var flags := HBoxContainer.new(); flags.add_theme_constant_override("separation", COL_GAP)
+	v.add_child(flags)
+	for i in range(4, ROWS.size()): flags.add_child(_row(ROWS[i]))
 	v.add_child(UiTheme.separator())
 	# 下のボタン:左に「戻る」、右に「タイトルに戻る」「ゲームを終わる」(取り消せない物ほど右・赤い枠)
 	_bottom = HBoxContainer.new(); _bottom.add_theme_constant_override("separation", UiTheme.GAP)

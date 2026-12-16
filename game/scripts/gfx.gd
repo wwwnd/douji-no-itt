@@ -20,9 +20,10 @@ const TIERS := {
 
 ## text_size = 字の大きさ(small/mid/large。scripts/ui/battle_theme.gd の TEXT_SIZES)・reduce_motion = 動きを減らす・
 ## turn_seconds = 部屋を作るときの 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES)・strong_marks = 予告の模様を濃く(盤が読む)・
-## sfx_volume = 効果音の大きさ(SFX_VOLUMES の % → Sfx.user_db)・bgm_volume = BGM の大きさ(BGM_VOLUMES の % → Bgm.user。0 = なし)・sfx_mute = 前の「音を消す」(設定の窓には無い。読むと BGM・効果音の「なし」に移す)
+## show_fps = 左上にフレームレートを出す(scripts/ui/fps_meter.gd)・sfx_volume = 効果音の大きさ(SFX_VOLUMES の % → Sfx.user_db)・bgm_volume = BGM の大きさ(BGM_VOLUMES の % → Bgm.user。0 = なし)・sfx_mute = 前の「音を消す」(設定の窓には無い。読むと BGM・効果音の「なし」に移す)
 const DEFAULTS := {"tier": "high", "fullscreen": true, "vsync": true, "lang": "en", "text_size": "small", "reduce_motion": false, "turn_seconds": 20,
-	"strong_marks": false, "sfx_volume": 100, "bgm_volume": 100, "sfx_mute": false}
+	"strong_marks": false, "show_fps": false, "sfx_volume": 100, "bgm_volume": 100, "sfx_mute": false}
+const MAX_FPS := 144            # いちばん速くて 1 秒 144 こま(作者 2026-12-16)。垂直同期は入(ブラウザ版は いつもブラウザが画面に合わせる)
 const SFX_VOLUMES := [0, 50, 100]      # 設定の「効果音」なし・小・ふつう(0 = 鳴らさない)
 const BGM_VOLUMES := [0, 50, 100]      # 設定の「BGM」なし・小・ふつう
 static var settings := DEFAULTS.duplicate()   # 言葉ははじめ English(作者)
@@ -65,9 +66,19 @@ static func set_value(key: String, v, tree: SceneTree) -> void:
 	ensure_loaded()
 	settings[key] = v
 	if key.begins_with("sfx_") or key.begins_with("bgm_"): apply_sound()
+	elif key == "show_fps": FpsMeter.sync(tree)      # 画質は当て直さない(出す・消すだけ)
 	elif key != "turn_seconds": apply(tree)      # ターンの時間は部屋を作るときに読むだけ(画面に当てる物は無い)
 	if no_save: return
 	SaveFile.write(PATH, settings, VERSION)
+
+## GPU が使えず CPU で描いている(ブラウザのハードウェア アクセラレーションが切れている・GPU が許されていない など)。
+## そのときは盤を軽く描き(board_view.gd)、フレームレートの表示に知らせを出す(fps_meter.gd)
+const SOFT_GPU_NAMES := ["swiftshader", "llvmpipe", "softpipe", "software", "microsoft basic render"]
+static func software_gpu() -> bool:
+	var n := RenderingServer.get_video_adapter_name().to_lower()
+	for w in SOFT_GPU_NAMES:
+		if w in n: return true
+	return false
 
 static func full_renderer() -> bool:
 	return RenderingServer.get_current_rendering_method() == "forward_plus"
@@ -77,9 +88,11 @@ static func full_renderer() -> bool:
 static func apply_light(tree: SceneTree) -> void:
 	ensure_loaded()
 	I18n.set_lang(str(settings.lang))
+	FpsMeter.sync(tree)
 	_apply_window()
 
 static func _apply_window() -> void:
+	Engine.max_fps = MAX_FPS
 	if not OS.has_feature("web") and not no_save:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
 		var fs := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
@@ -90,6 +103,7 @@ static func _apply_window() -> void:
 static func apply(tree: SceneTree) -> void:
 	ensure_loaded()
 	I18n.set_lang(str(settings.lang))
+	FpsMeter.sync(tree)
 	var p: Dictionary = TIERS[settings.tier]
 	var vp := tree.root
 	vp.msaa_3d = p.msaa
@@ -108,8 +122,4 @@ static func apply(tree: SceneTree) -> void:
 		for we in tree.root.find_children("*", "WorldEnvironment", true, false):
 			var env: Environment = we.environment
 			if env: env.ssao_enabled = p.ssao; env.ssil_enabled = p.ssil
-	if not OS.has_feature("web") and not no_save:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED)
-		var fs := DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
-		if bool(settings.fullscreen) != fs:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	_apply_window()

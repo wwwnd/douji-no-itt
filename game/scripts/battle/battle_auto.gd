@@ -7,12 +7,12 @@ const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 
 # ---- 自動の手(試し):人と同じく、カード → マス → 決定 の順にタップする ----
 static func _auto_step(bs: BattleScreen) -> void:
-	if bs.new_layer.visible:
+	if bs.card_window.visible:
 		bs._auto_busy = true
 		await bs.get_tree().create_timer(bs.auto_delay).timeout
-		if bs.auto_input == "touch" and bs.new_layer.visible: await _send_touch(bs, bs.btn_new_ok.get_global_rect().get_center())
-		elif bs.auto_input == "keys" and bs.new_layer.visible: await _send_key(bs, KEY_ENTER)
-		if bs.new_layer.visible: bs.press_new_ok()
+		if bs.auto_input == "touch" and bs.card_window.visible: await _send_touch(bs, bs.card_window.btn_ok.get_global_rect().get_center())
+		elif bs.auto_input == "keys" and bs.card_window.visible: await _send_key(bs, KEY_ENTER)
+		if bs.card_window.visible: bs.press_new_ok()
 		bs._auto_busy = false
 		return
 	if not bs.can_choose(): return

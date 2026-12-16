@@ -33,6 +33,7 @@ const CardTop := Widgets.CardTop
 const TarotCard := Widgets.TarotCard
 const HitEdge := Widgets.HitEdge
 const TurnPicks := preload("res://scripts/battle/turn_picks.gd")
+const CardWindow := preload("res://scripts/battle/card_window.gd")
 const WorldUiScript := preload("res://scripts/battle/battle_world_ui.gd")
 const WorldUi := WorldUiScript.WorldUi
 
@@ -95,10 +96,7 @@ var result_layer: Control; var result_card: TarotCard; var lbl_result: Label; va
 var btn_again: Button; var btn_title: Button
 var wait_layer: Control; var wait_card: TarotCard; var btn_wait_leave: Button; var btn_wait_ok: Button
 var _wait_until := -1.0
-var new_layer: Control; var new_card: TarotCard; var btn_new_ok: Button   # はじめて手札に出た札の説明の窓
-var new_face: Button       # その窓の左にそえる札の顔
-var _new_queue: Array = []
-var new_shown: Array = []   # 試し用:出した説明の窓(札の名前)
+var card_window: CardWindow   # 札の説明の窓(はじめての札・長押し。card_window.gd)
 var _banner_tw: Tween
 var _reconnect_at := 0.0
 var _reconnect_until := -1.0
@@ -158,14 +156,12 @@ func _build_deck() -> void: Layout._build_deck(self)
 func _build_wait() -> void: Layout._build_wait(self)
 func _build_result() -> void: Layout._build_result(self)
 func _build_new() -> void: Layout._build_new(self)
-func _check_new_cards() -> void: Layout._check_new_cards(self)
-func _show_new() -> void: Layout._show_new(self)
-func press_new_ok() -> void: Layout.press_new_ok(self)
+func press_new_ok() -> void: card_window.press_ok()
 
 # ---- 押せる物の一覧(点検のテストが使う) ----
 func tappables() -> Array:
-	if new_layer.visible:
-		return [btn_new_ok]
+	if card_window.visible:
+		return [card_window.btn_ok]
 	if result_layer.visible:
 		return [btn_again, btn_title]
 	if wait_layer.visible:
@@ -275,14 +271,14 @@ func _apply_state_msg(msg: Dictionary) -> void:
 	if board.set_state(state): _layout()     # 敵の頭の高さが分かったら盤を置き直す(奥の敵が見切れない)
 	_refresh()
 	if state.get("result", "") != "": _show_result(state["result"])
-	else: _check_new_cards()
+	elif not state.is_empty(): card_window.check_hand(_me()["hand"])
 
 # ---- 選ぶ(タップ) ----
 func _me() -> Dictionary:
 	return state["players"][seat]
 
 func can_choose() -> bool:
-	return net != null and not busy and not (new_layer != null and new_layer.visible) and state.get("result", "") == "" and not decided[seat] and _me()["hp"] > 0
+	return net != null and not busy and not (card_window != null and card_window.visible) and state.get("result", "") == "" and not decided[seat] and _me()["hp"] > 0
 
 func tap_card(i: int) -> void:
 	if _long_fired:
@@ -387,7 +383,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo: return
 	var k: Key = e.physical_keycode
 	var done := true
-	if new_layer.visible:
+	if card_window.visible:
 		if k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]: press_new_ok()
 		else: done = false
 	elif result_layer.visible:

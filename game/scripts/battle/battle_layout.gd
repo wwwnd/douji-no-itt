@@ -106,16 +106,13 @@ static func _layout(bs: BattleScreen) -> void:
 		L.position = Vector2.ZERO; L.size = Vector2(W, H)
 	var ch := minf(T.px(T.BIG_CARD_PT.y), bottom - rb.y - gap - T.px(16))
 	var cw := minf(T.px(T.BIG_CARD_PT.x), W * 0.4)
-	bs.new_layer.position = Vector2.ZERO; bs.new_layer.size = Vector2(W, H)
-	for c in [bs.result_card, bs.wait_card, bs.deck_card, bs.new_card]:
+	for c in [bs.result_card, bs.wait_card, bs.deck_card]:
 		c.size = Vector2(cw, ch); c.position = Vector2(W * 0.5 - cw * 0.5, T.px(12)); c.pivot_offset = c.size * 0.5
-	var fs := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y)) * minf(T.NEW_FACE_K, ch / T.px(T.CARD_PT.y))
-	bs.new_face.size = fs; bs.new_face.position = Vector2(bs.new_card.position.x - gap - fs.x, bs.new_card.position.y)
 	bs.deck_card.position.x = side_px
 	bs.deck_card.size.y = minf(ch, bs.btn_deck.position.y - gap - T.px(12))
 	bs.btn_title.size = rb; bs.btn_title.position = Vector2(side_px, bottom - rb.y)
 	bs.btn_again.size = rb; bs.btn_again.position = Vector2(R - rb.x, bottom - rb.y)
-	bs.btn_new_ok.size = rb; bs.btn_new_ok.position = bs.btn_again.position
+	bs.card_window.place(Vector2(W, H), Rect2(Vector2(W * 0.5 - cw * 0.5, T.px(12)), Vector2(cw, ch)), gap, Rect2(bs.btn_again.position, rb))
 	bs.btn_wait_leave.size = rb; bs.btn_wait_leave.position = bs.btn_title.position
 	bs.btn_wait_ok.size = rb; bs.btn_wait_ok.position = bs.btn_again.position
 	# パソコン:キーの案内は右下(決定の上)に小さく
@@ -299,44 +296,12 @@ static func _build_result(bs: BattleScreen) -> void:
 	bs.btn_title.pressed.connect(bs.press_title)
 	bs.result_layer.add_child(bs.btn_again); bs.result_layer.add_child(bs.btn_title)
 
-## はじめて手札に出た札の説明(大きな札の窓。見たら次からは出ない:scripts/ui/card_book.gd)
+## 札の説明の窓(はじめての札・長押し。scripts/battle/card_window.gd)
 static func _build_new(bs: BattleScreen) -> void:
-	bs.new_layer = Control.new(); bs.new_layer.visible = false
-	bs.add_child(bs.new_layer)
-	var dim := ColorRect.new(); dim.color = T.C_DIM; dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bs.new_layer.add_child(dim)
-	bs.new_card = TarotCard.make(bs, "― あたらしい札 ―", "")
-	bs.new_layer.add_child(bs.new_card)
-	bs.new_face = Widgets.card_face(T.NEW_FACE_K)    # 手札と同じ札の顔を窓の左に(ごほうび・店と同じ形)
-	bs.new_face.mouse_filter = Control.MOUSE_FILTER_IGNORE; bs.new_face.custom_minimum_size = Vector2.ZERO
-	bs.new_layer.add_child(bs.new_face)
-	bs.btn_new_ok = T.button("わかった", T.WINDOW_BTN_PT, true)
-	bs.btn_new_ok.pressed.connect(bs.press_new_ok)
-	bs.new_layer.add_child(bs.btn_new_ok)
-
-static func _check_new_cards(bs: BattleScreen) -> void:
-	if bs.state.is_empty() or bs.state.get("result", "") != "": return
-	for c in bs._me()["hand"]:
-		var cd := Data.card(c)
-		if cd.is_empty(): continue
-		var base: String = cd["base"]
-		if not CardBook.seen(base) and not bs._new_queue.has(base) and not (bs.new_layer.visible and bs.new_card.get_meta("base", "") == base):
-			bs._new_queue.append(base)
-	if not bs.new_layer.visible and not bs._new_queue.is_empty(): _show_new(bs)
-
-static func _show_new(bs: BattleScreen) -> void:
-	var base: String = bs._new_queue.pop_front()
-	var cd := Data.card(base)
-	bs.new_card.set_meta("base", base)
-	bs.new_card.top.text = bs.tr("― あたらしい札 ―")
-	bs.new_card.band.text = bs.tr(cd["name"])
-	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
-	Widgets.set_card_face(bs.new_face, cd, bs.tr(cd["name"]), CardText.short(cd))
-	bs.new_layer.visible = true
-	bs.new_shown.append(base)
-	Sfx.play(bs, "page_turn")
-	bs._log("あたらしい札:%s" % cd["name"])
-	bs._refresh()
+	bs.card_window = BattleScreen.CardWindow.new()
+	bs.card_window.changed.connect(bs._refresh)
+	bs.card_window.new_card.connect(func(n: String): bs._log("あたらしい札:%s" % n))
+	bs.add_child(bs.card_window)
 
 ## 手札の札を長押し(パソコンは右クリックも)→ 大きな札の窓で説明。いつでも見られる(はじめての札の窓と同じ窓)
 static func _card_hold(bs: BattleScreen, i: int, ev: InputEvent) -> void:
@@ -355,24 +320,6 @@ static func _card_hold(bs: BattleScreen, i: int, ev: InputEvent) -> void:
 		bs._hold_n += 1
 
 static func show_card_detail(bs: BattleScreen, i: int) -> void:
-	if bs.state.is_empty() or bs.new_layer.visible: return
+	if bs.state.is_empty(): return
 	var hand: Array = bs._me()["hand"]
-	if i >= hand.size(): return
-	var cd := Data.card(hand[i])
-	if cd.is_empty(): return
-	bs.new_card.set_meta("base", cd["base"])
-	bs.new_card.top.text = bs.tr("― 札の説明 ―")
-	bs.new_card.band.text = bs.tr(cd["name"])
-	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
-	Widgets.set_card_face(bs.new_face, cd, bs.tr(cd["name"]), CardText.short(cd))
-	bs.new_layer.visible = true
-	Sfx.play(bs, "page_turn")
-	bs._refresh()
-
-static func press_new_ok(bs: BattleScreen) -> void:
-	if not bs.new_layer.visible: return
-	CardBook.mark(str(bs.new_card.get_meta("base", "")))
-	bs.new_layer.visible = false
-	Sfx.play(bs, "ui_tap")
-	if not bs._new_queue.is_empty(): _show_new(bs)
-	else: bs._refresh()
+	if i < hand.size(): bs.card_window.show_detail(hand[i])

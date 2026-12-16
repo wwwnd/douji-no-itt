@@ -9,7 +9,6 @@ const CD = preload("res://rules/data/chapter_data.gd")
 const Setup = preload("res://rules/battle_setup.gd")
 const Deck = preload("res://rules/deck.gd")
 
-const BATTLE_KINDS := ["battle", "elite", "boss"]
 
 # ---- はじめ ----
 # looks = 2 人の人形の見た目(0〜3。部屋で選ぶ・盤の形だけ。ルールには使わない)

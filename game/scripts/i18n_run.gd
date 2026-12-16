@@ -25,7 +25,6 @@ const EN := {
 	"いつか ふたりで ほんものに乗ろうって、言ってた気がする。": "I think we said we'd ride a real one together someday.",
 	"ブリキの人形…ふたりで 選んだんだ。": "A tin doll... we picked it out together.",
 	"おそろいのを ひとつずつ。もう片方は どこだろう。": "A matching one for each of us. Where is the other one?",
-	"棚の左": "Shelf (left)", "棚の右": "Shelf (right)", "窓辺": "Windowsill", "机の上": "Desk", "床の左": "Floor (left)", "床の右": "Floor (right)",
 	"部屋": "Room", "ふたりの部屋": "Our Room", "思い出す": "Remember",
 	"相棒も 部屋にいる": "Your partner is here too", "相棒は 地図にいる": "Your partner is on the map",
 	"まだ何も無い。強い敵やボスをたおすと、思い出の品がもどってくる。": "Nothing here yet. Beat elites and bosses to bring keepsakes back.",

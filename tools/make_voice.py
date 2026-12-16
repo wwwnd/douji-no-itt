@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """しゃべる音(会話の字が流れるときの「ごにょごにょ」)を合成で作る。素材・AI の音は使わない(ライセンスはこのリポジトリと同じ)。
 
-    python3 tools/make_voice.py                 # game/assets/voice/<声>_<母音>.ogg を作り直す(声 3 種 × 母音 5)
+    python3 tools/make_voice.py                 # game/assets/voice/<声>_<母音>.ogg を作り直す(ゲームで使う声 USED × 母音 5)
     python3 tools/make_voice.py --sample DIR    # 試聴用:声ごと・人ごとに 1 行しゃべらせた mp3 を DIR に書く
 
 ことばに聞こえない短い声を、字の母音(あいうえお)ごとに 1 つ。高さは ゲームが人ごとに変える(scripts/voice.gd の PITCH)。
@@ -17,6 +17,7 @@ import make_sfx as S   # 部品(music_box・spectral・finish など)を同じ�
 SR = S.SR
 OUT = os.path.join(S.ROOT, "game", "assets", "voice")
 VOWELS = "aiueo"
+USED = "c"     # ゲームに置く声(scripts/voice.gd の STYLE と同じ。ほかの声は試聴 --sample だけ)
 # 子どもの声くらいの口の形(第 1・第 2 の響き Hz)
 FORMANT = {"a": (850, 1500), "i": (380, 2500), "u": (420, 1250), "e": (600, 2100), "o": (520, 950)}
 F0 = 290.0   # 声のもとの高さ(ゲームで ランタ ×0.8・ツムギ ×1.2 くらいにする)
@@ -87,8 +88,8 @@ def make_all():
         for v in VOWELS:
             x = S.finish(fn(v), PEAK_DB, 0.0)   # 残響なし(続けて鳴るので 尾が重なって にごらない)
             out[(s, v)] = x
-            ogg(os.path.join(OUT, f"{s}_{v}.ogg"), x)
-        print(f"声 {s}:{len(VOWELS)} 個")
+            if s == USED: ogg(os.path.join(OUT, f"{s}_{v}.ogg"), x)
+    print(f"声 {USED}:{len(VOWELS)} 個")
     return out
 
 

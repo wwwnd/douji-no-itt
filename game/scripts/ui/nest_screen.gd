@@ -74,8 +74,14 @@ func _rebuild() -> void:
 	lbl_mate.text = tr("相棒も 灯の間にいる") if Nest.mate_here else (tr("相棒は 地図にいる") if Nest.mate != "" else "")
 	btn_slots.size = Vector2(T.px(T.NEST_SLOT_OPEN_PT.x), T.px(T.NEST_SLOT_OPEN_PT.y)).max(btn_slots.get_combined_minimum_size()); btn_slots.position = Vector2(W - side - btn_slots.size.x, top)
 	lbl_mate.position = Vector2(W * 0.5, top); lbl_mate.size = Vector2(btn_slots.position.x - T.px(T.TAP_GAP_PT) - W * 0.5, T.fs(T.FS_SMALL_PT) * 1.4)
-	var art := Rect2(side, maxf(lbl_title.position.y + lbl_title.size.y, btn_slots.position.y + btn_slots.size.y) + T.px(4), W - side * 2.0, 0)
-	art.size.y = bottom - btn_h - T.px(T.TAP_GAP_PT) - art.position.y
+	var port := T.is_portrait()
+	if port:   # 縦持ち:切り欠きの下から・相棒の様子は題の下の行
+		top = T.top_px()
+		lbl_title.position.y = top; btn_slots.position.y = top
+		lbl_mate.position = Vector2(side, top + maxf(lbl_title.size.y, btn_slots.size.y)); lbl_mate.size.x = W - side * 2.0
+	var hint_h := T.fs(T.FS_BODY_PT) * 2.8 if port else 0.0   # 縦持ち:案内は下のボタンの上に 横いっぱい
+	var art := Rect2(side, maxf(lbl_mate.position.y + lbl_mate.size.y if port else lbl_title.position.y + lbl_title.size.y, btn_slots.position.y + btn_slots.size.y) + T.px(4), W - side * 2.0, 0)
+	art.size.y = bottom - btn_h - T.px(T.TAP_GAP_PT) - hint_h - art.position.y
 	_art.position = art.position; _art.size = art.size; _art.queue_redraw()
 	# 品
 	if pick != "" and not Nest.items().has(pick): pick = ""
@@ -103,6 +109,7 @@ func _rebuild() -> void:
 	btn_talk.visible = pick != ""
 	lbl_hint.position = Vector2(btn_back.position.x + btn_back.size.x + T.px(T.TAP_GAP_PT), bottom - btn_h)
 	lbl_hint.size = Vector2(btn_talk.position.x - T.px(T.TAP_GAP_PT) - lbl_hint.position.x, btn_h)
+	if port: lbl_hint.position = Vector2(side, bottom - btn_h - T.px(T.TAP_GAP_PT) - hint_h); lbl_hint.size = Vector2(W - side * 2.0, hint_h)
 	lbl_hint.text = _hint()
 	if talk: move_child(talk, -1)
 	if slots: move_child(slots, -1)

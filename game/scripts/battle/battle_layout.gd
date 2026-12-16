@@ -166,7 +166,7 @@ static func _layout_portrait(bs: BattleScreen) -> void:
 	var back_rect := Rect2(Vector2(side_px, bottom - rb.y), rb)
 	var go_rect := Rect2(Vector2(R - rb.x, bottom - rb.y), rb)
 	for d in [bs.result_window, bs.wait_window]: d.place(Vector2(W, H), card_rect, back_rect, go_rect)
-	bs.card_window.place(Vector2(W, H), card_rect, gap, go_rect)
+	bs.card_window.place(Vector2(W, H), card_rect.grow_side(SIDE_TOP, T.px(T.CARD_PT.y) * T.NEW_FACE_K + gap), gap, go_rect)   # 札の顔を上に足す
 	var c: Control = bs.deck_card
 	c.size = card_rect.size; c.position = card_rect.position; c.pivot_offset = c.size * 0.5
 	bs.lbl_keys.visible = false

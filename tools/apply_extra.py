@@ -6,10 +6,9 @@
 
 
 # ページの頭に足す物(" は使わない。cfg の字の中に入るため)
-# 1) viewport-fit=cover:iPhone の横持ちで、切り欠きの側にも絵を描く(なかったので左に黒い帯が出ていた。押す物は前から左右 48 pt をよける)
+# 1) viewport-fit=cover:iPhone の切り欠きの側にも絵を描く(なかったので黒い帯が出ていた。押す物は安全な場所をよける)
 # 2) 右下の回るマークと「通信中…」(作者 2026-12-15「バーが動いてない時 不安」)。CSS の動きなので、ゲームが読みこみで止まっていても回る。
 #    ページを開いたときから出て、本体が window.__ltBusy(false) で消す(タイトルが出たとき・scripts/web_busy.gd)。
-# 3) 縦向きのスマホ(向きの固定)でも横画面:縦長でタッチの端末なら canvas を 90° 回す。大きさと指の場所は tools/patch_web.py が index.js を直す
 HEAD_INCLUDE = (
     "<meta name='viewport' content='width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover'>"
     "<style>#lt-busy{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));"
@@ -22,11 +21,7 @@ HEAD_INCLUDE = (
     "el.innerHTML='<i></i><span></span>';document.body.appendChild(el);}"
     "el.lastChild.textContent=txt;el.className=on?'':'off';}"
     "window.__ltBusy=function(v,t){on=!!v;if(t)txt=t;put();};"
-    "document.addEventListener('DOMContentLoaded',put);"
-    "var mq=window.matchMedia('(orientation: portrait) and (pointer: coarse)');window.__ltRotated=function(){return mq.matches;};})();</script>"
-    "<style>@media (orientation: portrait) and (pointer: coarse){#canvas{position:fixed!important;top:0!important;left:100vw!important;"
-    "transform-origin:0 0!important;transform:rotate(90deg)!important;}"
-    "#lt-busy{right:auto;left:44px;bottom:150px;transform:rotate(90deg);transform-origin:0 0;}}</style>"
+    "document.addEventListener('DOMContentLoaded',put);})();</script>"
 )
 
 

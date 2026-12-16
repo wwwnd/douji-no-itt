@@ -36,6 +36,11 @@ func place(screen: Vector2, card_rect: Rect2, gap: float, ok_rect: Rect2) -> voi
 	card.size = card_rect.size; card.position = card_rect.position; card.pivot_offset = card.size * 0.5
 	var fs := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y)) * minf(T.NEW_FACE_K, card_rect.size.y / T.px(T.CARD_PT.y))
 	face.size = fs; face.position = Vector2(card.position.x - gap - fs.x, card.position.y)
+	if T.is_portrait():   # 縦持ち:札の顔は 大きな札の上のまん中(左には場所がない)
+		fs = Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y)) * minf(T.NEW_FACE_K, (card_rect.size.y * 0.4) / T.px(T.CARD_PT.y))
+		face.size = fs; face.position = Vector2(card_rect.get_center().x - fs.x * 0.5, card_rect.position.y)
+		card.position.y = card_rect.position.y + fs.y + gap; card.size.y = card_rect.size.y - fs.y - gap
+		card.pivot_offset = card.size * 0.5
 	btn_ok.size = ok_rect.size; btn_ok.position = ok_rect.position
 
 ## 手札に はじめての札があれば、順に窓を出す

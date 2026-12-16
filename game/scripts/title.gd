@@ -52,6 +52,7 @@ const NAME_H := Cfg.TITLE_BOX_H
 const FADE_DIM := 2.4      # Loading のあと、背景が少しずつ暗くなる(作者 2026-12-03「タイトル画面がゆっくりフェードインするように」)
 
 func _ready() -> void:
+	ScreenShape.ensure(get_tree())     # 縦持ちなら基準を 720 × 1280 に
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Keys.ensure()
 	Updater.mark_boot_ok()   # 本体が動くところまで来た(新しい版は大丈夫)

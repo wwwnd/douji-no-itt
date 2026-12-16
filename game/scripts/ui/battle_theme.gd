@@ -11,15 +11,15 @@ const MIN_SCREEN_H_PT := 375.0                  # いちばん小さい画面の
 const PX_PER_PT := BASE_H / MIN_SCREEN_H_PT     # 1.92
 
 static func px(pt: float) -> float:
-	return ceilf(pt * (PORTRAIT_PX_PER_PT if is_portrait() else PX_PER_PT) - 0.001)
+	return ceilf(pt * PX_PER_PT - 0.001)
 
-## 縦持ち(見本):画面が縦長か。縦持ちでは基準の横 1280 が いちばん細い iPhone の横 375 pt になる
-const PORTRAIT_PX_PER_PT := 1280.0 / 375.0     # 3.41
+## 縦持ち:窓が縦長(横 ÷ 縦 が PORTRAIT_ASPECT より小さい)か。縦持ちでは基準が 720 × 1280 になり(scripts/ui/screen_shape.gd)、横 720 = いちばん細い iPhone の横 375 pt
+const PORTRAIT_ASPECT := 1.2                   # これより横が短いと 横の並びでは盤と扇が入らない → 縦の並び
 static func is_portrait() -> bool:
 	var t := Engine.get_main_loop() as SceneTree
 	if t == null or t.root == null: return false
-	var s := t.root.get_visible_rect().size
-	return s.y > s.x * 1.2   # 切り上げ(どの画面でも pt の数字を下回らない)
+	var s := Vector2(t.root.size)
+	return s.x < s.y * PORTRAIT_ASPECT   # 切り上げ(どの画面でも pt の数字を下回らない)
 
 # ---- 安全な場所・指の決まり(pt) ----
 const SAFE_SIDE_PT := 48.0       # 左右の切り欠き(47 pt。11・mini が未確認なので 1 足す)
@@ -53,7 +53,7 @@ static func card_px() -> Vector2:
 	var c := PORTRAIT_CARD_PT if is_portrait() else CARD_PT
 	return Vector2(px(c.x), px(c.y))
 
-# ---- 縦持ちの見本(2026-12-16。iPhone 12〜14 の縦 390 × 844 pt・アプリは上下のブラウザの帯なし) ----
+# ---- 縦持ち(2026-12-17。iPhone 12〜14 の縦 390 × 844 pt・アプリは上下のブラウザの帯なし) ----
 const PORTRAIT_SAFE_TOP_PT := 50.0         # 上の切り欠き(12〜14 は 47。Dynamic Island の機種は 59)
 const PORTRAIT_SAFE_SIDE_PT := 4.0         # 縦持ちは左右に切り欠きがない(基準の横 = いちばん細い 375 pt)
 const PORTRAIT_SAFE_BOTTOM_PT := 30.0      # 下のバー(34。手前のゆとり EDGE_PT こみで 34)
@@ -176,6 +176,7 @@ const CODE_BOX_PT := Vector2(66, 86)    # 作ったあいことばの 1 けた(�
 const FS_CODE_PT := 46.0                # その字
 const WINDOW_BTN_PT := Vector2(150, 56) # 大きな札の窓のボタン(勝ち負け・まつ・わかった)
 const TITLE_BTN_PT := Vector2(200, 56)  # タイトルの 4 つ(右下:部屋を作る・部屋に入る/左下:設定・終了。両手の親指)
+const ROOM_PORTRAIT_TOP_K := 0.15      # 縦持ちの部屋の画面の上(画面に対して)。よけた題字(boot/title_world_config.gd の TITLE_DOCK_UV)の下
 const TITLE_NAME_Y := 0.27              # タイトルの題字のまん中の高さ(画面に対して。下のボタンと重ならない上の方)
 const ROOM_SETTLE_FRAMES := 3          # 部屋の画面を作ったあと、動き出す前に待つフレーム(右下に「通信中…」。字や枠の組み立てをここで済ませ、題字の動きが なめらかに出る)
 const ROOM_IN_SEC := 0.3               # そのあと 部屋の画面が浮かぶ秒

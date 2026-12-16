@@ -110,7 +110,7 @@ func _leave_title() -> void:
 	if amb and amb.call("is_on"): amb.call("fade_out", 0.6)
 
 func _start_run(net, seat: int, msg: Dictionary) -> void:
-	print("[go] run")      # 切り替わりのはじまり(tools/test_web_stall.sh が止まりを測る目印)
+	print("[go] run")      # 切り替わりのはじまり
 	_leave_title()
 	await _cover()
 	if room: room.queue_free(); room = null

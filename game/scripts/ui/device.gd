@@ -4,7 +4,7 @@ class_name Device
 ##   Device.touch() … タッチの画面がある(iPhone・Android・タッチのブラウザ)。安全な場所(切り欠き・下のバー)をあける。キーの案内は出さない。
 ##   Device.pc()    … タッチが無い(パソコンのブラウザ・ネイティブの PC 版)。安全な場所はせまく、キーの案内とマウスの「乗った」見た目。
 ##   Device.narrow(画面) … 縦に細い(横 ÷ 縦 が NARROW_ASPECT より小さい)→「横長にしてください」を出す。
-## 試し:--device=touch / --device=pc で決め打ち(tools/test_ui.sh・test_web.sh・test_crossplay.sh)。
+## 試し:--device=touch / --device=pc で決め打ち。
 ## どちらでも、同じ部屋・同じサーバー・同じ通信(net/)で一緒に遊べる。ちがうのは見せ方と手だけ。
 
 const NARROW_ASPECT := 1.2       # これより縦に細いと、盤と扇が入らない

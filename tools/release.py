@@ -115,7 +115,7 @@ def assemble(site, entry, dst):
 def need_rebase(base_code):
     """差分を作れない理由があるか(なければ "")。
     2026-12-03 夜:project.godot・class_name の一覧が変わっても、土台を新しくしなくてよくなった
-    (設定は入口の pck が持つ/動いている途中で読んだ差分の新しい class_name は登録される。tools/test_hot_update.py の B2 で確かめた)。
+    (設定は入口の pck が持つ/動いている途中で読んだ差分の新しい class_name は登録される)。
     合っているかは、配る前の点検(verify)で本当に起動して確かめる。"""
     return "" if base_code else "土台の記録がない"
 

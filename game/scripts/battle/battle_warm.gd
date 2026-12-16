@@ -6,7 +6,6 @@ class_name BattleWarm
 ## 描き方の種類(シェーダー)ごとに 1 フレームに 1 つずつ見せて、組み立てを小分けに済ませる。
 ## 使い方:BattleWarm.begin(self)(部屋を開いたとき)・await BattleWarm.finish(self)(戦いの幕を閉じたあと。残りがあれば幕の裏で一度に)。
 ## 温めたシェーダーと素材は ゲームの間 持っておく(持たないと、使う物がなくなったときに捨てられ、次にまた組み立てる)。
-## 止まりの長さを測る:tools/test_web_stall.sh
 
 const NODE_NAME := "BattleWarm"
 const Run := preload("res://rules/run.gd")

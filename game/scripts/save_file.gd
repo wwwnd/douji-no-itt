@@ -4,7 +4,7 @@ class_name SaveFile
 ## 読むとき:壊れている・形がちがう → 空の {}(落ちない)。版が古い → migrate(d, 古い版) で今の形へ移してから返す。
 ## 版が新しすぎる(新しい版で書いた物を古い版で読んだ)→ 知っている項目だけ使う(落ちない)。
 ## 置き場所と版:設定 = Gfx(graphics.json)・見た札 = CardBook(seen_cards.json)・見た話 = StoryBook(seen_story.json)・人形の見た目 = DollLook(doll_look.json)・セーブ = SaveGame(save.json)。
-## 形を変えたら:その所の VERSION を 1 上げ、_migrate に「古い版 → 今」を 1 段足し、tests/test_save.gd に古い形を 1 つ足す。
+## 形を変えたら:その所の VERSION を 1 上げ、_migrate に「古い版 → 今」を 1 段足し。
 
 ## path を読む。版のない古いファイルは 版 0。返す値には "version" を入れない
 static func read(path: String, version: int, migrate := Callable()) -> Dictionary:

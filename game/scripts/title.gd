@@ -356,6 +356,7 @@ func _go_room(how: String) -> void:
 	_starting = true
 	Handoff.join_how = how
 	Sfx.play(self, "ui_tap")
+	WebBusy.show(true)       # 次の画面を作って温める間(ボタンが消えてから 部屋が浮かぶまで)、右下で回る。作者 2026-12-16「部屋を作るを押した瞬間もラグい」
 	var tw := create_tween().set_parallel(true)
 	for c in [_list, _list_l, _note, _sub, _press]: tw.tween_property(c, "modulate:a", 0.0, 0.25)
 	if _dim: tw.tween_property(_dim, "modulate:a", 0.0, 0.25)

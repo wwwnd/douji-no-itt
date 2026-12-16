@@ -23,6 +23,8 @@ var _steps: Array = []        # 1 フレームに 1 つずつ:見せる形(描�
 var _keep: Array = []         # 温めたシェーダーと素材(ゲームの間 持つ)
 var _frames := 0
 var _rush := false            # 戦いが始まる:残りを一度に
+var _wait := BC.WARM_DELAY_SEC   # 部屋が出る動きの間は 組み立てを始めない(秒)
+var _set := false             # 盤と光を作ったか(_setup)
 
 ## 部屋を開いたときに呼ぶ(何回呼んでもよい。温め終わっていれば何もしない)
 static func begin(from: Node) -> void:
@@ -50,6 +52,10 @@ static func _find(from: Node, make: bool) -> BattleWarm:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+## 盤と技の光を作って、温める順(_steps)を決める。重いので 部屋が出てから(WARM_DELAY_SEC 後・戦いが始まるならすぐ)
+func _setup() -> void:
+	_set = true
 	for f in ResourceLoader.list_directory(VFX_SHADERS):
 		if f.ends_with(".gdshader"): _keep.append(load(VFX_SHADERS + f))
 	_board = BoardView.new()
@@ -86,8 +92,12 @@ func _ready() -> void:
 	_steps.append(SCREEN)
 	print("[warm] 描き方と形 %d" % _steps.size())
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if finished: return
+	if not _set:
+		_wait -= dt
+		if _wait > 0.0 and not _rush: return
+		_setup(); return
 	if _rush:
 		while not _steps.is_empty(): _show(_steps.pop_front())
 	if _steps.is_empty():

@@ -9,9 +9,15 @@
 # 1) viewport-fit=cover:iPhone の横持ちで、切り欠きの側にも絵を描く(なかったので左に黒い帯が出ていた。押す物は前から左右 48 pt をよける)
 # 2) 右下の回るマークと「通信中…」(作者 2026-12-15「バーが動いてない時 不安」)。CSS の動きなので、ゲームが読みこみで止まっていても回る。
 #    ページを開いたときから出て、本体が window.__ltBusy(false) で消す(タイトルが出たとき・scripts/web_busy.gd)。
+# 4) ホーム画面に追加して開くと URL バーなしの全画面(作者 2026-12-16)。manifest.json とアイコンは tools/patch_web.py が書き出しの横に置く。
+#    black-translucent:iPhone の上の帯の下まで絵を描く(帯の字はゲームの上に重なる。横持ちでは帯が出ない)
 # 3) 縦向きのスマホ(向きの固定)でも横画面:縦長でタッチの端末なら canvas を 90° 回す。大きさと指の場所は tools/patch_web.py が index.js を直す
 HEAD_INCLUDE = (
     "<meta name='viewport' content='width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover'>"
+    "<meta name='apple-mobile-web-app-capable' content='yes'><meta name='mobile-web-app-capable' content='yes'>"
+    "<meta name='apple-mobile-web-app-status-bar-style' content='black-translucent'>"
+    "<meta name='apple-mobile-web-app-title' content='ともしといと'><meta name='theme-color' content='#000000'>"
+    "<link rel='apple-touch-icon' href='apple-touch-icon.png'><link rel='manifest' href='manifest.json'>"
     "<style>#lt-busy{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));"
     "display:flex;align-items:center;gap:10px;z-index:10;pointer-events:none;color:#efe3cc;"
     "font:600 15px/1 -apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;text-shadow:0 1px 3px #000;transition:opacity .4s}"

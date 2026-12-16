@@ -27,11 +27,10 @@ var _running := true           # 描いてよいか(ゲームの間は false)
 func _init() -> void:
 	transparent_bg = true                 # 空は仕上げのシェーダーが色のグラデーションで描く(画像なし)
 	own_world_3d = true
-	msaa_3d = Viewport.MSAA_DISABLED
-	scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	msaa_3d = W.MSAA
 	positional_shadow_atlas_size = 0
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	size = Vector2i(W.PIX_H * 16 / 9, W.PIX_H)
+	size = Vector2i(W.RENDER_MAX_H * 16 / 9, W.RENDER_MAX_H)
 	_mat_plain = _make_mat(0.0)
 	_mat_glow = _make_mat(W.GLOW_GAIN)
 	_build_env()
@@ -42,14 +41,9 @@ func _init() -> void:
 	_place_cam()
 	_build_title()
 
-## 画面の形に合わせてドットの数を決める。real_h = 窓の本当の縦のドット数(スマホは 1 pt = 3 ドット)。
-## 1 ドットが画面の 整数 k ドットになるよう、縦を PIX_H に近い real_h / k にする(3.25 倍などの半端だと、ドットの大きさが ふぞろいで 粗く見える)
+## 画面の形に合わせて描く大きさを決める。real_h = 窓の本当の縦のドット数(スマホは 1 pt = 3 ドット)。縦は real_h(上限 RENDER_MAX_H)
 func fit(aspect: float, real_h: int = 0) -> void:
-	var h := W.PIX_H
-	if real_h > 0:
-		var k := maxi(W.DOT_MIN, int(round(float(real_h) / W.PIX_H)))
-		while ceil(float(real_h) / k) > W.PIX_MAX: k += 1
-		h = int(ceil(float(real_h) / k))
+	var h := mini(real_h, W.RENDER_MAX_H) if real_h > 0 else W.RENDER_MAX_H
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 	_place_title()     # 題字の大きさと場所は画面の形で決まる(縦で開いて横にしたとき、小さく下寄りに残っていた:作者 2026-12-15 のスマホ)
 
@@ -235,14 +229,12 @@ func _build_env() -> void:
 func _build_ground() -> void:
 	var paper: Array[Transform3D] = []
 	var blue: Array[Transform3D] = []
-	for g in [W.GROUND_NEAR, W.GROUND_FAR]:
-		var s: float = g["scale"]
-		for ix in range(g["x0"], g["x1"] + 1):
-			for iz in range(g["z0"], g["z1"] + 1):
-				var t := Transform3D(Basis.from_scale(Vector3(s, 1.0, s)), Vector3(ix * s, 0.0, iz * s))
-				if g == W.GROUND_FAR and absf(iz * s) * 1.0 < absf(W.GROUND_NEAR["z0"]) + s * 0.5: continue  # 手前のマスと重ねない
-				if (ix + iz) % 2 == 0: paper.append(t)
-				else: blue.append(t)
+	var g: Dictionary = W.GROUND
+	for ix in range(g["x0"], g["x1"] + 1):
+		for iz in range(g["z0"], g["z1"] + 1):
+			var t := Transform3D(Basis.IDENTITY, Vector3(ix, 0.0, iz))
+			if (ix + iz) % 2 == 0: paper.append(t)
+			else: blue.append(t)
 	_add_many("board_paper", paper, _mat_plain)
 	_add_many("board_blue", blue, _mat_plain)
 

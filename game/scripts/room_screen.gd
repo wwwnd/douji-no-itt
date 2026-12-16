@@ -196,7 +196,9 @@ func _layout() -> void:
 	var H := get_viewport_rect().size.y
 	size = Vector2(W, H)
 	var side := T.side_px()
-	var top := T.px(T.ROOM_TOP_PT)
+	var port := T.is_portrait()
+	var top := T.px(T.ROOM_TOP_PT) + T.top_px()
+	if port: top = maxf(top, H * T.ROOM_PORTRAIT_TOP_K)   # 縦持ち:上のまん中に よけた題字の下から
 	var bottom := H - T.bottom_px()
 	var R := W - side
 	title.position = Vector2(side, top); title.size = Vector2(W * 0.5, T.px(T.FS_HEAD_PT * 1.6))
@@ -209,6 +211,7 @@ func _layout() -> void:
 	var ks := keypad.get_combined_minimum_size()
 	keypad.size = ks
 	keypad.position = Vector2(R - ks.x, bottom - ks.y)     # 数字のボタン:右の親指のところ(右下)
+	if port: keypad.position = Vector2(W * 0.5 - ks.x * 0.5, btn_back.position.y - T.px(T.TAP_GAP_PT * 2) - ks.y)   # 縦持ち:下のまん中(「やめる」の上)
 	code_row.reset_size()
 	var cs := code_row.get_combined_minimum_size()
 	code_row.size = cs
@@ -216,8 +219,9 @@ func _layout() -> void:
 	if mode == Mode.LOBBY:
 		_layout_lobby(side, top, bottom, R, cs, gap)
 		return
-	var left_w := (keypad.position.x if mode == Mode.KEYPAD else R) - side - T.px(24)
+	var left_w := (keypad.position.x if mode == Mode.KEYPAD and not port else R) - side - T.px(24)
 	code_row.position = Vector2(side + maxf(0.0, (left_w - cs.x) * 0.5), H * 0.30)
+	if port: code_row.position.y = minf(H * 0.22, keypad.position.y - cs.y - T.px(140))
 	sub.position = Vector2(side, code_row.position.y + cs.y + T.px(16)); sub.size = Vector2(left_w, T.px(60))
 	notice.position = Vector2(side, sub.position.y + T.px(56)); notice.size = Vector2(left_w, T.px(60))
 	if mode == Mode.CONNECTING:
@@ -255,6 +259,13 @@ func _layout_lobby(side: float, top: float, bottom: float, R: float, cs: Vector2
 	look_head.position = Vector2(lx, top); look_head.size = Vector2(rs.x, T.px(T.FS_BODY_PT * 1.6))
 	look_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	look_row.position = Vector2(lx, look_head.position.y + look_head.size.y)
+	if T.is_portrait():   # 縦持ち:見た目の板は あいことばと招待のリンクの下のまん中・1 ターンの秒はその下
+		var W := size.x
+		var below := maxf(notice.position.y + (notice.size.y if notice.text != "" else 0.0), lbl_link.position.y + lbl_link.size.y) + gap * 2.0
+		look_head.position = Vector2(W * 0.5 - rs.x * 0.5, below)
+		look_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		look_row.position = Vector2(W * 0.5 - rs.x * 0.5, look_head.position.y + look_head.size.y)
+		turn_row.position = Vector2(W * 0.5 - ts.x * 0.5, look_row.position.y + rs.y + gap)
 
 ## 押せる物の一覧(点検のテストが使う)
 func tappables() -> Array:

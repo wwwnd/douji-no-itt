@@ -6,6 +6,7 @@ extends RefCounted
 const MODEL_DIR := "res://assets/3d/"
 const RENDER_MAX_H := 780         # 3D を描く縦のドット数の上限(窓の縦がこれより大きいときだけ縮めて描き、なめらかに のばす)。スマホ(縦 1170)は 780。重いときは下げる
 const MSAA := Viewport.MSAA_4X    # 3D の縁の ギザギザを消す
+const WARM_DELAY_SEC := 1.5      # 部屋を開いてから 戦いの温め(battle_warm.gd)を始めるまで。部屋が出る動きの間は 重い組み立てをしない
 const SOFT_RENDER_MAX_H := 480    # GPU が使えず CPU で描いているとき(Gfx.software_gpu)の縦の上限。MSAA も切る
 const SATURATION := 1.0           # 全体の あざやかさ(1 = そのまま。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
 const VIGNETTE := 0.0             # 四すみの暗さ(0 = なし。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)

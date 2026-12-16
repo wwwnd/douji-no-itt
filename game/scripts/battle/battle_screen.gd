@@ -17,12 +17,9 @@ signal menu_requested
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const NetData := preload("res://net/net_data.gd")
-const EnemyAI := preload("res://rules/enemy_ai.gd")
 const PIXEL_SHADER := preload("res://shaders/battle_pixel.gdshader")
 const BC := preload("res://scripts/battle/board_config.gd")
 
-const DIR_NAME := {Vector2i.UP: "上", Vector2i.DOWN: "下", Vector2i.LEFT: "左", Vector2i.RIGHT: "右"}
-const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const Layout := preload("res://scripts/battle/battle_layout.gd")
 const Hud := preload("res://scripts/battle/battle_hud.gd")
 const Events := preload("res://scripts/battle/battle_events.gd")
@@ -35,6 +32,7 @@ const Lanterns := Widgets.Lanterns
 const CardTop := Widgets.CardTop
 const TarotCard := Widgets.TarotCard
 const HitEdge := Widgets.HitEdge
+const TurnPicks := preload("res://scripts/battle/turn_picks.gd")
 const WorldUiScript := preload("res://scripts/battle/battle_world_ui.gd")
 const WorldUi := WorldUiScript.WorldUi
 
@@ -46,8 +44,7 @@ var turn_seconds := float(Data.TURN_SECONDS)   # この部屋の 1 ターンの�
 var seconds_left := float(Data.TURN_SECONDS)
 var decided := [false, false]
 var busy := false          # できごとを見せている間
-var plays := []            # 選んだカード [{card, dir?, target?, idx}](idx = 手札の何枚目)
-var pending := {}          # 向き・ねらいを待っているカード {card, idx, need: "dir"/"target"/"shift_dir", target?}
+var picks := TurnPicks.new()   # このターンに選んでいる札(選ぶ決まりは turn_picks.gd)
 var partner_n := 0         # 相棒が選んでいる枚数(札は見えない)
 var auto := false          # 自動の手(試し)
 var auto_lose := false     # 自動の手を「わざと負ける」に(--lose)
@@ -137,7 +134,7 @@ func _ready() -> void:
 
 ## 戦いを始める。msg = サーバーの "start" か "state"
 func start(n, my_seat: int, msg: Dictionary) -> void:
-	net = n; seat = my_seat
+	net = n; seat = my_seat; picks.seat = my_seat
 	_queue = msg.get("_queue", [])
 	_apply_state_msg(msg)
 	board.intro()            # マスが下から上がる・人形が立つ
@@ -191,7 +188,7 @@ func _process(dt: float) -> void:
 		_use_text_size(); T.refont(self); _layout(); _refresh()
 	if _strong_marks != bool(Gfx.settings.get("strong_marks", false)):      # 設定「予告の模様を濃く」はすぐ盤に
 		_strong_marks = not _strong_marks; _refresh()
-	var want := 1.0 if not pending.is_empty() and can_choose() else 0.0
+	var want := 1.0 if not picks.pending.is_empty() and can_choose() else 0.0
 	if not is_equal_approx(_fan_k, want):
 		_fan_k = want if reduce_motion() else move_toward(_fan_k, want, dt / 0.15)
 		_layout_fan()
@@ -266,13 +263,14 @@ func _handle(msg: Dictionary) -> void:
 
 func _apply_state_msg(msg: Dictionary) -> void:
 	state = msg["state"]
+	picks.state = state
 	for e in state["enemies"]:     # ツムギには予告のマスが来ない(見えない = 空)
 		if not e.has("intent"): e["intent"] = []
 	turn = int(msg.get("turn", state.get("turn", 1)))
 	turn_seconds = float(msg.get("turn_seconds", turn_seconds))
 	seconds_left = float(msg.get("seconds_left", turn_seconds))
 	decided = msg.get("decided", [false, false]).duplicate()
-	plays.clear(); pending.clear(); partner_n = 0
+	picks.clear(); partner_n = 0
 	_warned = -1; _ticked = -1
 	if board.set_state(state): _layout()     # 敵の頭の高さが分かったら盤を置き直す(奥の敵が見切れない)
 	_refresh()
@@ -286,92 +284,23 @@ func _me() -> Dictionary:
 func can_choose() -> bool:
 	return net != null and not busy and not (new_layer != null and new_layer.visible) and state.get("result", "") == "" and not decided[seat] and _me()["hp"] > 0
 
-func _energy_left() -> int:
-	var e: int = _me()["energy"]
-	for p in plays: e -= Data.card(p["card"])["cost"]
-	if not pending.is_empty(): e -= Data.card(pending["card"])["cost"]
-	return e
-
-func _used(i: int) -> bool:
-	if not pending.is_empty() and pending["idx"] == i: return true
-	for p in plays: if p["idx"] == i: return true
-	return false
-
-## 手札の何枚目 → 選んだ順(1 から)
-func _order() -> Dictionary:
-	var order := {}
-	for n in plays.size(): order[plays[n]["idx"]] = n + 1
-	if not pending.is_empty(): order[pending["idx"]] = plays.size() + 1
-	return order
-
 func tap_card(i: int) -> void:
 	if _long_fired:
 		_long_fired = false; return
 	if not can_choose(): return
-	var hand: Array = _me()["hand"]
-	if i >= hand.size(): return
-	if not pending.is_empty() and pending["idx"] == i:
-		pending.clear()                     # もう一度で外す
-		Sfx.play(self, "card_unselect")
-	elif _used(i):
-		for k in plays.size():
-			if plays[k]["idx"] == i: plays.remove_at(k); break
-		Sfx.play(self, "card_unselect")
-	else:
-		pending.clear()                     # ほかのカードの向き待ちはやめる
-		var card: String = hand[i]
-		if _energy_left() < Data.card(card)["cost"]: return
-		var kind: String = Data.card(card)["kind"]
-		var p := {"card": card, "idx": i}
-		match kind:
-			"move": pending = {"card": card, "idx": i, "need": "dir"}
-			"attack", "shift":
-				var alive := _alive_enemies()
-				if alive.size() == 1:
-					p["target"] = alive[0]
-					if kind == "shift": pending = {"card": card, "idx": i, "need": "shift_dir", "target": alive[0]}
-				elif alive.size() > 1:
-					pending = {"card": card, "idx": i, "need": "target"}
-				else: return
-		if pending.is_empty(): plays.append(p)
-		Sfx.play(self, "card_select")
+	var snd := picks.pick_card(i)
+	if snd == "": return
+	Sfx.play(self, snd)
 	_changed()
 
 func tap_tile(t: Vector2i) -> void:
-	if not can_choose() or pending.is_empty(): return
-	var choices := _choices()
-	if not choices.has(t):
-		# ずらすの向きを待つあいだに ほかの敵を押したら、その敵に選び直す(作者 2026-12-15「戻すを押すまで選び直せない」)
-		var other := _enemy_at(t)
-		if pending["need"] == "shift_dir" and other >= 0 and other != int(pending["target"]) and _alive_enemies().has(other):
-			pending["target"] = other
-			Sfx.play(self, "ui_tap")
-			_changed()
-		return
-	match pending["need"]:
-		"dir":
-			plays.append({"card": pending["card"], "idx": pending["idx"], "dir": t - _planned_pos(seat, plays)})
-			pending.clear()
-		"target":
-			var k := _enemy_at(t)
-			if Data.card(pending["card"])["kind"] == "shift":
-				pending["need"] = "shift_dir"; pending["target"] = k
-			else:
-				plays.append({"card": pending["card"], "idx": pending["idx"], "target": k})
-				pending.clear()
-		"shift_dir":
-			var c := _intent_center(pending["target"])
-			plays.append({"card": pending["card"], "idx": pending["idx"], "target": pending["target"], "dir": t - c})
-			pending.clear()
+	if not can_choose() or not picks.pick_tile(t): return
 	Sfx.play(self, "ui_tap")
 	_changed()
 
 ## ↶ 戻す:選びかけの札をやめる → なければ最後に選んだ札を 1 つ戻す
 func press_undo() -> void:
-	if not can_choose(): return
-	if pending.is_empty() and plays.is_empty(): return
-	if not pending.is_empty(): pending.clear()
-	elif not plays.is_empty(): plays.pop_back()
+	if not can_choose() or not picks.undo(): return
 	Sfx.play(self, "ui_back")
 	_changed()
 
@@ -386,71 +315,17 @@ func press_decide() -> void:
 			_changed()
 		return
 	if not can_choose(): return
-	pending.clear()
-	net.send_plays(turn, _wire_plays(plays))
+	picks.pending.clear()
+	net.send_plays(turn, picks.wire())
 	decided[seat] = true
 	Sfx.play(self, "card_decide")
-	_log("決定した(%d 枚)" % plays.size())
+	_log("決定した(%d 枚)" % picks.plays.size())
 	_refresh()
 
 ## 相棒には「選んでいる」ことと枚数だけ送る(札は見せない)
 func _changed() -> void:
-	if net: net.send_preview(plays.size() + (0 if pending.is_empty() else 1))
+	if net: net.send_preview(picks.count())
 	_refresh()
-
-static func _wire_plays(ps: Array) -> Array:
-	var out := []
-	for p in ps:
-		var w := {"card": p["card"]}
-		if p.has("dir"): w["dir"] = p["dir"]
-		if p.has("target"): w["target"] = p["target"]
-		out.append(w)
-	return out
-
-## いま選べるマス
-func _choices() -> Array:
-	var out := []
-	if pending.is_empty(): return out
-	match pending["need"]:
-		"dir":
-			var pos := _planned_pos(seat, plays)
-			for d in DIRS:
-				var n: Vector2i = pos + d
-				if EnemyAI.inside(n) and _enemy_at(n) < 0: out.append(n)
-		"target":
-			for k in _alive_enemies(): out.append(state["enemies"][k]["pos"])
-		"shift_dir":
-			var c := _intent_center(pending["target"])
-			for d in DIRS:
-				if EnemyAI.inside(c + d): out.append(c + d)
-	return out
-
-func _alive_enemies() -> Array:
-	var out := []
-	for k in state["enemies"].size():
-		if state["enemies"][k]["hp"] > 0: out.append(k)
-	return out
-
-func _enemy_at(t: Vector2i) -> int:
-	return EnemyAI.enemy_at(state, t) if not state.is_empty() else -1
-
-func _intent_center(k: int) -> Vector2i:
-	var tiles: Array = state["enemies"][k]["intent"]
-	if tiles.is_empty(): return state["enemies"][k]["pos"]
-	var s := Vector2.ZERO
-	for t in tiles: s += Vector2(t)
-	s /= tiles.size()
-	return Vector2i(roundi(s.x), roundi(s.y))
-
-## 歩くカードを順に当てたあとの場所(盤の外と敵のマスには入れない)
-func _planned_pos(who: int, ps: Array) -> Vector2i:
-	var pos: Vector2i = state["players"][who]["pos"]
-	for p in ps:
-		if Data.card(p["card"])["kind"] != "move" or not p.has("dir"): continue
-		for k in Data.card(p["card"])["steps"]:
-			var n: Vector2i = pos + p["dir"]
-			if EnemyAI.inside(n) and _enemy_at(n) < 0: pos = n
-	return pos
 
 ## そのマスに立つと敵の一撃で受けるダメージ(予告に入っている敵の合計)。数が見えない(ランタ)なら -1
 func intent_damage_at(t: Vector2i) -> int:
@@ -494,9 +369,9 @@ func _on_view_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var t := board.tile_at(e.position, size)
 		if t.x >= 0: tap_tile(t)
-	elif e is InputEventMouseMotion and not pending.is_empty():     # パソコン:選べるマスに乗ると枠(キーの枠と同じ)
+	elif e is InputEventMouseMotion and not picks.pending.is_empty():     # パソコン:選べるマスに乗ると枠(キーの枠と同じ)
 		var t := board.tile_at(e.position, size)
-		var c := t if _choices().has(t) else Vector2i(-1, -1)
+		var c := t if picks.choices().has(t) else Vector2i(-1, -1)
 		if c != cursor: cursor = c; view.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if c.x >= 0 else Control.CURSOR_ARROW
 	# ホイールは何もしない(盤を回したり近づけたりしない)
 
@@ -504,7 +379,7 @@ func _on_view_input(e: InputEvent) -> void:
 ## 右クリック:選びかけ → 最後の札 の順に 1 つ外す(↶ 戻す と同じ)。札やボタンの上でも効くよう _input で受ける
 func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and is_visible_in_tree():
-		if can_choose() and (not pending.is_empty() or not plays.is_empty()):
+		if can_choose() and (not picks.pending.is_empty() or not picks.plays.is_empty()):
 			press_undo()
 			get_viewport().set_input_as_handled()
 
@@ -524,10 +399,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif k in T.KEYS_CARD or k in T.KEYS_CARD_KP:
 		var i := T.KEYS_CARD.find(k) if k in T.KEYS_CARD else T.KEYS_CARD_KP.find(k)
 		if i < cards.size() and cards[i].visible and not decided[seat]: tap_card(i)
-	elif T.KEYS_DIR.has(k) and not pending.is_empty():
+	elif T.KEYS_DIR.has(k) and not picks.pending.is_empty():
 		move_cursor(T.KEYS_DIR[k])
-	elif k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not pending.is_empty():
-		var ch := _choices()
+	elif k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and not picks.pending.is_empty():
+		var ch := picks.choices()
 		if cursor.x < 0 and ch.size() == 1: cursor = ch[0]
 		if cursor.x >= 0: tap_tile(cursor)
 	elif k in [KEY_ENTER, KEY_KP_ENTER]:
@@ -540,11 +415,11 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## キーでマスを動かす:向き・ずらす向きは「もとのマス + 向き」、敵をねらうときは左右(上下)で敵を順に
 func move_cursor(d: Vector2i) -> void:
-	var ch := _choices()
+	var ch := picks.choices()
 	if ch.is_empty(): return
-	match pending["need"]:
+	match picks.pending["need"]:
 		"dir", "shift_dir":
-			var o := _planned_pos(seat, plays) if pending["need"] == "dir" else _intent_center(pending["target"])
+			var o := picks.planned_pos(seat, picks.plays) if picks.pending["need"] == "dir" else picks.intent_center(picks.pending["target"])
 			if ch.has(o + d): cursor = o + d
 		_:
 			var i := ch.find(cursor)
@@ -564,7 +439,7 @@ func _key_hint() -> String:
 	if not Device.pc(): return ""
 	var lines := [tr("1〜5 札"), tr("Enter 決定"), tr("Backspace 戻す"), tr("右クリック 外す"), tr("Esc メニュー")]
 	if state.get("result", "") != "": lines = [tr("Enter %s") % tr(_again_word()), tr("Esc メニュー")]
-	elif not pending.is_empty(): lines = [tr("矢印・WASD マス"), tr("Enter・Space 決める"), tr("Backspace やめる"), tr("Esc メニュー")]
+	elif not picks.pending.is_empty(): lines = [tr("矢印・WASD マス"), tr("Enter・Space 決める"), tr("Backspace やめる"), tr("Esc メニュー")]
 	elif decided[seat]: lines = [tr("Backspace 取り消す"), tr("Esc メニュー")]
 	return "\n".join(lines)
 

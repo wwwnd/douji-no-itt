@@ -24,16 +24,16 @@ static func _auto_step(bs: BattleScreen) -> void:
 		var hand: Array = bs._me()["hand"]
 		var idx := -1
 		for i in hand.size():
-			if hand[i] == p["card"] and not bs._used(i): idx = i; break
+			if hand[i] == p["card"] and not bs.picks.used(i): idx = i; break
 		if idx < 0: continue
 		await _auto_card(bs, idx)
-		if not bs.pending.is_empty() and bs.pending["need"] == "target":
+		if not bs.picks.pending.is_empty() and bs.picks.pending["need"] == "target":
 			await _auto_tile(bs, bs.state["enemies"][p["target"]]["pos"])
-		if not bs.pending.is_empty() and bs.pending["need"] == "dir":
-			await _auto_tile(bs, bs._planned_pos(bs.seat, bs.plays) + p["dir"])
-		if not bs.pending.is_empty() and bs.pending["need"] == "shift_dir":
-			await _auto_tile(bs, bs._intent_center(bs.pending["target"]) + p.get("dir", Vector2i.UP))
-		if not bs.pending.is_empty(): bs.press_undo()
+		if not bs.picks.pending.is_empty() and bs.picks.pending["need"] == "dir":
+			await _auto_tile(bs, bs.picks.planned_pos(bs.seat, bs.picks.plays) + p["dir"])
+		if not bs.picks.pending.is_empty() and bs.picks.pending["need"] == "shift_dir":
+			await _auto_tile(bs, bs.picks.intent_center(bs.picks.pending["target"]) + p.get("dir", Vector2i.UP))
+		if not bs.picks.pending.is_empty(): bs.press_undo()
 	await bs.get_tree().create_timer(bs.auto_delay).timeout
 	if bs.can_choose():
 		if bs.auto_input == "": bs.press_decide()
@@ -46,31 +46,31 @@ static func _auto_step(bs: BattleScreen) -> void:
 ## 自動の手:札を選ぶ(タッチ = 札のまん中をタッチ・キー = 1〜5)。効かなければ関数で代わりに(数える)
 static func _auto_card(bs: BattleScreen, idx: int) -> void:
 	if bs.auto_input == "": bs.tap_card(idx); return
-	var before := bs._order().size() + (0 if bs.pending.is_empty() else 100)
+	var before := bs.picks.order().size() + (0 if bs.picks.pending.is_empty() else 100)
 	if bs.auto_input == "touch": await _send_touch(bs, bs.cards[idx].get_global_rect().get_center())
 	else: await _send_key(bs, T.KEYS_CARD[idx])
-	if bs._order().size() + (0 if bs.pending.is_empty() else 100) == before and bs.can_choose():
+	if bs.picks.order().size() + (0 if bs.picks.pending.is_empty() else 100) == before and bs.can_choose():
 		bs.auto_fallbacks += 1; bs.tap_card(idx)
 
 ## 自動の手:マスを決める(タッチ = マスのまん中・キー = 矢印/WASD で枠を動かして Space)
 static func _auto_tile(bs: BattleScreen, t: Vector2i) -> void:
 	if bs.auto_input == "": _auto_tap(bs, t); return
-	var was := bs.pending.duplicate()
+	var was := bs.picks.pending.duplicate()
 	if bs.auto_input == "touch":
 		await _send_touch(bs, bs.tile_center(t))
 	else:
-		var ch := bs._choices()
+		var ch := bs.picks.choices()
 		for k in ch.size() + 1:
 			if bs.cursor == t: break
-			if bs.pending["need"] == "target":
+			if bs.picks.pending["need"] == "target":
 				await _send_key(bs, KEY_D)
 			else:
-				var o := bs._planned_pos(bs.seat, bs.plays) if bs.pending["need"] == "dir" else bs._intent_center(bs.pending["target"])
+				var o := bs.picks.planned_pos(bs.seat, bs.picks.plays) if bs.picks.pending["need"] == "dir" else bs.picks.intent_center(bs.picks.pending["target"])
 				var d := t - o
 				await _send_key(bs, {Vector2i.UP: KEY_W, Vector2i.DOWN: KEY_S, Vector2i.LEFT: KEY_A, Vector2i.RIGHT: KEY_D}.get(d, KEY_W))
 				break
 		await _send_key(bs, KEY_SPACE)
-	if bs.pending == was and not bs.pending.is_empty():
+	if bs.picks.pending == was and not bs.picks.pending.is_empty():
 		bs.auto_fallbacks += 1; _auto_tap(bs, t)
 
 ## 画面にタッチを 1 回(指を置いて離す)。マウスのまねでボタンと盤に届く(本物のタッチと同じ道)

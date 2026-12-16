@@ -165,7 +165,7 @@ static func _layout_fan(bs: BattleScreen) -> void:
 	var w := csz.x * n + gap * (n - 1)
 	var x := W * 0.5 - w * 0.5
 	bottom = _fan_bottom(bs)
-	var order := bs._order()
+	var order := bs.picks.order()
 	var k := 0
 	for i in bs.cards.size():
 		var b := bs.cards[i]

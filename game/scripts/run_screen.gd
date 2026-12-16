@@ -13,9 +13,7 @@ const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const CD := preload("res://rules/data/chapter_data.gd")
 const FakeInput := preload("res://scripts/fake_input.gd")
-const Run := preload("res://rules/run.gd")
 const LocalNet := preload("res://scripts/battle/local_net.gd")
-const NetData := preload("res://net/net_data.gd")
 const KD := preload("res://rules/data/keepsake_data.gd")
 
 const KIND_LABEL := {"battle": "戦い", "elite": "強い敵", "treasure": "宝", "event": "ふしぎ", "shop": "店", "rest": "休む", "boss": "ボス"}

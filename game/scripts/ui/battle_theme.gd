@@ -42,7 +42,6 @@ const FS_HEAD_PT := 17.0         # 見出し
 const FS_CARD_NAME_PT := 17.0    # 札の名前(64 pt の札に 3 字。字の大きさ「大」でも FS_CARD_NAME_MAX_PT まで)
 const FS_CARD_NAME_MAX_PT := 18.5
 const FS_BIG_PT := 26.0          # 大きな数字(あいことば・残り秒)
-const FS_RESULT_PT := 40.0       # 勝ち負け
 
 # ---- 戦いの画面の置き方(pt)— 案 2「タロットの扇」(docs/設計図/画面とボタン.md) ----
 const HUD_TOP_PT := 6.0          # 上の帯(自分・残り秒・相棒)の上のすき間
@@ -90,7 +89,6 @@ const FAN_PICK_DROP_PT := 46.0   # マスを選ぶあいだ扇を下げる(手�
 const FAN_PICK_ALPHA := 0.6      # そのときの扇のうすさ
 const FAN_WAIT_ALPHA := 0.45     # 決定のあと残りの手札のうすさ(押せない)
 const KIND_ICON_PT := 14.0       # 札の種類の印(足あと・ランタン・光の線・針)
-const COST_DOT_PT := 16.0        # 札の左上の力の丸
 const DECIDE_PT := Vector2(80, 56)     # 右下のはし。決めたあとは「取り消す」
 const SIDE_BTN_PT := 48.0        # 左下(↶ 戻す・山札)
 const MENU_BTN_PT := Vector2(64, 48)   # 右上のメニュー
@@ -98,7 +96,6 @@ const FLOAT_RISE_PT := 22.0      # 数字が浮かぶ高さ
 const FS_FLOAT_PT := 22.0        # 頭の上のダメージの数
 const THREAD_DOT_PT := 2.0       # 点線の糸:点の大きさと間(pt)
 const THREAD_GAP_PT := 4.0
-const ENEMY_TAG_PT := Vector2(40, 16)      # 敵の頭の上の HP の札
 const INTENT_MARK_PT := 13.0     # 予告のマスに置く敵の形の印(色覚:色でなく形で分ける)
 const INTENT_MARK_AT := Vector3(0.27, 0.0, 0.28)   # 印を置く所(マスのまん中から。右手前のすみ:立つ人形・敵の顔に重ねない。左手前は受けるダメージの札)
 const HIT_EDGE_FRAC := 0.08      # 自分が受けたとき:画面のふちの幅(画面に対して)
@@ -122,8 +119,6 @@ const KEYS_DIR := {KEY_UP: Vector2i.UP, KEY_W: Vector2i.UP, KEY_DOWN: Vector2i.D
 
 ## 字の大きさの設定(Gfx.settings.text_size)。小 = いまの大きさ。中・大 は字だけを大きくする
 const TEXT_SIZES := {"small": 1.0, "mid": 1.15, "large": 1.3}
-const TEXT_SIZE_ORDER := ["small", "mid", "large"]
-const TEXT_SIZE_NAMES := {"small": "小", "mid": "中", "large": "大"}
 static var font_scale := 1.0
 
 static func use_text_size(key: String) -> void:
@@ -310,11 +305,9 @@ const KIND_ICON := {"move": "foot", "guard": "lantern", "shift": "rays", "attack
 const INTENT_SHAPE := ["circle", "grid"]
 ## 敵の種類ごとの形の印(rules/data の ENEMIES の shape):丸・四角・三角・ひし形・星・六角。中の線は mark(しま/格子)
 const SHAPES := ["circle", "square", "triangle", "diamond", "star", "hex"]
-const INTENT_SHAPE_NAME := ["●/", "#"]
 
 # ---- 地図・ごほうび・休む・店・ふしぎの画面(scripts/run_screen.gd) ----
 const MAP_NODE_PT := Vector2(64, 70)      # 地図のマス(タロットの小さな札。押せる物 44 pt 以上)
-const MAP_GAP_PT := 22.0                  # 地図の列のすき間(線を引く所)
 const OFFER_CARD_PT := Vector2(132, 176)  # ごほうび・店の札
 const OFFER_GAP_PT := 14.0
 const OFFER_SLOT_PT := Vector2(176, 260)  # ごほうび・店の札 1 枚の場所(上に手札と同じ札の顔・下に名前と説明・値段)の いちばん大きい

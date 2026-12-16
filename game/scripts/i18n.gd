@@ -10,39 +10,16 @@ class_name I18n
 const Cfg := preload("res://boot/opening_config.gd")
 const Run := preload("res://scripts/i18n_run.gd")     # 章・札・敵などの英語
 const LANGS := ["en", "ja"]
-const LANG_NAMES := {"en": "English", "ja": "日本語"}
 
 const EN := {
-	# ---- 操作の名前・キーの名前 ----
-	"前へ": "Forward", "後ろへ": "Back", "左へ": "Left", "右へ": "Right",
-	"ジャンプ": "Jump", "調べる": "Interact",
-	"左クリック": "Left Click", "右クリック": "Right Click", "ホイールクリック": "Wheel Click",
-	"ホイール上": "Wheel Up", "ホイール下": "Wheel Down", "マウス %d": "Mouse %d", "キー %d": "Key %d", "(なし)": "(none)",
 	# ---- メニュー(設定の窓) ----
 	"メニュー": "Menu", "設定": "Settings",
-	"表示": "Display", "操作": "Controls",
-	"ゲームに戻る(Esc)": "Resume (Esc)", "閉じる(Esc)": "Close (Esc)",
 	"タイトルに戻る": "Title Screen", "ゲームを終わる": "Quit Game",
 	"はい": "Yes", "いいえ": "No",
-	"タイトルに戻りますか?\nいまの場所を自動で保存します。": "Return to the title screen?\nYour progress is saved here.",
-	"ゲームを終わりますか?\nいまの場所を保存し、次はここから。": "Quit the game?\nYour progress is saved. You will resume here.",
+	"タイトルに戻りますか?\n(テスト版のため保存機能は未実装)": "Return to the title screen?\n(Saving is not available in this test version.)",
+	"ゲームを終わりますか?\n(テスト版のため保存機能は未実装)": "Quit the game?\n(Saving is not available in this test version.)",
 	"言語": "Language",
-	"画質": "Quality",
-	"低": "Low", "中": "Medium", "高": "High", "最高": "Ultra",
-	"軽さを優先。": "Lightest. For slower PCs.",
-	"ふつうの PC 向け。": "Balanced.",
-	"きれいさ優先(はじめの値)。": "Sharp and smooth. Default.",
-	"いちばんきれい。とても重い。": "Best image. Very heavy.",
-	"全画面": "Fullscreen",
-	"垂直同期": "V-Sync",
-	"画質を「%s」にしました": "Quality: %s",
-	"はじめの割り当てに戻す": "Reset to Default", "はじめの割り当てに戻しました": "Controls reset",
-	"キーを押す…": "Press a key…",
-	"「%s」:キーかマウスのボタンを押す(Esc でやめる)": "%s: press a key or mouse button (Esc to cancel)",
-	"やめました": "Cancelled",
-	"「%s」を %s に。「%s」は %s に": "%s → %s.  %s → %s",
-	"「%s」を %s に": "%s → %s",
-	# ---- サンプルのゲーム画面(scripts/main.gd。自分のゲームに置きかえたら消す) ----
+	"中": "Medium",
 	# ---- 部屋の画面(scripts/room_screen.gd) ----
 	"ふたりで あそぶ": "Play Together", "部屋を作る": "Create Room", "あいことばで入る": "Join with Code",
 	"あいことばを入れる": "Enter Code", "消す": "Del", "入る": "Join", "もどる": "Back", "やめる": "Cancel", "タイトルへ": "Title",
@@ -155,11 +132,6 @@ static func setup() -> void:
 	_t_en = t; _t_ja = j
 
 ## 自分のゲームの字を足す({日本語: 英語})。ゲームの画面の _ready のはじめに呼ぶ(何回呼んでもよい)
-static func add_words(en_by_ja: Dictionary) -> void:
-	setup()
-	for k in en_by_ja.keys():
-		_t_en.add_message(k, en_by_ja[k]); _t_ja.add_message(k, k)
-
 static func set_lang(lang: String) -> void:
 	setup()
 	TranslationServer.set_locale(lang if lang in LANGS else "en")

@@ -9,10 +9,6 @@ class_name BoardView
 const EnemyAI := preload("res://rules/enemy_ai.gd")
 const C := preload("res://scripts/battle/board_config.gd")
 const Data := preload("res://rules/data/battle_data.gd")
-const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
-const MARK_SHADER := preload("res://shaders/tile_mark.gdshader")
-const SOFT_SHADER := preload("res://shaders/board_soft.gdshader")
-const EDGE_SHADER := preload("res://shaders/board_edge.gdshader")
 const Anim := preload("res://scripts/battle/board_anim.gd")
 const Build := preload("res://scripts/battle/board_build.gd")
 
@@ -25,7 +21,6 @@ var _altar_mat: ShaderMaterial
 var _lamp: OmniLight3D
 var _halo: MeshInstance3D
 var _lamp_k := 1.0                # ランタンの明るさ(負けると小さく)
-var _wave := 0.0; var _wave_len := 1.0; var _wave_from := 1.0; var _wave_to := 1.0
 var _kick := 0.0
 var _last_down := Vector2i(2, 2)   # 最後にたおした敵のマス(色がもどる所)
 var _marks := {}                  # Vector2i → MeshInstance3D

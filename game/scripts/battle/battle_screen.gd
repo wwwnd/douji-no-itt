@@ -16,10 +16,8 @@ signal menu_requested
 
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
-const Setup := preload("res://rules/battle_setup.gd")
 const NetData := preload("res://net/net_data.gd")
 const EnemyAI := preload("res://rules/enemy_ai.gd")
-const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 const PIXEL_SHADER := preload("res://shaders/battle_pixel.gdshader")
 const BC := preload("res://scripts/battle/board_config.gd")
 

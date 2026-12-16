@@ -7,14 +7,6 @@ class_name Gfx
 
 const PATH := "user://graphics.json"
 const VERSION := 1             # 設定のファイルの形の版(SaveFile。変えたら _migrate に 1 段足す)
-const TIER_ORDER := ["low", "mid", "high", "ultra"]
-const TIER_NAMES := {"low": "低", "mid": "中", "high": "高", "ultra": "最高"}
-const TIER_NOTES := {      # 短い 1 行だけ(説明しすぎない)
-	"low": "軽さを優先。",
-	"mid": "ふつうの PC 向け。",
-	"high": "きれいさ優先(はじめの値)。",
-	"ultra": "いちばんきれい。とても重い。",
-}
 const TIERS := {
 	"low":   {"scale": 0.75, "msaa": Viewport.MSAA_DISABLED, "fxaa": true,  "taa": false, "aniso": Viewport.ANISOTROPY_4X,
 			  "shadow": 2048, "soft": RenderingServer.SHADOW_QUALITY_HARD, "ssao": false, "ssao_q": RenderingServer.ENV_SSAO_QUALITY_LOW, "ssil": false},

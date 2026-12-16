@@ -21,7 +21,6 @@ const ITEMS := {
 
 # 部屋の飾る所(置く順 = 新しい品が入る順)。画面の上の場所は scripts/ui/battle_theme.gd の NEST_SPOTS
 const SPOTS := ["shelf_l", "shelf_r", "window", "desk", "floor_l", "floor_r"]
-const SPOT_NAMES := {"shelf_l": "棚の左", "shelf_r": "棚の右", "window": "窓辺", "desk": "机の上", "floor_l": "床の左", "floor_r": "床の右"}
 
 # はじめの話(1 章のはじめの地図に入るとき。scripts/ui/prologue.gd)
 const PROLOGUE := [

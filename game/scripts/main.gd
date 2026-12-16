@@ -1,13 +1,12 @@
 extends Control
 ## ゲームの本体の入口(タイトルの「部屋を作る」「部屋に入る」・招待のリンクで来る。RoomScreen.launch)。部屋の画面(scripts/room_screen.gd)→ 章の地図(scripts/run_screen.gd)⇄ 戦いの画面(scripts/battle/battle_screen.gd)
 ## → 勝ち負け →「次へ」(ごほうび・地図)/「もう一度」(章のはじめから)・「タイトルへ」でタイトル。相棒が出たら知らせてタイトル。
-## オープニングとのつなぎで、することは 4 つ(テンプレートの決まり):
+## オープニングとのつなぎで、することは 3 つ(テンプレートの決まり):
 ##  1. Keys.ensure() を最初に呼ぶ(操作の割り当て)。
 ##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)は、部屋の画面のあいだは止めない(作者の決定 2026-12-14:部屋はタイトルの延長。
 ##     背景の 3D の世界・題字・タイトルの曲の上に部屋を出す)。地図・戦いへ幕を閉じるときに fade_out。--local(戦いへ直接)だけ stop_now()。
 ##     題字が部屋の字に重なるので、BootAmbience に title_dock があれば呼ぶ(題字を小さく上へよける・グラフィックの担当が足す)。
-##  3. SaveGame.start_mode("new" / "continue")を見て、始め方を決める(いまは 1 戦だけなので、どちらも部屋の画面から)。
-##  4. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で保存して終わる。
+##  3. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で終わる(続きは 2 人の部屋から。セーブは持たない)。
 ## 試し用の引数:--server=ws://…(つなぐ先)/--auto=create|join|link と --auto-code=ファイル(自動で部屋を作る・入る・リンクで入る・カードを出す。--room=1234 = 招待のリンクのかわり)/
 ##   --auto-quit(勝ち負けが出たら終わる)/--local(通信なしで、手もとのルールと自動の相棒で 1 戦)/--shot=ファイル(勝ち負けで画面を撮る)/--shot-battle=ファイル(戦いの途中の画面)/
 ##   --auto-input=touch|keys(自動の手を、画面へのタッチ・キーボードの入力として送る。クロスプレイの試し)/--device=touch|pc(端末の種類を決め打ち)/
@@ -38,11 +37,10 @@ func _ready() -> void:
 	Gfx.ensure_loaded(); I18n.set_lang(str(Gfx.settings.lang))   # 画面の字を作る前に言葉を決める
 	Gfx.apply(get_tree())                                         # 画質はゲームに入るときに当てる(タイトルでは当てない)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	SaveGame.start_mode = "auto"
 	settings = SettingsPanel.new(); settings.in_game = true; add_child(settings)
 	settings.title_requested.connect(_to_title)
-	settings.quit_requested.connect(_quit)
-	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 でも保存してから終わる
+	settings.quit_requested.connect(get_tree().quit)
+	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 は _notification で終わる
 	print("[device] %s %s" % ["touch" if Device.touch() else "pc", get_viewport().get_visible_rect().size])
 	add_child(NarrowNotice.new())                   # 縦に細い窓・縦持ち:「横長にしてください」
 	_wipe = ScreenWipe.new(); add_child(_wipe)      # はじめは うまった幕から明ける(タイトルの延長のときは幕なし)
@@ -232,11 +230,7 @@ func _battle_done(_action: String) -> void:
 	if run_screen: run_screen.queue_free(); run_screen = null
 	_to_title(note)      # 「タイトルへ」も、相棒が出た・時間切れも タイトルへ(知らせはタイトルに出る。部屋を作る・入るはそこから)
 
-func _save() -> void:
-	SaveGame.write({"version": 1})     # いまは 1 戦だけ(持ちこす物はまだ無い)
-
 func _to_title(note := "") -> void:
-	_save()
 	preload("res://scripts/title.gd").notice = note
 	var amb := _amb()
 	if room and amb and amb.call("is_on"):      # 部屋から:タイトルの延長なので、幕も曲の切りかえもなしで戻る
@@ -250,12 +244,8 @@ func _to_title(note := "") -> void:
 	get_tree().auto_accept_quit = true
 	get_tree().change_scene_to_file("res://title.tscn")
 
-func _quit() -> void:
-	_save()
-	get_tree().quit()
-
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST: _quit()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: get_tree().quit()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("menu"):

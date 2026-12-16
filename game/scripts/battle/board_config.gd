@@ -118,7 +118,6 @@ const ENEMY_STAND_IN := {
 }
 const ENEMY_BIG_SCALE := 1.35    # 代わりの形で出す 2×2 の敵の大きさ(HAKO の将軍は 2×2 の大きさで作ってあるので 1)
 const GEAR_TILE := "gear_tile"   # 2 章の歯車のマス(board_view.set_gear_tiles で 盤のマスと入れかえる)
-const GEAR_TILE_KEY := GEAR_TILE
 const KING_TAIL_KEY := "rat_king_tail"   # 王さまの間の しっぽの結び目(しっぽでつながっている間だけ)
 ## ぜんまい将軍の ねじまき(GLB の中の形の名前と、回す軸の高さ m・HAKO の数字)
 const GENERAL_KEY_PART := "ねじまき"

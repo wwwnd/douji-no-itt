@@ -2,7 +2,7 @@ extends RefCounted
 class_name DollLook
 ## 自分の人形の見た目(部屋の画面で 4 種から選ぶ・0〜3)。user://doll_look.json に人形ごとに覚え、次に部屋を作る・入るときも同じ。
 ## 作った人はランタ(tomoshi)・入った人はツムギ(hariko)なので、人形ごとに分けて持つ。試し(Gfx.no_save)のときは書かない。
-## 形:{"version": 1, "looks": {"tomoshi": 0〜3, "hariko": 0〜3}}(SaveFile)。形を変えたら VERSION を上げ _migrate に 1 段 + tests/test_save.gd。
+## 形:{"version": 1, "looks": {"tomoshi": 0〜3, "hariko": 0〜3}}(SaveFile)。形を変えたら VERSION を上げ _migrate に 1 段。
 
 const PATH := "user://doll_look.json"
 const VERSION := 1

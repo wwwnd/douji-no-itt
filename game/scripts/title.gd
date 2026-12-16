@@ -180,7 +180,7 @@ func _intro(sub: Control) -> void:
 	tw.tween_property(sub, "modulate:a", 1.0, 1.6).set_delay(2.8)
 	tw.tween_property(_sub, "modulate:a", 1.0, 1.6).set_delay(3.2)
 	tw.chain().tween_callback(func():
-		_press_t = 0.0; _waiting_key = true; print("[title] ready"))   # 試しの目印(tools/test_web_perf.sh)
+		_press_t = 0.0; _waiting_key = true; print("[title] ready"))
 	for arg in OS.get_cmdline_user_args():     # 試し用:--title-press=秒 で、その秒数のあとにキーを押したことにする
 		if arg.begins_with("--title-press="):
 			while not _waiting_key: await get_tree().process_frame      # Press Any Key が出てから数える

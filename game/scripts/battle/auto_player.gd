@@ -4,6 +4,7 @@ extends RefCounted
 ## 2 人が同じ敵をねらうので連携になる)→ まだ危なければ守り。札は種類(kind)で見る(強くした札・新しい札も使う)。
 ## lose = true(--lose・負けの画面の試し):わざと負ける。予告のマスへ歩いて入り、守りも攻めもしない。
 ## 見えない物があってよい(席ごとにふるい分けた状態):予告のマスが無いツムギは「ねらわれている(aim)」なら上か下へ歩く。
+## 戦いの外(地図・ごほうび・休む・店・ふしぎ)の選びは pick_step。
 
 const Data := preload("res://rules/data/battle_data.gd")
 const EnemyAI := preload("res://rules/enemy_ai.gd")
@@ -126,3 +127,24 @@ static func _plan_lose(s: Dictionary, p: Dictionary) -> Array:
 			if EnemyAI.inside(n) and not _occupied(s, n) and danger.has(n):
 				return [{"card": c, "dir": d}]
 	return []
+
+## 自動の相棒(と試しの自動の手)の選び。mine = 相棒の選び(地図・ふしぎは合わせる)
+static func pick_step(v: Dictionary, me: int, mine := "") -> String:
+	if v["picks"][me] != null and not (v["phase"] == "map"): return ""
+	match v["phase"]:
+		"map":
+			if mine != "" and mine.is_valid_int(): return mine
+			return str(v["choices"][0]) if not v["choices"].is_empty() else ""
+		"reward": return "card:0" if v["offers"][me] is Array and not v["offers"][me].is_empty() else "skip"
+		"treasure", "chapter_clear": return "ok"
+		"rest":
+			var p: Dictionary = v["players"][me]
+			if p["hp"] * 2 < p["max_hp"] or not p.has("deck"): return "heal"
+			for c in p["deck"]:
+				if Data.has_card(c + Data.UP_MARK) and not c.ends_with(Data.UP_MARK): return "up:" + c
+			return "heal"
+		"shop": return "done"
+		"event":
+			if v.get("event", {}).get("done", false): return "ok"
+			return mine if mine in ["a", "b"] else "a"
+	return ""

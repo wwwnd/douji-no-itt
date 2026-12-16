@@ -7,7 +7,6 @@ extends SceneTree
 const Run = preload("res://rules/run.gd")
 const Rules = preload("res://rules/battle_rules.gd")
 const AutoPlayer = preload("res://scripts/battle/auto_player.gd")
-const LocalNet = preload("res://scripts/battle/local_net.gd")
 const MAX_TURNS := 40
 ## 聞きもらし:1 人が 1 ターン、相棒の声を聞きもらして「予告のマスを知らない」まま決める割合(章ごと。1 章は案内つき・時間なし、2 章は秒あり)。
 ## 自動の 2 人は全部見えるので、そのままだと 人より ずっと強い(試しの道具の数。ルールの数ではない)
@@ -67,7 +66,7 @@ func play_chapter(seed_value: int, chapter: int, run: Dictionary = {}) -> Array:
 					Run.choose(run, i, "done")
 			_:
 				for i in 2:
-					var p := LocalNet.auto_pick(Run.view_for(run, i), i, "a" if run["phase"] == "event" else "")
+					var p := AutoPlayer.pick_step(Run.view_for(run, i), i, "a" if run["phase"] == "event" else "")
 					if p != "": Run.choose(run, i, p)
 	return [false, turns, run]
 

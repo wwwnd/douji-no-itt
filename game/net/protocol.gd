@@ -5,6 +5,8 @@ extends RefCounted
 
 const NetData = preload("res://net/net_data.gd")
 const SeatView = preload("res://rules/seat_view.gd")
+const Run = preload("res://rules/run.gd")
+const Setup = preload("res://rules/battle_setup.gd")
 
 # Godot の値 → JSON にできる値(Vector2i を {"x","y"} に)
 static func to_wire(v):
@@ -89,3 +91,23 @@ static func public_view(state: Dictionary) -> Dictionary:
 		p["draw_count"] = p["draw"].size()
 		p.erase("draw")
 	return v
+
+# ---- 席ごとに送る中身(サーバーも通信なしの試しも、ここで作る。m = rules/match.gd)----
+
+# "start"・"state"・"turn" の中身。時間なしのステージは turn_seconds = 0・seconds_left = 0
+static func state_body(m, seat: int, seconds_left: float, turn_seconds: int) -> Dictionary:
+	var timed := Setup.timed(m.state)
+	return {"state": seat_view(m.state, seat), "turn": m.state["turn"],
+		"seconds_left": maxf(0.0, seconds_left) if timed else 0.0, "turn_seconds": turn_seconds if timed else 0,
+		"decided": m.picks.map(func(x): return x != null)}
+
+# "turn" の中身:解決したターンと、その席に見える出来事
+static func turn_body(m, seat: int, seconds_left: float, turn_seconds: int, resolved: int, events: Array) -> Dictionary:
+	var body := state_body(m, seat, seconds_left, turn_seconds)
+	body["resolved"] = resolved
+	body["events"] = SeatView.events_for(events, seat)
+	return body
+
+# "run" の中身(地図・ごほうびなど)
+static func run_body(m, seat: int) -> Dictionary:
+	return {"run": Run.view_for(m.run, seat)}

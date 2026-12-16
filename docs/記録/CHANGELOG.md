@@ -130,3 +130,4 @@
 - 2026-12-16 プログラマー:勝ち負けの窓と「まって いる」の窓を、同じ部品 scripts/battle/card_dialog.gd(大きな札 + 左下・右下のボタン)にした。
 - 2026-12-16 プログラマー:試し用の物を本物の画面から外した。自動の手は scripts/battle/battle_bot.gd(試しのときだけ足す部品)、引数は scripts/dev_args.gd、撮る・メニューを開くは scripts/dev_driver.gd。テストの道具にしか使っていなかった入力のまね(fake_input・--auto-input)と --auto-again・--auto-quit・--shot などは消した。
 - 2026-12-16 プログラマー:画面をまたいで渡す物(タイトルで押した物・タイトルへの知らせ)を title.gd・room_screen.gd の static から scripts/handoff.gd の 1 か所へ。見た札・見た話の同じ中身 2 つを scripts/ui/seen_list.gd にまとめた。向きの並び DIRS は battle_rules の 1 つを使う。
+- 2026-12-16 プログラマーの指示に「設計の基準」7 行を足した(進み方は 1 か所・決まりと見せ方を分ける・部品は自分の物を持つ・役わりで分ける・渡す物は handoff・試し用は分ける・二重に書かない)。

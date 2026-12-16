@@ -48,7 +48,7 @@ const EN := {
 	"ターン %d": "Turn %d",
 	"力": "Power",
 	"移動": "Move", "守り": "Guard", "ずらす": "Shift", "攻撃": "Attack",
-	"歩く": "Step", "灯す": "Kindle", "照らす": "Shine", "縫う": "Stitch",
+	"足取り": "Footsteps", "灯火の盾": "Lantern Shield", "影はらい": "Shadow Sweep", "針の一撃": "Needle Strike",
 	"ランタ": "Lanta", "ツムギ": "Tsumugi", "影ねずみ": "Shadow Rat", "錆びた兵隊": "Rusty Soldier",
 	"上": "up", "下": "down", "左": "left", "右": "right",
 	"%d マス": "%d tile", "守り %d": "Block %d", "ずらす %d": "Shift %d", "%d ダメージ": "%d damage",

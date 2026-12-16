@@ -119,7 +119,7 @@ class CardTop extends Control:
 				ci.draw_line(o + Vector2(w * 0.12, w * 0.88), o + Vector2(w * 0.82, w * 0.18), c, maxf(2.0, w * 0.12))
 				ci.draw_arc(o + Vector2(w * 0.82, w * 0.18), w * 0.12, 0, TAU, 12, c, maxf(1.5, w * 0.07))
 
-## 手札の効きめのマーク:色のついた形(移動 = 靴・ダメージ = 剣・守り = 盾・回復 = 十字…)を、力のコインと同じく影と厚みで立体に。中に数字
+## 手札の効きめのマーク:色のついた形(移動 = 靴・ダメージ = 剣・守り = 盾・回復 = 十字…)と、その右の数字。札いっぱいに置き、札の左下に描く(CARD_BADGE_*)
 class EffectBadge extends Control:
 	var kind := "move"
 	var num := ""
@@ -141,45 +141,37 @@ class EffectBadge extends Control:
 				pts.append(Vector2(0.5, 0.5) + Vector2.UP.rotated(TAU * i / 16.0) * rr)
 			return pts
 		return SHAPES.get(k, SHAPES["guard"])
-	const MARK_K := {"guard": 0.84, "guard_all": 0.84, "attack": 1.2}   # マークごとの大きさ(盾は大きく見えるので小さく:作者 2026-12-16。細い剣は大きく)
 	static var _tex := {}
-	static func tex(k: String) -> Texture2D:     # ComfyUI で描いた絵(assets/ui/marks/<kind>.png)。無ければ形を描く
+	static func tex(k: String) -> Texture2D:     # マークの絵(assets/ui/marks/<kind>.png。共有フォルダ 2p-game/marks/silhouette/ の sil_final.js から作る)。無ければ形を描く
 		if k == "guard_all": k = "guard"
 		if not _tex.has(k):
 			var p := "res://assets/ui/marks/%s.png" % k
 			_tex[k] = load(p) if ResourceLoader.exists(p) else null
 		return _tex[k]
-	## 左の四角 = マーク、その右 = 数字(ひとまとまり:作者 2026-12-16「マークの右に数字」)
+	## マーク = 札の左下の決まった所にまん中、数字 = その右の決まった所(7 種類とも同じ:作者 2026-12-16「回復のマークにそろえる」)
 	func _draw() -> void:
 		var a := 0.45 if off else 1.0
-		var w := size.y
-		var o := Vector2.ZERO
-		_draw_num(w, a)
+		var w := BattleTheme.px(BattleTheme.CARD_BADGE_PT)
+		var ctr := Vector2(BattleTheme.px(BattleTheme.CARD_BADGE_CX_PT), size.y - BattleTheme.px(BattleTheme.CARD_BADGE_CY_PT))
+		var o := ctr - Vector2(w, w) * 0.5
 		var t := tex(kind)
-		if t != null:
-			var k: float = MARK_K.get(kind, 1.0)
-			o += Vector2(w, w) * (1.0 - k) * 0.5; w *= k
+		if t != null:     # 絵は どのマークも同じ縮尺で、形のまん中が絵のまん中
 			draw_texture_rect(t, Rect2(o + Vector2(w * 0.04, w * 0.07), Vector2(w, w)), false, Color(0, 0, 0, 0.5 * a))   # 落ちる影
 			draw_texture_rect(t, Rect2(o, Vector2(w, w)), false, Color(1, 1, 1, a))
-			return
-		var base: Color = BattleTheme.C_BADGE.get(kind, BattleTheme.C_TEXT_SUB)
-		var pts := PackedVector2Array()
-		for p in shape(kind): pts.append(o + p * w)
-		var mv := func(d: Vector2) -> PackedVector2Array:
-			var q := PackedVector2Array()
-			for p in pts: q.append(p + d)
-			return q
-		draw_colored_polygon(mv.call(Vector2(w * 0.05, w * 0.10)), Color(BattleTheme.C_COIN_SHADOW, BattleTheme.C_COIN_SHADOW.a * a))
-		draw_colored_polygon(mv.call(Vector2(0, w * 0.07)), Color(base.darkened(0.55), a))
-		draw_colored_polygon(pts, Color(base, a))
-		var line := pts.duplicate(); line.append(pts[0])
-		draw_polyline(line, Color(base.darkened(0.35), a), maxf(1.2, w * 0.05), true)
+		else:             # 絵が無いときは線の形
+			var base: Color = BattleTheme.C_BADGE.get(kind, BattleTheme.C_TEXT_SUB)
+			var pts := PackedVector2Array()
+			for p in shape(kind): pts.append(o + p * w)
+			draw_colored_polygon(pts, Color(base, a))
+			var line := pts.duplicate(); line.append(pts[0])
+			draw_polyline(line, Color(BattleTheme.C_INK, a), maxf(1.2, w * 0.06), true)
+		_draw_num(ctr.y, a)
 
-	func _draw_num(h: float, a: float) -> void:
+	func _draw_num(cy: float, a: float) -> void:
 		if num == "": return
 		var f := UiTheme.font_head()
-		var fsz := int(h * BattleTheme.CARD_BADGE_FS * (0.78 if num.length() >= 3 else 1.0))
-		var at := Vector2(h * 0.92, h * 0.5 + fsz * 0.36)
+		var fsz := int(BattleTheme.px(BattleTheme.CARD_BADGE_NUM_PT) * (0.78 if num.length() >= 3 else 1.0))
+		var at := Vector2(BattleTheme.px(BattleTheme.CARD_BADGE_NUM_X_PT), cy + fsz * 0.36)
 		draw_string_outline(f, at, num, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, int(fsz * 0.3), Color(BattleTheme.C_INK, a))
 		draw_string(f, at, num, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(BattleTheme.C_COIN_NUM, a))
 

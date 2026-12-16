@@ -57,11 +57,6 @@ const BOARD_HEAD_TOP_PT := 8.0   # 奥の敵の頭の上の端は ここより�
 const BOARD_HEAD_GAP_PT := 2.0   # 上の帯の物の真下に来る頭は、その物の下から このすき間をあける
 const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
 const CARD_PT := Vector2(64, 86) # 手札 1 枚
-const CARD_DESC_BAND_PT := 19.0  # 札の下の字の帯(絵はこの上まで)
-const CARD_STITCH_SIDE_PT := 7.0 # 札の左右の縫い目の内(下の字をここより内に)
-const CARD_STITCH_BOTTOM_PT := 6.0  # 札の下の縫い目の上(下の字をここより上に)
-const FS_CARD_DESC_PT := 9.5     # 札の下の字(作者 2026-12-15「もう一回り小さく」。11 pt の決まりより小さい)
-const FS_CARD_DESC_MIN_PT := 8.0 # 札の下の字が入らないとき、ここまで小さくする(作者 2026-12-15「下の字が大きい・縫い目に重なる」)
 const CARD_COST_PT := 15.0       # 手札の力の丸の行の高さ(丸は 8 割。作者「もう一回り小さく」)
 const CARD_COIN_R := 0.52          # 上の真ん中の力の丸:半径(行の高さに対して)。コインのように厚みと影をつける(作者 2026-12-15「1 が見にくい・立体的に」)
 const CARD_COIN_THICK := 0.18      # コインの厚み(半径に対して。下にずらした側面)
@@ -74,21 +69,19 @@ const C_COIN_SIDE := Color(0.42, 0.27, 0.12)   # 側面(厚み)
 const C_COIN_LIGHT := Color(1.0, 0.95, 0.80, 0.85)  # 左上の光
 const C_COIN_SHADOW := Color(0.0, 0.0, 0.0, 0.55)   # 札に落ちる影
 const C_COIN_NUM := Color(1.0, 0.98, 0.92)     # 数字(白に近い紙の色。ふちは C_INK)
-const CARD_BADGE_PT := 28.0        # 効きめのマーク(靴・剣・盾・十字…)の大きさ。札の左下、左に少しはみ出し、右に数字を並べてひとまとまりに(作者 2026-12-16)
-const CARD_BADGE_OUT_PT := 8.0     # マークが札の左からはみ出す長さ
-const CARD_BADGE_OVER_PT := 5.0    # マークと数字が下の名前の帯にかかる長さ
-const CARD_BADGE_NUM_W_PT := 22.0  # 数字を書く幅(マークの右)
-const CARD_NAME_LEFT_PT := 12.0    # 下の名前の字の左のはし(マークをよける)
-const CARD_BADGE_FS := 0.62        # マークの右の数字の大きさ(マークの大きさに対して。3 字以上は小さくする)
+const CARD_BADGE_PT := 15.0        # 効きめのマークの絵(assets/ui/marks/<種類>.png)を描く四角。どのマークも同じ縮尺で、形のまん中が絵のまん中(作者 2026-12-16:前の 68%)
+const CARD_BADGE_CX_PT := 9.5      # マークのまん中:札の左はしから(回復のマークが手本。マークも数字も札のふちにかけない)
+const CARD_BADGE_CY_PT := 9.5      # マークのまん中:札の下はしから
+const CARD_BADGE_NUM_X_PT := 16.5  # マークの右の数字の左はし:札の左はしから(7 種類とも同じ位置)
+const CARD_BADGE_NUM_PT := 13.5    # マークの右の数字の大きさ(3 字以上は小さくする)
 const CARD_HOLD_SEC := 0.45        # 札を長押しして説明を出すまでの秒(パソコンは右クリックでも。作者 2026-12-15「長押しでいつでも詳細」)
 const CARD_HOLD_SLIP_PT := 10.0    # 長押しのあいだに指がこれより動いたら取りやめ
-const CARD_GROUP := {"move": "move", "swap": "move", "attack": "attack", "guard": "guard", "guard_all": "guard",
-	"shift": "guard", "clear": "guard", "heal": "heal"}   # 札の 4 つの組(移動・攻撃・守り・回復)。札のまわりの色はこの組で決める
-const CARD_TINT_K := 0.75          # 札のまわり(台の絵)を組の色でうすく染める強さ(0 = 染めない。作者 2026-12-15)
-const C_BADGE := {                 # 効きめのマークの色(作者:移動 = 青・ダメージ = 赤・守り = 黄・回復 = 緑)
-	"move": Color(0.36, 0.58, 0.92), "attack": Color(0.88, 0.26, 0.22), "guard": Color(0.96, 0.78, 0.30),
-	"guard_all": Color(0.96, 0.78, 0.30), "heal": Color(0.36, 0.78, 0.42), "shift": Color(0.66, 0.48, 0.88),
-	"clear": Color(0.98, 0.62, 0.28), "swap": Color(0.36, 0.78, 0.82)}
+const CARD_FRAME_DARK := 0.35      # 札のふち = マークの色を黒に寄せた濃く深い色(作者 2026-12-16。0 = マークと同じ色)
+const C_CARD_FRAME_BASE := Color(0.63, 0.545, 0.40)   # 札の台の絵(ui_card_normal.png)のふちの金の色。これで割って、ふちを ねらいの色に染める
+const C_BADGE := {                 # 効きめのマークの色(作者:移動 = 青・ダメージ = 赤・守り = 黄・回復 = 緑。守りと消すは色相を離す 2026-12-16)
+	"move": Color(0.36, 0.58, 0.92), "attack": Color(0.88, 0.26, 0.22), "guard": Color(0.96, 0.835, 0.30),
+	"guard_all": Color(0.96, 0.835, 0.30), "heal": Color(0.36, 0.78, 0.42), "shift": Color(0.66, 0.48, 0.88),
+	"clear": Color(0.98, 0.525, 0.28), "swap": Color(0.36, 0.78, 0.82)}
 const CARD_GAP_PT := 8.0         # 扇の札どうしの間(押せる物の間 8 pt)
 const CARD_TILT_DEG := 2.0       # 扇:1 枚ずつ傾ける角度
 const CARD_ARC_PT := 1.5         # 扇:まん中から 1 枚はなれるごとに下げる

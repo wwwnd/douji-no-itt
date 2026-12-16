@@ -243,40 +243,28 @@ static func _build_hand(bs: BattleScreen) -> void:
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
 			sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
-		# 札の中:絵は札の上までいっぱい(力の丸は絵の左上に重ねる)・下に効きめの字(縫い目の内)
+		# 札の中:絵は札いっぱい(名前の帯なし:作者 2026-12-16。名前は長押しの説明の窓)・力の丸は上の真ん中・効きめのマークと数字は左下
 		var inset := T.px(3)
 		var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		art.set_anchors_preset(Control.PRESET_FULL_RECT)
-		art.offset_left = inset; art.offset_top = inset; art.offset_right = -inset; art.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
+		art.offset_left = inset; art.offset_top = inset; art.offset_right = -inset; art.offset_bottom = -inset
 		b.add_child(art)
 		var name_l := T.label("", T.FS_CARD_NAME_PT, T.C_TEXT, false)     # 絵の無い札だけ名前の字
 		name_l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT); name_l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT, T.FS_CARD_NAME_MAX_PT))
 		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		name_l.set_anchors_preset(Control.PRESET_FULL_RECT)
-		name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
+		name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -inset
 		b.add_child(name_l)
-		var desc := T.label("", T.FS_CARD_DESC_PT, T.C_TEXT_SUB, false)
-		desc.set_meta("fs_max_pt", T.FS_CARD_DESC_PT); desc.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_DESC_PT, T.FS_CARD_DESC_PT))   # 字の大きさ「大」でも大きくしない(縫い目に重ねない)
-		desc.add_theme_font_override("font", UiTheme.font_head())    # 太字(作者「もう少し太字」)
-		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		desc.clip_text = true
-		desc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		desc.offset_left = T.px(T.CARD_NAME_LEFT_PT); desc.offset_right = -T.px(T.CARD_STITCH_SIDE_PT)   # 左はマークをよける
-		desc.offset_bottom = -T.px(T.CARD_STITCH_BOTTOM_PT); desc.offset_top = -T.px(T.CARD_DESC_BAND_PT)
-		b.add_child(desc)
 		var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力の丸(と選んだ順)だけ
 		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT)
 		b.add_child(top)
-		var badge := Widgets.EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 効きめのマークと数字(札の左下・左に少しはみ出す)
-		badge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-		var bsz := T.px(T.CARD_BADGE_PT)
-		badge.offset_left = -T.px(T.CARD_BADGE_OUT_PT); badge.offset_right = badge.offset_left + bsz + T.px(T.CARD_BADGE_NUM_W_PT)
-		badge.offset_bottom = -T.px(T.CARD_DESC_BAND_PT) + T.px(T.CARD_BADGE_OVER_PT); badge.offset_top = badge.offset_bottom - bsz
+		var badge := Widgets.EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 効きめのマークと数字(札の左下。ふちにかけない)
+		badge.set_anchors_preset(Control.PRESET_FULL_RECT)     # 位置は EffectBadge が札の左下から決める(CARD_BADGE_*)
 		b.add_child(badge)
-		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top); b.set_meta("badge", badge)
+		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("top", top); b.set_meta("badge", badge)
 		b.pressed.connect(bs.tap_card.bind(i))
 		b.gui_input.connect(func(ev: InputEvent): _card_hold(bs, i, ev))   # 長押し(右クリック)で札の説明
 		b.mouse_entered.connect(func(): bs._hover_card = i; _layout_fan(bs))      # パソコン:乗ると少し上がる

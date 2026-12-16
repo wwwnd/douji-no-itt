@@ -53,16 +53,15 @@ static func _refresh(bs: BattleScreen) -> void:
 		var sel := order.has(i)
 		var art: TextureRect = b.get_meta("art")
 		var name_l: Label = b.get_meta("name")
-		var desc: Label = b.get_meta("desc")
 		art.texture = CardArt.of(card)
 		art.visible = art.texture != null
 		name_l.visible = not art.visible     # 絵の無い札だけ名前の字(名前はツールチップと説明の窓に残る)
 		name_l.text = _card_name(bs, card)
-		_fit_desc(desc, _card_name(bs, card))     # 下の帯は札の名前(効きめはマークと数字で:作者 2026-12-15)
 		var badge: Widgets.EffectBadge = b.get_meta("badge")
 		badge.kind = card["kind"]; badge.num = CardText.badge_num(card); badge.queue_redraw()
 		T.set_selected(b, sel)
-		var tint: Color = Color.WHITE.lerp(T.C_BADGE.get(T.CARD_GROUP.get(card["kind"], ""), Color.WHITE), T.CARD_TINT_K)   # 組の色でうすく染める
+		var want: Color = T.C_BADGE.get(card["kind"], T.C_CARD_FRAME_BASE).darkened(T.CARD_FRAME_DARK)   # 札のふち = マークの色の濃く深い色(作者 2026-12-16)
+		var tint := Color(want.r / T.C_CARD_FRAME_BASE.r, want.g / T.C_CARD_FRAME_BASE.g, want.b / T.C_CARD_FRAME_BASE.b)   # 台の絵の金のふちを その色に
 		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var sb := b.get_theme_stylebox(st)
 			if sb is StyleBoxTexture and (sb as StyleBoxTexture).modulate_color != tint:
@@ -71,7 +70,7 @@ static func _refresh(bs: BattleScreen) -> void:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if picking else Control.MOUSE_FILTER_STOP   # 決めたあとも長押しで説明を見られる
 		top.off = b.disabled; badge.off = b.disabled
 		art.modulate = T.C_CARD_ART_OFF if b.disabled else Color.WHITE
-		for l in [name_l, desc]:
+		for l in [name_l]:
 			l.add_theme_color_override("font_color", T.C_TEXT_OFF if b.disabled else (T.C_TEXT_HI if sel else T.C_TEXT))
 		b.modulate.a = _card_alpha(bs)
 		b.tooltip_text = "%s(%s)%s" % [_card_name(bs, card), CardText.kind_name(card), _card_desc(bs, card)]
@@ -245,17 +244,6 @@ static func _danger_text(bs: BattleScreen) -> String:
 		if e.has("aim") and int(e["aim"]) == bs.seat and int(e.get("wait", 0)) <= 0 and not e.get("winding", false):
 			return bs.tr("!敵があなたをねらっている。ランタに安全なマスを聞こう")
 	return ""
-
-## 札の下の字を縫い目の内の幅に収める:まず間の空白を外し、まだ広ければ字を小さく(FS_CARD_DESC_MIN_PT まで)
-static func _fit_desc(l: Label, t: String) -> void:
-	var f: Font = l.get_theme_font("font")
-	var w := l.size.x if l.size.x > 0.0 else T.px(T.CARD_PT.x - T.CARD_STITCH_SIDE_PT * 2)
-	var sz := T.fs_cap(T.FS_CARD_DESC_PT, T.FS_CARD_DESC_PT)
-	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w: t = t.replace(" ", "")
-	var lo := int(T.px(T.FS_CARD_DESC_MIN_PT))
-	while sz > lo and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > w: sz -= 1
-	l.text = t
-	l.add_theme_font_size_override("font_size", sz)
 
 static func _card_desc(bs: BattleScreen, card: Dictionary) -> String:
 	return CardText.short(card)

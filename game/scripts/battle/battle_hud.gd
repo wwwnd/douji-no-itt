@@ -7,7 +7,6 @@ const EnemyAI := preload("res://rules/enemy_ai.gd")
 const DIR_NAME := {Vector2i.UP: "上", Vector2i.DOWN: "下", Vector2i.LEFT: "左", Vector2i.RIGHT: "右"}
 const Widgets := preload("res://scripts/battle/battle_widgets.gd")
 const CardTop := Widgets.CardTop
-const CardArt := preload("res://scripts/ui/card_art.gd")
 
 # ---- 見せる ----
 static func _refresh(bs: BattleScreen) -> void:
@@ -46,32 +45,13 @@ static func _refresh(bs: BattleScreen) -> void:
 		b.visible = i < hand.size()
 		if not b.visible: continue
 		var card: Dictionary = Data.card(hand[i])
-		var top: CardTop = b.get_meta("top")
-		top.kind = card["kind"]; top.cost = card["cost"]; top.order = order.get(i, 0); top.queue_redraw()
-		top.top_mid = true
-		top.lift = T.px(3); b.clip_contents = not top.top_mid    # はみ出す丸を切らない(絵は TextureRect の中で切れる)
 		var sel := order.has(i)
-		var art: TextureRect = b.get_meta("art")
-		var name_l: Label = b.get_meta("name")
-		art.texture = CardArt.of(card)
-		art.visible = art.texture != null
-		name_l.visible = not art.visible     # 絵の無い札だけ名前の字(名前はツールチップと説明の窓に残る)
-		name_l.text = _card_name(bs, card)
-		var badge: Widgets.EffectBadge = b.get_meta("badge")
-		badge.kind = card["kind"]; badge.num = CardText.badge_num(card); badge.queue_redraw()
-		T.set_selected(b, sel)
-		var want: Color = T.C_BADGE.get(card["kind"], T.C_CARD_FRAME_BASE).darkened(T.CARD_FRAME_DARK)   # 札のふち = マークの色の濃く深い色(作者 2026-12-16)
-		var tint := Color(want.r / T.C_CARD_FRAME_BASE.r, want.g / T.C_CARD_FRAME_BASE.g, want.b / T.C_CARD_FRAME_BASE.b)   # 台の絵の金のふちを その色に
-		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			var sb := b.get_theme_stylebox(st)
-			if sb is StyleBoxTexture and (sb as StyleBoxTexture).modulate_color != tint:
-				var d: StyleBoxTexture = sb.duplicate(); d.modulate_color = tint; b.add_theme_stylebox_override(st, d)
 		b.disabled = not bs.can_choose() or (not sel and el < card["cost"])
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if picking else Control.MOUSE_FILTER_STOP   # 決めたあとも長押しで説明を見られる
-		top.off = b.disabled; badge.off = b.disabled
-		art.modulate = T.C_CARD_ART_OFF if b.disabled else Color.WHITE
-		for l in [name_l]:
-			l.add_theme_color_override("font_color", T.C_TEXT_OFF if b.disabled else (T.C_TEXT_HI if sel else T.C_TEXT))
+		T.set_selected(b, sel)     # 台の絵を入れかえてから札を入れる(ふちの色を塗る)
+		Widgets.set_card_face(b, card, _card_name(bs, card), _card_desc(bs, card), b.disabled, sel)
+		var top: CardTop = b.get_meta("top")
+		top.order = order.get(i, 0); top.queue_redraw()
 		b.modulate.a = _card_alpha(bs)
 		b.tooltip_text = "%s(%s)%s" % [_card_name(bs, card), CardText.kind_name(card), _card_desc(bs, card)]
 	bs._layout_fan()

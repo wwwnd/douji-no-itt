@@ -253,10 +253,12 @@ const C_RUN_PAPER_DARK := Color(0.07, 0.06, 0.07)     # 地図・ごほうび・
 const C_RUN_PAPER_LIGHT := Color(0.17, 0.14, 0.11)    # 同じ下地の明るい所(字の差はここではかる)
 const RUN_ART := ["res://assets/ui/run_art/ch1.webp", "res://assets/ui/run_art/ch2.webp"]   # 章の絵(地図・ごほうび・店の下地。1 章 夕ぐれの野原・2 章 ブリキの町)
 const RUN_ART_ASPECT := 1504.0 / 688.0                # 章の絵の横:縦
-const RUN_ART_SHADE := 0.32                            # 章の絵を暗くする(字の差 4.5 を守る)
-const C_RUN_ART_TOP := Color(0.27, 0.24, 0.17)         # 章の絵のいちばん明るい所(夕日 0.84,0.73,0.51 × RUN_ART_SHADE)。字の差はここではかる
-const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.55)  # タイトルの世界の上に部屋を出すときの うす暗さ(字を読めるように)
-const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.78)   # あいことばを打つ・伝えるとき
+const RUN_ART_SHADE := 1.0                             # 章の絵にかける暗さ(1 = そのまま。作者 2026-12-15「何も設定してない初期状態の色合い」「全部そろえて」。字は TEXT_OUTLINE の ふちで読む)
+const C_RUN_ART_TOP := Color(0.84, 0.73, 0.51)         # 章の絵のいちばん明るい所(夕日 × RUN_ART_SHADE)。この上の字は ふち(TEXT_OUTLINE)つき
+const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.0)   # タイトルの世界の上に部屋を出すときの うす暗さ(0 = なし。作者 2026-12-15「何も設定してない初期状態の色合い」「全部そろえて」。字は ふちで読む)
+const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.0)    # あいことばを打つ・伝えるとき(0 = なし。前は 0.78)
+const C_TEXT_OUTLINE := Color(0.03, 0.03, 0.06, 0.95)     # 絵の上に じかに乗る字の ふち(部屋・地図・ごほうび・店など。暗い幕の代わり)
+const TEXT_OUTLINE_PT := 3.0
 
 # ---- 色:押せる物(4 つの見た目:ふつう/乗った/押した/選ばれた/使えない) ----
 const C_BTN := Color(0.17, 0.16, 0.22)
@@ -286,8 +288,8 @@ const C_KIND := {
 
 # ---- 色:盤のマスの印(3D の盤の上。色 + 模様 + 縁) ----
 const C_INTENT := [Color(0.86, 0.30, 0.42), Color(0.95, 0.52, 0.22)]  # 敵 0・1 の予告(模様の向きも敵ごとに変える)
-const INTENT_FILL_A := 0.38
-const INTENT_STRIPE_A := 0.55
+const INTENT_FILL_A := 0.48     # マスを あざやかにしたので 予告も濃く(作者 2026-12-15。前は 0.38)
+const INTENT_STRIPE_A := 0.72   # 同じく(前は 0.55)
 const C_PICK := Color(0.55, 0.85, 0.95)       # タップで選べるマス(縁が太い・模様なし)
 const C_KEY_CURSOR := Color(0.96, 0.90, 0.70) # キー・マウスで選んでいるマスの枠(紙の色・黒い縁をそえる)
 const PICK_FILL_A := 0.22
@@ -315,8 +317,12 @@ const MAP_NODE_PT := Vector2(64, 70)      # 地図のマス(タロットの小�
 const MAP_GAP_PT := 22.0                  # 地図の列のすき間(線を引く所)
 const OFFER_CARD_PT := Vector2(132, 176)  # ごほうび・店の札
 const OFFER_GAP_PT := 14.0
+const OFFER_SLOT_PT := Vector2(176, 260)  # ごほうび・店の札 1 枚の場所(上に手札と同じ札の顔・下に名前と説明・値段)の いちばん大きい
+const OFFER_FACE_K := Vector2(1.0, 1.8)   # ごほうび・店の札の顔は 手札(CARD_PT)の この倍(x = いちばん小さい・y = いちばん大きい)
+const LIST_FACE_K := Vector2(0.75, 1.25)  # 休む・店でけす の札の顔(並ぶ数で小さく)
+const OFFER_TEXT_GAP_PT := 4.0            # 札の顔と下の字のすき間
+const FS_OFFER_NAME_PT := 15.0            # ごほうび・店の札の下の名前(太字)
 const RUN_BTN_PT := Vector2(160, 56)      # 下のボタン(飛ばす・OK・出る など)
-const LIST_BTN_PT := Vector2(124, 52)     # 札の名前のボタン(休む・店でけす)
 const C_MAP_LINE := Color(0.62, 0.56, 0.50)        # 地図のマスをつなぐ線
 const C_MAP_DONE := Color(0.32, 0.30, 0.36)        # 通ったマスの線
 const C_TAG_ME := Color(1.0, 0.80, 0.50)           # 「あなた」の札(地図の選び)
@@ -331,6 +337,7 @@ const C_INK_BAD := Color(0.52, 0.14, 0.12)    # 札の上の悪い知らせ
 const CARD_BORDER_PX := 4
 const BIG_CARD_PT := Vector2(260, 300)        # 大きな札(窓)の大きさの上限
 const BIG_CARD_BAND_PT := 44.0                # 札の下の題の帯
+const NEW_FACE_K := 1.8                       # はじめての札の窓:左にそえる札の顔(手札の この倍・窓の高さまで)
 
 ## 字と下地の組(テストが 4.5:1 以上かをはかる。使えない字は 3:1)
 const CONTRAST_PAIRS := [
@@ -372,6 +379,14 @@ static func label(t: String, size_pt: float, c: Color = C_TEXT, shadow := true) 
 		l.add_theme_constant_override("shadow_offset_x", 2); l.add_theme_constant_override("shadow_offset_y", 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+## root の下の字(Label)に ふちをつける(絵の上に じかに乗る字を読めるように。暗い幕の代わり)
+static func ink_outline(root: Node) -> void:
+	for n in root.get_children():
+		if n is Label:
+			n.add_theme_color_override("font_outline_color", C_TEXT_OUTLINE)
+			n.add_theme_constant_override("outline_size", int(round(px(TEXT_OUTLINE_PT))))
+		ink_outline(n)
 
 static func box(bg: Color, border: Color, w := 2, pad_pt := 6.0) -> StyleBoxFlat:
 	var x := StyleBoxFlat.new(); x.bg_color = bg; x.border_color = border; x.set_border_width_all(w)

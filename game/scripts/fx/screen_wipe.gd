@@ -13,7 +13,6 @@ const REVEAL_SEC := 0.55
 const CALM_SEC := 0.2
 const INK := Color(0.035, 0.03, 0.06)
 const EDGE := Color(1.0, 0.70, 0.38)
-const DOT_PX := 4.0          # 1280 × 720 の基準で 360 ドットの 1 ドット = 2 px。スマホの高解像度では 4 px 前後
 
 var _rect: ColorRect
 var _mat: ShaderMaterial

@@ -93,7 +93,7 @@ func _ready() -> void:
 	_confirm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm.add_child(_confirm_text)
-	_confirm_yes = UiTheme.button("はい"); _confirm_yes.custom_minimum_size = Vector2(150, UiTheme.TAP_H)   # どちらも自動で保存するので赤くしない
+	_confirm_yes = UiTheme.button("はい"); _confirm_yes.custom_minimum_size = Vector2(150, UiTheme.TAP_H)   # どちらも戻れない操作ではないので赤くしない
 	_confirm_yes.pressed.connect(_confirm_ok)
 	_confirm.add_child(_confirm_yes)
 	_confirm_no = UiTheme.button("いいえ"); _confirm_no.custom_minimum_size = Vector2(150, UiTheme.TAP_H)
@@ -150,7 +150,7 @@ func choice_buttons(key: String) -> Dictionary:
 ## ---- 確認 ----
 func _ask(action: String) -> void:
 	_confirm_action = action
-	_confirm_text.text = "タイトルに戻りますか?\nいまの場所を自動で保存します。" if action == "title" else "ゲームを終わりますか?\nいまの場所を保存し、次はここから。"
+	_confirm_text.text = "タイトルに戻りますか?\n(テスト版のため保存機能は未実装)" if action == "title" else "ゲームを終わりますか?\n(テスト版のため保存機能は未実装)"
 	_bottom.visible = false; _confirm.visible = true
 	_confirm_no.grab_focus()      # まちがえて Enter を押しても終わらないように
 

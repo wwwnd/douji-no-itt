@@ -358,7 +358,6 @@ func _go_room(how: String) -> void:
 	if _starting: return
 	_starting = true
 	RoomScreen.launch = how
-	SaveGame.start_mode = "new"
 	Sfx.play(self, "ui_tap")
 	var tw := create_tween().set_parallel(true)
 	for c in [_list, _list_l, _note, _sub, _press]: tw.tween_property(c, "modulate:a", 0.0, 0.25)

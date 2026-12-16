@@ -16,8 +16,8 @@ const EN := {
 	"メニュー": "Menu", "設定": "Settings",
 	"タイトルに戻る": "Title Screen", "ゲームを終わる": "Quit Game",
 	"はい": "Yes", "いいえ": "No",
-	"タイトルに戻りますか?\nいまの場所を自動で保存します。": "Return to the title screen?\nYour progress is saved here.",
-	"ゲームを終わりますか?\nいまの場所を保存し、次はここから。": "Quit the game?\nYour progress is saved. You will resume here.",
+	"タイトルに戻りますか?\n(テスト版のため保存機能は未実装)": "Return to the title screen?\n(Saving is not available in this test version.)",
+	"ゲームを終わりますか?\n(テスト版のため保存機能は未実装)": "Quit the game?\n(Saving is not available in this test version.)",
 	"言語": "Language",
 	"中": "Medium",
 	# ---- 部屋の画面(scripts/room_screen.gd) ----

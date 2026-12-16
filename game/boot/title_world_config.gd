@@ -106,12 +106,35 @@ const PROPS := [
 	# 奥:遠くの塔と枯れ木、地平の本の丘
 	{"key": "far_tower", "pos": Vector3(7.5, 0.0, -17.0), "rot": 0.0, "s": 2.6},
 	{"key": "dead_tree", "pos": Vector3(-6.0, 0.0, -9.5), "rot": 40.0, "s": 2.0},
-	{"key": "dead_tree", "pos": Vector3(-10.5, 0.0, -14.0), "rot": -30.0, "s": 2.6},
+	{"key": "dead_tree", "pos": Vector3(-6.5, 0.0, -15.0), "rot": -30.0, "s": 2.6},
 	{"key": "dead_tree", "pos": Vector3(9.5, 0.0, -11.0), "rot": 100.0, "s": 1.8},
-	{"key": "book_hill", "pos": Vector3(-12.0, -0.4, -20.0), "rot": 10.0, "s": 7.0},
-	{"key": "book_hill", "pos": Vector3(-3.0, -0.8, -24.0), "rot": 60.0, "s": 6.0},
-	{"key": "book_hill", "pos": Vector3(12.0, -0.6, -22.0), "rot": -30.0, "s": 7.5},
-	{"key": "book_hill", "pos": Vector3(4.0, -0.9, -26.0), "rot": 80.0, "s": 5.5},
+	{"key": "book_hill", "pos": Vector3(-25.0, -0.5, -31.0), "rot": 40.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(-18.0, -0.5, -25.0), "rot": 10.0, "s": 6.5},
+	{"key": "book_hill", "pos": Vector3(-12.0, -0.5, -19.0), "rot": 70.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(-2.5, -0.8, -25.0), "rot": 60.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(5.0, -0.9, -26.0), "rot": 80.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(13.0, -0.5, -20.0), "rot": -30.0, "s": 6.5},
+	{"key": "book_hill", "pos": Vector3(20.0, -0.5, -25.0), "rot": -60.0, "s": 6.5},
+	# 足した物(作者 2026-12-16「雰囲気に合う物を足して・ステージの象徴も」):花と草のしげみ・糸の旗・倒れたインク瓶・糸玉
+	{"key": "flower_tuft", "pos": Vector3(-3.6, 0.15, 2.0), "rot": 0.0, "s": 2.25},
+	{"key": "flower_tuft", "pos": Vector3(3.5, 0.15, 1.5), "rot": 70.0, "s": 2.1},
+	{"key": "flower_tuft", "pos": Vector3(-2.4, 0.15, 0.1), "rot": 140.0, "s": 1.95},
+	{"key": "flower_tuft", "pos": Vector3(1.1, 0.15, -1.5), "rot": 200.0, "s": 1.95},
+	{"key": "flower_tuft", "pos": Vector3(5.0, 0.15, 0.9), "rot": 30.0, "s": 2.4},
+	{"key": "flower_tuft", "pos": Vector3(-5.6, 0.15, 0.3), "rot": 260.0, "s": 2.4},
+	{"key": "flower_tuft", "pos": Vector3(2.3, 0.15, 3.7), "rot": 100.0, "s": 1.8},
+	{"key": "flower_tuft", "pos": Vector3(-1.3, 0.15, 4.2), "rot": 310.0, "s": 1.65},
+	{"key": "thread_bunting", "pos": Vector3(0.4, 0.15, -4.4), "rot": 0.0, "s": 1.7},
+	{"key": "thread_bunting", "pos": Vector3(-4.8, 0.15, -5.6), "rot": 25.0, "s": 1.6},
+	{"key": "ink_bottle", "pos": Vector3(4.4, 0.15, 2.0), "rot": -30.0, "s": 1.6},
+	{"key": "yarn_ball", "pos": Vector3(-0.9, 0.15, -0.6), "rot": 20.0, "s": 1.5},
+	# 章の象徴(奥の本の丘の上に大きく。まん中の地平は題字が重なるので 左に 1〜3 章・右に 4〜5 章):
+	# ねずみの王さま・ぜんまい将軍・ひらいた本と月(月夜の図書館)・紙の舟と灯台(雨の運河)・テントと回転木馬(夜のサーカス)。y = 丘のてっぺん(0.41 × 大きさ − 0.5)。向きはカメラの方へ
+	{"key": "rat_king", "pos": Vector3(-25.0, 1.95, -31.0), "rot": 35.0, "s": 3.8},
+	{"key": "wind_general", "pos": Vector3(-18.0, 2.15, -25.0), "rot": 30.0, "s": 1.9},
+	{"key": "symbol_library", "pos": Vector3(-12.0, 1.95, -19.0), "rot": 25.0, "s": 2.6},
+	{"key": "symbol_canal", "pos": Vector3(13.0, 2.15, -20.0), "rot": -25.0, "s": 2.8},
+	{"key": "symbol_circus", "pos": Vector3(20.0, 2.15, -25.0), "rot": -32.0, "s": 3.0},
 ]
 
 # ---- 題字(HAKO の「タイトルの字」= 1 字 1 パーツの GLB)----

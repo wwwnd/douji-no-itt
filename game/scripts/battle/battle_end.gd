@@ -17,32 +17,32 @@ static func _show_result(bs: BattleScreen, r: String) -> void:
 	if not bs.is_inside_tree(): return
 	if first and r in ["win", "lose"]: Bgm.play(bs, r)
 	if first and r == "win" and not Bgm.audible(): Sfx.play(bs, "reward")     # BGM があるときは勝ちの曲が代わり
-	bs.result_layer.visible = true
-	bs.wait_layer.visible = false
+	bs.result_window.visible = true
+	bs.wait_window.visible = false
 	bs.deck_card.visible = false
 	match r:
 		"win":
-			bs.result_card.top.text = "― %s ―" % bs._stage_text()
-			bs.lbl_result.text = bs.tr("勝ち")
-			bs.lbl_result_sub.text = bs.tr("色が少しだけ もどった") + "\n" + _down_text(bs) + "\n" + bs.tr("次へ:ごほうびの札を選ぶ")
+			bs.result_window.card.top.text = "― %s ―" % bs._stage_text()
+			bs.result_window.card.band.text = bs.tr("勝ち")
+			bs.result_window.card.body.text = bs.tr("色が少しだけ もどった") + "\n" + _down_text(bs) + "\n" + bs.tr("次へ:ごほうびの札を選ぶ")
 		"lose":
-			bs.result_card.top.text = "― %s ―" % bs._stage_text()
-			bs.lbl_result.text = bs.tr("夜が きた")
-			bs.lbl_result_sub.text = bs.tr("2 人とも倒れた。\nランタンの火は まだ小さく残っている") + "\n" + _down_text(bs) + "\n" + bs.tr("もう一度:この章のはじめから")
+			bs.result_window.card.top.text = "― %s ―" % bs._stage_text()
+			bs.result_window.card.band.text = bs.tr("夜が きた")
+			bs.result_window.card.body.text = bs.tr("2 人とも倒れた。\nランタンの火は まだ小さく残っている") + "\n" + _down_text(bs) + "\n" + bs.tr("もう一度:この章のはじめから")
 			var m: ShaderMaterial = bs.board.post     # 色があせて夜に(盤の描き方の数字は変えず、明るさの段だけ下げる)
 			if bs.reduce_motion(): m.set_shader_parameter("saturation", 0.2)
 			else: bs.create_tween().tween_method(func(v): m.set_shader_parameter("saturation", v), BC.SATURATION, 0.2, 0.8)
 		_:
-			bs.result_card.top.text = bs.tr("― 糸が きれた ―")
-			bs.lbl_result.text = bs.tr("おしまい")
-			bs.lbl_result_sub.text = bs.tr("相棒がもどらなかった") if bs._closed_why == "partner_timeout" else bs.tr("サーバーとの通信が切れた")
-	bs.result_card.band.add_theme_color_override("font_color", T.C_INK_BAD if r == "lose" else T.C_INK)
-	bs.btn_again.text = bs.tr(bs._again_word())
+			bs.result_window.card.top.text = bs.tr("― 糸が きれた ―")
+			bs.result_window.card.band.text = bs.tr("おしまい")
+			bs.result_window.card.body.text = bs.tr("相棒がもどらなかった") if bs._closed_why == "partner_timeout" else bs.tr("サーバーとの通信が切れた")
+	bs.result_window.card.band.add_theme_color_override("font_color", T.C_INK_BAD if r == "lose" else T.C_INK)
+	bs.result_window.btn_go.text = bs.tr(bs._again_word())
 	if not bs.reduce_motion():
-		bs.result_card.scale = Vector2(0.9, 0.9); bs.result_card.modulate.a = 0.0
-		var tw := bs.result_card.create_tween().set_parallel()
-		tw.tween_property(bs.result_card, "scale", Vector2.ONE, 0.25)
-		tw.tween_property(bs.result_card, "modulate:a", 1.0, 0.25)
+		bs.result_window.card.scale = Vector2(0.9, 0.9); bs.result_window.card.modulate.a = 0.0
+		var tw := bs.result_window.card.create_tween().set_parallel()
+		tw.tween_property(bs.result_window.card, "scale", Vector2.ONE, 0.25)
+		tw.tween_property(bs.result_window.card, "modulate:a", 1.0, 0.25)
 	print("[battle %d] RESULT %s" % [bs.seat, r])
 	bs._refresh()
 
@@ -54,13 +54,13 @@ static func _down_text(bs: BattleScreen) -> String:
 ## 待つ窓(大きな札「まって いる」):わけ + 待つ秒。やめて戻る/まつ
 static func _show_wait(bs: BattleScreen, why: String, sec: float) -> void:
 	bs._wait_until = Time.get_ticks_msec() / 1000.0 + sec
-	bs.wait_card.set_meta("why", why)
-	bs.wait_card.body.text = _wait_text(bs)
-	bs.wait_layer.visible = true
+	bs.wait_window.card.set_meta("why", why)
+	bs.wait_window.card.body.text = _wait_text(bs)
+	bs.wait_window.visible = true
 
 static func _wait_text(bs: BattleScreen) -> String:
 	var left := maxi(0, ceili(bs._wait_until - Time.get_ticks_msec() / 1000.0))
-	return str(bs.wait_card.get_meta("why", "")) + "\n" + bs.tr("あと %d 秒 待ちます。") % left
+	return str(bs.wait_window.card.get_meta("why", "")) + "\n" + bs.tr("あと %d 秒 待ちます。") % left
 
 ## 勝ち負けのあと:次へ/もう一度(相棒も押すと同じ部屋で次の "run":ごほうび か 章のはじめの地図)
 static func press_again(bs: BattleScreen) -> void:
@@ -70,8 +70,8 @@ static func press_again(bs: BattleScreen) -> void:
 	bs.again_sent = true
 	Sfx.play(bs, "ui_tap")
 	bs.net.send_again()
-	bs.btn_again.disabled = true
-	bs.lbl_result_sub.text = bs.tr("相棒を待っている")
+	bs.result_window.btn_go.disabled = true
+	bs.result_window.card.body.text = bs.tr("相棒を待っている")
 	bs._log("%sを押した" % bs._again_word())
 
 static func press_title(bs: BattleScreen) -> void:
@@ -83,8 +83,8 @@ static func press_title(bs: BattleScreen) -> void:
 ## 勝ち負けのあとに相棒が出た・部屋が閉じた → 知らせて部屋の画面へ
 static func _partner_gone(bs: BattleScreen) -> void:
 	bs.leave_note = bs.tr("相棒がタイトルへもどった") if bs._closed_why == "partner_left" else bs.tr("時間が過ぎて部屋が閉じた")
-	bs.lbl_result_sub.text = bs.leave_note
-	bs.btn_again.disabled = true
+	bs.result_window.card.body.text = bs.leave_note
+	bs.result_window.btn_go.disabled = true
 	bs._log(bs.leave_note)
 	if bs.net: bs.net.close()
 	bs.net = null
@@ -110,6 +110,6 @@ static func _wait_open_rejoin(bs: BattleScreen) -> void:
 		bs.net.poll()
 		if bs.net.is_open():
 			bs.net.rejoin(); bs._reconnect_until = -1.0
-			bs.wait_layer.visible = false; bs._wait_until = -1.0
+			bs.wait_window.visible = false; bs._wait_until = -1.0
 			bs._log("つなぎ直した")
 			return

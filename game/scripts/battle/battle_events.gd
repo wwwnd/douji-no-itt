@@ -10,7 +10,7 @@ static func _play_turn(bs: BattleScreen, msg: Dictionary) -> void:
 	if bs.timed() and bs.seconds_left <= 0.5 and not bs.decided[bs.seat] and bs._me()["hp"] > 0:     # 時間切れ:決めていない人は決めた札(なし)で動く
 		bs.banner.modulate.a = 0.0
 		bs.lbl_timer_note.text = bs.tr("時間切れ:決めた札で動く"); bs._timeout_note = T.TIMEOUT_NOTE_SEC
-	bs.plays.clear(); bs.pending.clear(); bs.partner_n = 0
+	bs.picks.clear(); bs.partner_n = 0
 	bs._refresh()
 	Sfx.play(bs, "cards_flip")
 	for ev in msg["events"]:

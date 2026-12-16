@@ -76,9 +76,9 @@ class WorldUi extends Control:
 		var me: Dictionary = s.state["players"][s.seat]
 		# 自分の動く先・ねらう先への点線(ランタンの色)
 		if me["hp"] > 0 and s.seat < s.board.dolls.size():
-			_threads(s.board.dolls[s.seat].position, s.seat, s.plays, BattleTheme.C_ME_THREAD)
+			_threads(s.board.dolls[s.seat].position, s.seat, s.picks.plays, BattleTheme.C_ME_THREAD)
 			# 自分の立つマスが予告なら、受けるダメージの数(数が見えないときは「?」)
-			var goal := s._planned_pos(s.seat, s.plays)
+			var goal := s.picks.planned_pos(s.seat, s.picks.plays)
 			var dmg := s.intent_damage_at(goal)
 			if dmg != 0:
 				var big := BattleTheme.fs(BattleTheme.FS_CONTROL_PT)
@@ -134,7 +134,7 @@ class WorldUi extends Control:
 		var s := screen
 		var sz := s.size
 		var a := s.board.to_screen(from + Vector3(0, 0.6, 0), sz)
-		var goal := s._planned_pos(who, ps)
+		var goal := s.picks.planned_pos(who, ps)
 		if goal != s.state["players"][who]["pos"]:
 			_dotted(a, s.board.to_screen(BoardView.tile_world(goal), sz), c)
 		for p in ps:
@@ -143,7 +143,7 @@ class WorldUi extends Control:
 			if kind == "attack" and p["target"] < s.board.enemies.size():
 				_dotted(a, s.board.to_screen(s.board.enemies[p["target"]].position + Vector3(0, 0.5, 0), sz), c)
 			elif kind == "shift":
-				_dotted(a, s.board.to_screen(BoardView.tile_world(s._intent_center(p["target"])), sz), c)
+				_dotted(a, s.board.to_screen(BoardView.tile_world(s.picks.intent_center(p["target"])), sz), c)
 
 	func _dotted(a: Vector2, b: Vector2, c: Color) -> void:
 		threads += 1

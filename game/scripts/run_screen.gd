@@ -13,7 +13,7 @@ const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const CD := preload("res://rules/data/chapter_data.gd")
 const FakeInput := preload("res://scripts/fake_input.gd")
-const LocalNet := preload("res://scripts/battle/local_net.gd")
+const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 const KD := preload("res://rules/data/keepsake_data.gd")
 
 const KIND_LABEL := {"battle": "戦い", "elite": "強い敵", "treasure": "宝", "event": "ふしぎ", "shop": "店", "rest": "休む", "boss": "ボス"}
@@ -378,7 +378,7 @@ func _auto_step() -> void:
 	await get_tree().create_timer(auto_delay).timeout
 	if net == null or not is_inside_tree(): _auto_busy = false; return
 	var mate = run["picks"][1 - seat]
-	var pick := LocalNet.auto_pick(run, seat, str(mate) if run["phase"] == "map" and mate != null else "")
+	var pick := AutoPlayer.pick_step(run, seat, str(mate) if run["phase"] == "map" and mate != null else "")
 	if run["phase"] == "map" and run["picks"][seat] != null and str(run["picks"][seat]) == pick:
 		_auto_busy = false; return
 	if pick != "":

@@ -17,7 +17,7 @@ static func _refresh(bs: BattleScreen) -> void:
 	bs.lbl_me.text = bs.tr("%s(あなた)") % bs.tr(_doll_name(bs, bs.seat))
 	bs.me_hp.k = float(me["hp"]) / my_max; bs.me_hp.queue_redraw()
 	bs.lbl_me_hp.text = "%d/%d" % [me["hp"], my_max]
-	var el := bs._energy_left()
+	var el := bs.picks.energy_left()
 	bs.lanterns.lit = maxi(el, 0); bs.lanterns.total = Data.ENERGY; bs.lanterns.queue_redraw()
 	bs.lbl_energy.text = "%s %d/%d" % [bs.tr(T.WORD_POWER), maxi(el, 0), Data.ENERGY]
 	bs.lbl_block.text = (bs.tr("守り %d") % me["block"]) if me["block"] > 0 else ""
@@ -32,14 +32,14 @@ static func _refresh(bs: BattleScreen) -> void:
 	_refresh_timer(bs)
 	var h := _hint(bs)
 	bs.lbl_steps.text = h[0]; bs.lbl_hint.text = h[1]
-	if not bs._choices().has(bs.cursor): bs.cursor = Vector2i(-1, -1)
+	if not bs.picks.choices().has(bs.cursor): bs.cursor = Vector2i(-1, -1)
 	bs.lbl_keys.text = bs._key_hint()
 	bs._place_keys()
 	_place_hint(bs)
 	# 手札
 	var hand: Array = me["hand"]
-	var order := bs._order()
-	var picking := not bs.pending.is_empty() and bs.can_choose()
+	var order := bs.picks.order()
+	var picking := not bs.picks.pending.is_empty() and bs.can_choose()
 	for i in bs.cards.size():
 		var b := bs.cards[i]
 		b.visible = i < hand.size()
@@ -59,7 +59,7 @@ static func _refresh(bs: BattleScreen) -> void:
 	bs.btn_decide.disabled = not (bs.can_choose() or (waiting and bs.net != null and bs.net.has_method("send_unselect")))
 	bs.btn_decide.text = bs.tr("取り消す") if waiting else bs.tr("決定")
 	bs.btn_decide.add_theme_font_size_override("font_size", T.fs(T.FS_CONTROL_PT if waiting else T.FS_HEAD_PT))
-	bs.btn_undo.disabled = not bs.can_choose() or (bs.plays.is_empty() and bs.pending.is_empty())
+	bs.btn_undo.disabled = not bs.can_choose() or (bs.picks.plays.is_empty() and bs.picks.pending.is_empty())
 	bs.btn_deck.text = "%d\n%s" % [me.get("draw_count", 0), bs.tr("山札")]
 	if bs.deck_card.visible:
 		var counts := {}
@@ -121,9 +121,9 @@ static func _refresh_marks(bs: BattleScreen) -> void:
 			marks[t]["intent"][bs.mark_of(e)] = true
 	if bs.state["players"][bs.seat]["hp"] > 0: put.call(bs.state["players"][bs.seat]["pos"], "me", true)
 	if not bs.busy:
-		var goal := bs._planned_pos(bs.seat, bs.plays)
+		var goal := bs.picks.planned_pos(bs.seat, bs.picks.plays)
 		if goal != bs.state["players"][bs.seat]["pos"]: put.call(goal, "plan", true)
-		for t in bs._choices(): put.call(t, "pick", true)
+		for t in bs.picks.choices(): put.call(t, "pick", true)
 	bs.board.set_marks(marks)
 
 ## 上の「1 章 3/7」(章の n 番目のマス/ボスまでの数)
@@ -197,15 +197,15 @@ static func _hint(bs: BattleScreen) -> Array:
 	var step := 1
 	var pc := Device.pc()
 	var line := bs.tr("札をクリック(右クリックで外す)") if pc else bs.tr("札をタップ(もう一度で外す)")
-	if not bs.pending.is_empty():
+	if not bs.picks.pending.is_empty():
 		step = 2
-		match bs.pending["need"]:
+		match bs.picks.pending["need"]:
 			"dir": line = bs.tr("動く先:点滅するマスをクリック") if pc else bs.tr("動く先:点滅するマスをタップ")
 			"target": line = bs.tr("ねらう敵:点滅するマスをクリック") if pc else bs.tr("ねらう敵:点滅するマスをタップ")
 			"shift_dir": line = bs.tr("予告をずらす向き:点滅するマスをクリック") if pc else bs.tr("予告をずらす向き:点滅するマスをタップ")
-	elif not bs.plays.is_empty():
+	elif not bs.picks.plays.is_empty():
 		step = 3; line = bs.tr("よければ右下の「決定」")
-	if bs.pending.is_empty():
+	if bs.picks.pending.is_empty():
 		var warn := _danger_text(bs)
 		if warn != "": line = warn + "\n" + line
 	var names := [bs.tr("えらぶ"), bs.tr("マス"), bs.tr("決定")]
@@ -217,7 +217,7 @@ static func _hint(bs: BattleScreen) -> Array:
 ## 自分が ねらわれているときの一言(作者 2026-12-15「自分のいるマスが攻撃されるマスだと最初わからなかった」)
 ## ランタ:動いたあとの自分のマスが予告(攻撃が来るマス)に入っている/ツムギ:ねらう人が自分の敵がいる
 static func _danger_text(bs: BattleScreen) -> String:
-	var pos := bs._planned_pos(bs.seat, bs.plays)
+	var pos := bs.picks.planned_pos(bs.seat, bs.picks.plays)
 	for e in bs.state["enemies"]:
 		if e["hp"] <= 0: continue
 		if (e.get("intent", []) as Array).has(pos): return bs.tr("!あなたは攻撃が来るマスにいる。動くか守ろう")

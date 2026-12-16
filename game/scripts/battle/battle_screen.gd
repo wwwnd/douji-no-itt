@@ -34,6 +34,7 @@ const TarotCard := Widgets.TarotCard
 const HitEdge := Widgets.HitEdge
 const TurnPicks := preload("res://scripts/battle/turn_picks.gd")
 const CardWindow := preload("res://scripts/battle/card_window.gd")
+const CardDialog := preload("res://scripts/battle/card_dialog.gd")
 const WorldUiScript := preload("res://scripts/battle/battle_world_ui.gd")
 const WorldUi := WorldUiScript.WorldUi
 
@@ -92,9 +93,8 @@ var btn_decide: Button; var btn_undo: Button; var btn_deck: Button; var btn_menu
 var deck_card: TarotCard
 var floats: Control
 var hit_edge: HitEdge
-var result_layer: Control; var result_card: TarotCard; var lbl_result: Label; var lbl_result_sub: Label
-var btn_again: Button; var btn_title: Button
-var wait_layer: Control; var wait_card: TarotCard; var btn_wait_leave: Button; var btn_wait_ok: Button
+var result_window: CardDialog   # 勝ち負けの窓(左下 タイトルへ・右下 次へ/もう一度)
+var wait_window: CardDialog     # 「まって いる」の窓(左下 やめて戻る・右下 まつ)
 var _wait_until := -1.0
 var card_window: CardWindow   # 札の説明の窓(はじめての札・長押し。card_window.gd)
 var _banner_tw: Tween
@@ -162,10 +162,10 @@ func press_new_ok() -> void: card_window.press_ok()
 func tappables() -> Array:
 	if card_window.visible:
 		return [card_window.btn_ok]
-	if result_layer.visible:
-		return [btn_again, btn_title]
-	if wait_layer.visible:
-		return [btn_wait_leave, btn_wait_ok]
+	if result_window.visible:
+		return [result_window.btn_go, result_window.btn_back]
+	if wait_window.visible:
+		return wait_window.buttons()
 	var out := []
 	for c in fan_cards(): out.append(c)
 	out.append_array([btn_decide, btn_undo, btn_deck, btn_menu])
@@ -190,8 +190,8 @@ func _process(dt: float) -> void:
 		_layout_fan()
 		for c in cards: c.modulate.a = lerpf(c.modulate.a, _card_alpha(), 1.0) if c.visible else 1.0
 	world.queue_redraw()
-	if _wait_until > 0.0 and wait_layer.visible:
-		wait_card.body.text = _wait_text()
+	if _wait_until > 0.0 and wait_window.visible:
+		wait_window.card.body.text = _wait_text()
 	if net == null: return
 	if not busy and state.get("result", "") == "" and timed():
 		seconds_left = maxf(0.0, seconds_left - dt)
@@ -227,7 +227,7 @@ func _handle(msg: Dictionary) -> void:
 			_apply_state_msg(msg)
 		"again":
 			if msg["seat"] != seat and result_action != "":
-				lbl_result_sub.text = tr("相棒は「%s」を押した") % tr(_again_word())
+				result_window.card.body.text = tr("相棒は「%s」を押した") % tr(_again_word())
 				_log("相棒は「%s」を押した" % _again_word())
 		"turn":
 			_play_turn(msg)
@@ -245,11 +245,11 @@ func _handle(msg: Dictionary) -> void:
 		"partner":
 			if msg["status"] == "left": _show_wait(tr("%s との つながりが切れました。\nつなぎ直すのを待っています…") % tr(_doll_name(1 - seat)), NetData.REJOIN_SECONDS)
 			else:
-				wait_layer.visible = false; _wait_until = -1.0
+				wait_window.visible = false; _wait_until = -1.0
 				_show_banner(tr("相棒がもどった"))
 		"closed":
 			_closed_why = str(msg.get("why", ""))
-			wait_layer.visible = false
+			wait_window.visible = false
 			if result_action in ["win", "lose"]: _partner_gone()
 			else: _show_result("closed")
 		"room":
@@ -386,11 +386,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	if card_window.visible:
 		if k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]: press_new_ok()
 		else: done = false
-	elif result_layer.visible:
-		if k in [KEY_ENTER, KEY_KP_ENTER] and not btn_again.disabled: press_again()
+	elif result_window.visible:
+		if k in [KEY_ENTER, KEY_KP_ENTER] and not result_window.btn_go.disabled: press_again()
 		else: done = false
-	elif wait_layer.visible:
-		if k in [KEY_ENTER, KEY_KP_ENTER]: wait_layer.visible = false
+	elif wait_window.visible:
+		if k in [KEY_ENTER, KEY_KP_ENTER]: wait_window.visible = false
 		else: done = false
 	elif k in T.KEYS_CARD or k in T.KEYS_CARD_KP:
 		var i := T.KEYS_CARD.find(k) if k in T.KEYS_CARD else T.KEYS_CARD_KP.find(k)

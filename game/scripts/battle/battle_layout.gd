@@ -102,19 +102,17 @@ static func _layout(bs: BattleScreen) -> void:
 	bs.hit_edge.position = Vector2.ZERO; bs.hit_edge.size = Vector2(W, H)
 	# 窓(大きな札)と、そのボタン(左下・右下)
 	var rb := Vector2(T.px(T.WINDOW_BTN_PT.x), T.px(T.WINDOW_BTN_PT.y))
-	for L in [bs.result_layer, bs.wait_layer]:
-		L.position = Vector2.ZERO; L.size = Vector2(W, H)
 	var ch := minf(T.px(T.BIG_CARD_PT.y), bottom - rb.y - gap - T.px(16))
 	var cw := minf(T.px(T.BIG_CARD_PT.x), W * 0.4)
-	for c in [bs.result_card, bs.wait_card, bs.deck_card]:
-		c.size = Vector2(cw, ch); c.position = Vector2(W * 0.5 - cw * 0.5, T.px(12)); c.pivot_offset = c.size * 0.5
-	bs.deck_card.position.x = side_px
-	bs.deck_card.size.y = minf(ch, bs.btn_deck.position.y - gap - T.px(12))
-	bs.btn_title.size = rb; bs.btn_title.position = Vector2(side_px, bottom - rb.y)
-	bs.btn_again.size = rb; bs.btn_again.position = Vector2(R - rb.x, bottom - rb.y)
-	bs.card_window.place(Vector2(W, H), Rect2(Vector2(W * 0.5 - cw * 0.5, T.px(12)), Vector2(cw, ch)), gap, Rect2(bs.btn_again.position, rb))
-	bs.btn_wait_leave.size = rb; bs.btn_wait_leave.position = bs.btn_title.position
-	bs.btn_wait_ok.size = rb; bs.btn_wait_ok.position = bs.btn_again.position
+	var card_rect := Rect2(Vector2(W * 0.5 - cw * 0.5, T.px(12)), Vector2(cw, ch))
+	var back_rect := Rect2(Vector2(side_px, bottom - rb.y), rb)
+	var go_rect := Rect2(Vector2(R - rb.x, bottom - rb.y), rb)
+	for d in [bs.result_window, bs.wait_window]: d.place(Vector2(W, H), card_rect, back_rect, go_rect)
+	bs.card_window.place(Vector2(W, H), card_rect, gap, go_rect)
+	var c: Control = bs.deck_card
+	c.size = card_rect.size; c.position = card_rect.position; c.pivot_offset = c.size * 0.5
+	c.position.x = side_px
+	c.size.y = minf(ch, bs.btn_deck.position.y - gap - T.px(12))
 	# パソコン:キーの案内は右下(決定の上)に小さく
 	# (盤は決定の列をよけているので、決定の上の列に 1 行 1 つずつ・下ぞろえ)
 	var kh := T.fs(T.FS_SMALL_PT) * 1.35 * 6.0
@@ -269,32 +267,16 @@ static func _build_deck(bs: BattleScreen) -> void:
 
 ## 相棒の通信が切れた・自分の通信が切れた:大きな札「まって いる」(つなぎ直す・待つ秒)
 static func _build_wait(bs: BattleScreen) -> void:
-	bs.wait_layer = Control.new(); bs.wait_layer.visible = false
-	bs.add_child(bs.wait_layer)
-	var dim := ColorRect.new(); dim.color = T.C_DIM; dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bs.wait_layer.add_child(dim)
-	bs.wait_card = TarotCard.make(bs, "― 糸が きれた ―", "まって いる")
-	bs.wait_layer.add_child(bs.wait_card)
-	bs.btn_wait_leave = T.button("やめて戻る", T.WINDOW_BTN_PT)
-	bs.btn_wait_leave.pressed.connect(bs.press_title)
-	bs.btn_wait_ok = T.button("まつ", T.WINDOW_BTN_PT, true)
-	bs.btn_wait_ok.pressed.connect(func(): bs.wait_layer.visible = false)
-	bs.wait_layer.add_child(bs.btn_wait_leave); bs.wait_layer.add_child(bs.btn_wait_ok)
+	bs.wait_window = BattleScreen.CardDialog.new("― 糸が きれた ―", "まって いる", "やめて戻る", "まつ")
+	bs.wait_window.btn_back.pressed.connect(bs.press_title)
+	bs.wait_window.btn_go.pressed.connect(func(): bs.wait_window.visible = false)
+	bs.add_child(bs.wait_window)
 
 static func _build_result(bs: BattleScreen) -> void:
-	bs.result_layer = Control.new(); bs.result_layer.visible = false
-	bs.add_child(bs.result_layer)
-	var dim := ColorRect.new(); dim.color = T.C_DIM; dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bs.result_layer.add_child(dim)
-	bs.result_card = TarotCard.make(bs, "", "")
-	bs.result_layer.add_child(bs.result_card)
-	bs.lbl_result = bs.result_card.band
-	bs.lbl_result_sub = bs.result_card.body
-	bs.btn_again = T.button("もう一度", T.WINDOW_BTN_PT, true)
-	bs.btn_again.pressed.connect(bs.press_again)
-	bs.btn_title = T.button("タイトルへ", T.WINDOW_BTN_PT)
-	bs.btn_title.pressed.connect(bs.press_title)
-	bs.result_layer.add_child(bs.btn_again); bs.result_layer.add_child(bs.btn_title)
+	bs.result_window = BattleScreen.CardDialog.new("", "", "タイトルへ", "もう一度")
+	bs.result_window.btn_go.pressed.connect(bs.press_again)
+	bs.result_window.btn_back.pressed.connect(bs.press_title)
+	bs.add_child(bs.result_window)
 
 ## 札の説明の窓(はじめての札・長押し。scripts/battle/card_window.gd)
 static func _build_new(bs: BattleScreen) -> void:

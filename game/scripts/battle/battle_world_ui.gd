@@ -1,6 +1,8 @@
 # 戦いの画面の、盤の上の UI(世界の UI)。BattleScreen.WorldUi の名前で使える
 extends RefCounted
 
+const Data := preload("res://rules/data/battle_data.gd")
+
 ## 盤の上の UI(世界の UI):敵の頭の上の HP と次のダメージ(ツムギだけ数・ねらう人・ほつれ。ランタは「?」)/
 ## 予告のマスの敵ごとの形の印(ランタだけ)/自分の立つマスの受けるダメージ/自分の動く先への点線。相棒の札とねらう先は出さない
 class WorldUi extends Control:
@@ -54,7 +56,7 @@ class WorldUi extends Control:
 			var e: Dictionary = es[k]
 			if e["hp"] <= 0 or k >= s.board.enemies.size(): continue
 			var lines := ["HP %d" % e["hp"], s.next_text(e)]
-			if s.state.get("fray", -1) == k: lines.append(tr("ほつれ ×%d") % BattleScreen.Data.FRAY_RATE)
+			if s.state.get("fray", -1) == k: lines.append(tr("ほつれ ×%d") % Data.FRAY_RATE)
 			if s.wind_text(e) != "": lines.append(s.wind_text(e))
 			tag_texts.append(lines)
 			var w := 0.0
@@ -138,7 +140,7 @@ class WorldUi extends Control:
 		if goal != s.state["players"][who]["pos"]:
 			_dotted(a, s.board.to_screen(BoardView.tile_world(goal), sz), c)
 		for p in ps:
-			var kind: String = BattleScreen.Data.card(p["card"])["kind"]
+			var kind: String = Data.card(p["card"])["kind"]
 			if not p.has("target") or not (p["target"] is int) or p["target"] >= s.state["enemies"].size(): continue
 			if kind == "attack" and p["target"] < s.board.enemies.size():
 				_dotted(a, s.board.to_screen(s.board.enemies[p["target"]].position + Vector3(0, 0.5, 0), sz), c)

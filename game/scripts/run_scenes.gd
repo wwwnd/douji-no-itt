@@ -8,6 +8,7 @@ const Run := preload("res://rules/run.gd")
 const RunWidgets := preload("res://scripts/run_widgets.gd")
 const MapNode := RunWidgets.MapNode
 const OfferCard := RunWidgets.OfferCard
+const TarotCard := preload("res://scripts/battle/battle_widgets.gd").TarotCard
 
 # ---- 地図:列ごとに札のマス。2 人が同じマスを押すと進む ----
 static func _build_map(bs: RunScreen, area: Rect2) -> void:
@@ -112,8 +113,8 @@ static func _build_treasure(bs: RunScreen, area: Rect2) -> void:
 		var b := bs._add_bottom("OK", true, bs.send.bind("ok"))
 		bs.buttons.append(b)
 
-static func _big_card(bs: RunScreen, area: Rect2, top: String, band: String, body: String) -> BattleScreen.TarotCard:
-	var c := BattleScreen.TarotCard.make(bs, top, band)
+static func _big_card(bs: RunScreen, area: Rect2, top: String, band: String, body: String) -> TarotCard:
+	var c := TarotCard.make(bs, top, band)
 	c.body.text = body
 	var cw := minf(T.px(T.NEW_CARD_PT.x), area.size.x)
 	var chh := minf(T.px(T.NEW_CARD_PT.y), area.size.y)
@@ -225,7 +226,7 @@ static func _build_event(bs: RunScreen, area: Rect2) -> void:
 	var e: Dictionary = CD.EVENTS[ev["key"]]
 	bs.lbl_phase.text = bs.tr("ふしぎ:2 人が同じ物を選ぶと おそろい のおまけ")
 	var cw := minf(T.px(T.NEW_CARD_PT.x), area.size.x * 0.45)
-	var c := BattleScreen.TarotCard.make(bs, bs.tr("― ふしぎ ―"), bs.tr(e["name"]))
+	var c := TarotCard.make(bs, bs.tr("― ふしぎ ―"), bs.tr(e["name"]))
 	c.size = Vector2(cw, minf(T.px(T.NEW_CARD_PT.y), area.size.y)); c.position = area.position + Vector2(area.size.x * 0.05, 0)
 	bs.content.add_child(c)
 	if ev.get("done", false):

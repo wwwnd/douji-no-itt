@@ -14,19 +14,11 @@ static func _refresh(bs: BattleScreen) -> void:
 	var me: Dictionary = bs._me()
 	var pa: Dictionary = bs.state["players"][1 - bs.seat]
 	var my_max: int = Data.DOLLS[me["doll"]]["hp"]
-	bs.lbl_me.text = bs.tr("%s(あなた)") % bs.tr(_doll_name(bs, bs.seat))
-	bs.me_hp.k = float(me["hp"]) / my_max; bs.me_hp.queue_redraw()
-	bs.lbl_me_hp.text = "%d/%d" % [me["hp"], my_max]
-	var el := bs.picks.energy_left()
-	bs.lanterns.lit = maxi(el, 0); bs.lanterns.total = Data.ENERGY; bs.lanterns.queue_redraw()
-	bs.lbl_energy.text = "%s %d/%d" % [bs.tr(T.WORD_POWER), maxi(el, 0), Data.ENERGY]
-	bs.lbl_block.text = (bs.tr("守り %d") % me["block"]) if me["block"] > 0 else ""
-	bs.lbl_partner.text = bs.tr(_doll_name(bs, 1 - bs.seat))
-	bs.mate_hp.k = float(pa["hp"]) / Data.DOLLS[pa["doll"]]["hp"]; bs.mate_hp.queue_redraw()
-	bs.lbl_mate_hp.text = str(pa["hp"])
-	bs.mate_face.check = bs.decided[1 - bs.seat]; bs.mate_face.queue_redraw()
-	bs.me_face.check = bs.decided[bs.seat]; bs.me_face.queue_redraw()
-	bs.lbl_mate_state.text = "" if bs.state["result"] != "" else (bs.tr("✓ 決めた") if bs.decided[1 - bs.seat] else (bs.tr("選んでいる…") if bs.partner_n > 0 else ""))
+	var el := maxi(bs.picks.energy_left(), 0)
+	bs.me_panel.show_me(bs.tr("%s(あなた)") % bs.tr(_doll_name(bs, bs.seat)), int(me["hp"]), my_max, el, Data.ENERGY,
+		"%s %d/%d" % [bs.tr(T.WORD_POWER), el, Data.ENERGY], (bs.tr("守り %d") % me["block"]) if me["block"] > 0 else "", bs.decided[bs.seat])
+	var mate_state := "" if bs.state["result"] != "" else (bs.tr("✓ 決めた") if bs.decided[1 - bs.seat] else (bs.tr("選んでいる…") if bs.partner_n > 0 else ""))
+	bs.mate_panel.show_mate(bs.tr(_doll_name(bs, 1 - bs.seat)), int(pa["hp"]), int(Data.DOLLS[pa["doll"]]["hp"]), bs.decided[1 - bs.seat], mate_state)
 	bs.lbl_stage.text = _stage_text(bs)
 	_refresh_info(bs)
 	_refresh_timer(bs)

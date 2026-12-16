@@ -3,6 +3,7 @@ extends RefCounted
 
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Widgets := preload("res://scripts/battle/battle_widgets.gd")
+const Data := preload("res://rules/data/battle_data.gd")
 
 # ---- 小さな部品 ----
 
@@ -50,7 +51,7 @@ class MapNode extends Button:
 		var ic := size.x * 0.34
 		var r := Rect2(Vector2(size.x * 0.5 - ic * 0.5, size.y * 0.12), Vector2(ic, ic))
 		var col := BattleTheme.C_TEXT_OFF if (disabled and not here) else BattleTheme.C_TEXT_WARM
-		BattleScreen.CardTop.draw_kind(self, RunScreen.KIND_ICON.get(kind, "rays"), r, col)
+		Widgets.CardTop.draw_kind(self, RunScreen.KIND_ICON.get(kind, "rays"), r, col)
 		if kind in ["elite", "boss"]:
 			draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), BattleTheme.C_TEXT_BAD, false, 3.0 if kind == "boss" else 2.0)
 		if here: draw_rect(Rect2(Vector2.ZERO, size), BattleTheme.C_TAG_ME, false, 4.0)
@@ -66,15 +67,15 @@ class OfferCard extends Button:
 	var _texts: Array[Label] = []
 	## 下の字(名前(種類)・説明・値段)の行:[字, 大きさ pt, 色]
 	static func _rows(card_id: String, body: String, price_text: String, name_pt: float) -> Array:
-		var cd := BattleScreen.Data.card(card_id)
+		var cd := Data.card(card_id)
 		var rows := [["%s(%s)" % [card_name(card_id), CardText.kind_name(cd)], name_pt, T.C_TEXT_HI]]
 		if body != "": rows.append([body, T.FS_SMALL_PT, T.C_TEXT])
 		if price_text != "": rows.append([price_text, T.FS_BODY_PT, T.C_TEXT_WARM])
 		return rows
 
 	static func card_name(card_id: String) -> String:
-		var cd := BattleScreen.Data.card(card_id)
-		return TranslationServer.translate(BattleScreen.Data.CARDS[cd["base"]]["name"]) + (BattleScreen.Data.UP_MARK if card_id.ends_with(BattleScreen.Data.UP_MARK) else "")
+		var cd := Data.card(card_id)
+		return TranslationServer.translate(Data.CARDS[cd["base"]]["name"]) + (Data.UP_MARK if card_id.ends_with(Data.UP_MARK) else "")
 
 	static func _row_label(r: Array, name_pt: float) -> Label:
 		var l := T.label(r[0], r[1], r[2], false)
@@ -112,7 +113,7 @@ class OfferCard extends Button:
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.size = sz
 		b.id = card_id; b.price = price_text
-		var cd := BattleScreen.Data.card(card_id)
+		var cd := Data.card(card_id)
 		b._cd = cd
 		var nm := card_name(card_id)
 		b.tooltip_text = "%s(%s)\n%s" % [nm, CardText.kind_name(cd), CardText.long(cd)]

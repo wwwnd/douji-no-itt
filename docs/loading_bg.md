@@ -16,7 +16,7 @@ RELIQUIAE 版の絵と音の作り方(AI の絵・計算で作る 68 秒の環�
 ## 3D の世界(`BG_MODE = "world"`・いまの設定)
 - 絵の代わりに、HAKO の GLB(`game/assets/3d/`)だけを並べた夕暮れの小さな世界を出す。作るのは `game/boot/title_world.gd`。
 - 置き方の数字(物の場所・地面のマス・カメラのパン・空と霧と光の色・ドットの数・色の段・ディザ)は `game/boot/title_world_config.gd` だけ。
-- 640 × 360 ドット(横は画面の形で広げる)の SubViewport に描き、`title_world.gdshader` で最近点の拡大・空のグラデーション・色あせ・まん中を暗く空ける・ランタンのにじみ・波紋・1 色 COLOR_LEVELS 段(いま 12)に丸める(4×4 ディザは DITHER・いま 0 = なし)にして出す。
+- 窓の大きさ(縦の上限 RENDER_MAX_H)の SubViewport に MSAA 4x で描き、`title_world.gdshader` で なめらかな拡大・空のグラデーション・色あせ・まん中を暗く空ける・ランタンのにじみ・波紋にして出す(ドット絵の加工・色の段・ディザはしない)。
 - 物の陰は `title_world_obj.gdshader`(点の色+4 段の陰)。暖かい光はランタのランタン 1 つだけ(拍で少し明るくなる)。
 - 色は案 A:世界は色あせ、ランタンのまわりと題名のまわりだけ色。ランタンから色の波がゆっくり広がり、題字にも色の波(数字は title_world_config.gd の SAT_NEAR〜TITLE_WAVE_LOW)。
 - 本体から `title_dock(true/false, 秒)` を呼ぶと、題字が小さく上へよける/もどる(部屋の画面など)。

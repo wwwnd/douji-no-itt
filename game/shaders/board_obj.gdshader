@@ -36,9 +36,8 @@ void fragment() {
 	ALBEDO = base * tint;
 	EMISSION = COLOR.rgb * v_glow * glow_gain;
 	if (glow_gain <= 0.0) ALBEDO *= 1.0 - 0.6 * v_glow;
-	// ふちの光:面がカメラから横を向くほど強い。段にして(2 段)ドット絵の陰にそろえる
+	// ふちの光:面がカメラから横を向くほど強い(なめらかに)
 	float f = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), rim_power);
-	f = floor(f * 2.0 + 0.35) / 2.0;
 	EMISSION += rim_color * f;
 	ALBEDO = mix(ALBEDO, hit_color, hit);
 	EMISSION += hit_color * hit * 0.6;

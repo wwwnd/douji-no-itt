@@ -64,7 +64,7 @@ func _init() -> void:
 		_amb = AudioStreamPlayer.new(); _amb.stream = st; _amb.volume_db = -60.0
 		add_child(_amb)
 
-## 3D の世界(HAKO の物だけ・空は色だけ)。640 × 360 ドットで描いて、最近点で拡大して出す
+## 3D の世界(HAKO の物だけ・空は色だけ)。窓の大きさ(上限 RENDER_MAX_H)で描いて、なめらかに出す
 func _init_world() -> void:
 	const WC := preload("res://boot/title_world_config.gd")
 	_world = load("res://boot/title_world.gd").new()
@@ -72,13 +72,13 @@ func _init_world() -> void:
 	_view = TextureRect.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT); _view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _view.stretch_mode = TextureRect.STRETCH_SCALE
-	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_view)
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://boot/title_world.gdshader")
 	_mat.set_shader_parameter("fade", 0.0)
 	for c in [["sky_top", WC.SKY_TOP], ["sky_mid", WC.SKY_MID], ["sky_low", WC.SKY_LOW], ["halo_color", WC.HALO_COLOR]]:
 		_mat.set_shader_parameter(c[0], Vector3(c[1].r, c[1].g, c[1].b))
-	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["levels", WC.COLOR_LEVELS], ["dither", WC.DITHER], ["sky_dither", WC.SKY_DITHER], ["saturation", WC.SATURATION],
+	for c in [["horizon_y", WC.SKY_HORIZON_Y], ["saturation", WC.SATURATION],
 			["vignette", WC.VIGNETTE], ["sat_near", WC.SAT_NEAR], ["color_r", WC.COLOR_R], ["color_soft", WC.COLOR_SOFT],
 			["wave_sec", WC.WAVE_SEC], ["wave_speed", WC.WAVE_SPEED], ["wave_w", WC.WAVE_W], ["wave_k", WC.WAVE_K], ["title_box", WC.TITLE_BOX], ["center_dark", WC.CENTER_DARK], ["halo_size", WC.HALO_SIZE], ["halo_strength", WC.HALO_STRENGTH],
 			["exposure", WC.EXPOSURE], ["gamma", WC.GAMMA], ["mud", Vector3(WC.MUD.r, WC.MUD.g, WC.MUD.b)], ["near_gain", WC.NEAR_GAIN], ["title_dim_size", WC.TITLE_DIM_SIZE]]:
@@ -89,7 +89,7 @@ func _init_world() -> void:
 	var r := TextureRect.new(); r.texture = _world.get_texture(); r.material = _mat
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_post.add_child(r)
 	add_child(_post)
 

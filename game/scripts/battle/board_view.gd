@@ -39,10 +39,10 @@ var _post_vp: SubViewport         # 仕上げを描く所(set_post)
 func _init() -> void:
 	own_world_3d = true
 	transparent_bg = true
-	msaa_3d = Viewport.MSAA_DISABLED
+	msaa_3d = C.MSAA
 	positional_shadow_atlas_size = 0
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	size = Vector2i(C.PIX_H * 2, C.PIX_H)
+	size = Vector2i(C.RENDER_MAX_H * 2, C.RENDER_MAX_H)
 	_mat_plain = _obj_mat(0.0)
 	_mat_glow = _obj_mat(C.GLOW_GAIN)
 	_mat_tile_paper = _tile_mat(C.TILE_TINT_PAPER, C.TILE_FLAT_PAPER)
@@ -57,13 +57,9 @@ func _init() -> void:
 	cam.look_at_from_position(C.CAM_POS, C.CAM_LOOK, Vector3.UP)
 	_apply_frustum()
 
-## 画面の形に合わせる。real_h = 窓の本当の縦のドット数。1 ドットが画面の 整数 k ドットになるよう、縦を PIX_H に近い real_h / k に(半端な倍率だとドットが ふぞろい)
+## 画面の形に合わせる。real_h = 窓の本当の縦のドット数。縦は real_h(上限 RENDER_MAX_H)
 func fit(aspect: float, real_h: int = 0) -> void:
-	var h := C.PIX_H
-	if real_h > 0:
-		var k := maxi(C.DOT_MIN, int(round(float(real_h) / C.PIX_H)))
-		while ceil(float(real_h) / k) > C.PIX_MAX: k += 1
-		h = int(ceil(float(real_h) / k))
+	var h := mini(real_h, C.RENDER_MAX_H) if real_h > 0 else C.RENDER_MAX_H
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 	if _post_vp: _post_vp.size = size
 	_apply_frustum()
@@ -375,19 +371,18 @@ func _process(dt: float) -> void:
 		var e := (1.0 + f * C.LANTERN_FLICKER) * _lamp_k
 		_lamp.light_energy = C.LANTERN_ENERGY * e
 		_halo.material_override.set_shader_parameter("strength", e)
-	# 画面のゆれ(ドット)
+	# 画面のゆれ
 	if post:
 		if _kick > 0.0 and not quiet:
 			_kick = maxf(0.0, _kick - dt)
-			var a := C.CAM_KICK_PX * _kick / 0.2
-			post.set_shader_parameter("shake_px", Vector2(randf_range(-a, a), randf_range(-a, a) * 0.5))
+			var a := C.CAM_KICK * _kick / 0.2
+			post.set_shader_parameter("shake", Vector2(randf_range(-a, a) * size.y / maxf(1.0, size.x), randf_range(-a, a) * 0.5))
 		else:
 			_kick = 0.0
-			post.set_shader_parameter("shake_px", Vector2.ZERO)
+			post.set_shader_parameter("shake", Vector2.ZERO)
 
 ## 仕上げの数字を入れる(BattleScreen が post を渡したあとに呼ぶ)
-## 仕上げ(shaders/battle_pixel.gdshader)を、盤と同じドットの大きさの絵に描いて返す。仕上げの色は 1 ドットの中で同じなので、
-## 画面の大きさで描くのと同じ絵になり、描く数は 1 / k²(k = 1 ドットが画面の何ドットか)。画面は最近点で のばして出すだけ
+## 仕上げ(shaders/battle_pixel.gdshader)を、盤と同じ大きさの絵に描いて返す。画面へは なめらかに のばして出す
 func set_post(m: ShaderMaterial) -> Texture2D:
 	post = m
 	_post_vp = SubViewport.new(); _post_vp.disable_3d = true
@@ -395,7 +390,7 @@ func set_post(m: ShaderMaterial) -> Texture2D:
 	_post_vp.size = size
 	var r := TextureRect.new(); r.texture = get_texture(); r.material = m
 	r.stretch_mode = TextureRect.STRETCH_SCALE; r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_post_vp.add_child(r)
 	add_child(_post_vp)
@@ -405,7 +400,6 @@ func set_post(m: ShaderMaterial) -> Texture2D:
 	post.set_shader_parameter("exposure", C.EXPOSURE); post.set_shader_parameter("gamma", C.GAMMA)
 	post.set_shader_parameter("mud", Vector3(C.MUD.r, C.MUD.g, C.MUD.b)); post.set_shader_parameter("restore_gain", C.RESTORE_GAIN)
 	post.set_shader_parameter("restore_steps", C.RESTORE_STEPS)
-	post.set_shader_parameter("restore_levels_add", C.RESTORE_LEVELS_ADD)
 	post.set_shader_parameter("restore_r", 0.0)
 	post.set_shader_parameter("fade_out", 0.0)
 	return _post_vp.get_texture()

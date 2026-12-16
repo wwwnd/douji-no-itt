@@ -13,6 +13,7 @@ const Dev := preload("res://scripts/dev_args.gd")
 const Handoff := preload("res://scripts/handoff.gd")
 const DevDriver := preload("res://scripts/dev_driver.gd")
 const BattleBot := preload("res://scripts/battle/battle_bot.gd")
+const T := preload("res://scripts/ui/battle_theme.gd")
 
 var settings: SettingsPanel
 var _wipe: ScreenWipe     # 画面の切り替わりの幕(scripts/fx/screen_wipe.gd)
@@ -62,10 +63,10 @@ func _dock_title(on: bool) -> void:
 
 func _open_room(note := "") -> void:
 	var amb := _amb()
-	if amb and not Dev.has("local"):     # 部屋はタイトルの延長:背景の世界とタイトルの曲の上に出す(戦いのあとに戻ったときも)
+	var over := amb != null and not Dev.has("local")
+	if over:     # 部屋はタイトルの延長:背景の世界とタイトルの曲の上に出す(戦いのあとに戻ったときも)
 		if not amb.call("is_on"): amb.call("fade_in", 0.6)
 		Bgm.play(self, "title")
-		_dock_title(true)
 	Nest.new_partner()          # 新しい待ち合い:前の相棒の部屋をまぜない(scripts/nest.gd)
 	BattleWarm.begin(self)      # 部屋にいるあいだに、戦いのシェーダーを 1 つずつ組み立てておく(ブラウザ版で入るときに止まらない)
 	room = RoomScreen.new()
@@ -79,7 +80,17 @@ func _open_room(note := "") -> void:
 	room.auto_code_file = Dev.value("auto-code")
 	room.started.connect(_route)
 	room.back_requested.connect(func(note: String): _to_title(note))
-	add_child(room); move_child(room, 0)
+	# 作った部屋は はじめ見せずに数フレーム待つ(右下に「通信中…」)。字・枠・幕の組み立てを ここで済ませてから、題字の動きと部屋を いっしょに出す
+	# (作者 2026-12-16「押した瞬間ラグい・通信中を出して その間に準備してから動き出すように」)
+	WebBusy.show(true)
+	var r := room
+	r.modulate.a = 0.0
+	add_child(r); move_child(r, 0)
+	for i in T.ROOM_SETTLE_FRAMES: await get_tree().process_frame
+	if not is_instance_valid(r) or not r.is_inside_tree(): return
+	WebBusy.show(r.mode == RoomScreen.Mode.CONNECTING)    # つないでいる間は そのまま回す(room_screen.gd が つながったら消す)
+	if over: _dock_title(true)
+	create_tween().tween_property(r, "modulate:a", 1.0, T.ROOM_IN_SEC)
 
 ## 幕でうめる(もう うまっていれば そのまま)/あける
 func _cover() -> void:

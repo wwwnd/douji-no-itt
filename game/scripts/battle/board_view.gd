@@ -39,7 +39,7 @@ var _post_vp: SubViewport         # 仕上げを描く所(set_post)
 func _init() -> void:
 	own_world_3d = true
 	transparent_bg = true
-	msaa_3d = C.MSAA
+	msaa_3d = Viewport.MSAA_DISABLED if Gfx.software_gpu() else C.MSAA     # CPU で描いているときは軽く
 	positional_shadow_atlas_size = 0
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	size = Vector2i(C.RENDER_MAX_H * 2, C.RENDER_MAX_H)
@@ -59,7 +59,8 @@ func _init() -> void:
 
 ## 画面の形に合わせる。real_h = 窓の本当の縦のドット数。縦は real_h(上限 RENDER_MAX_H)
 func fit(aspect: float, real_h: int = 0) -> void:
-	var h := mini(real_h, C.RENDER_MAX_H) if real_h > 0 else C.RENDER_MAX_H
+	var top := C.SOFT_RENDER_MAX_H if Gfx.software_gpu() else C.RENDER_MAX_H
+	var h := mini(real_h, top) if real_h > 0 else top
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
 	if _post_vp: _post_vp.size = size
 	_apply_frustum()

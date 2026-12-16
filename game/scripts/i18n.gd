@@ -94,6 +94,8 @@ const EN := {
 	"音を消しても、決めた・相棒が決めた・ダメージ・残り秒・つながり は全部 画面の字と印で分かります。": "Even when muted, every cue (decisions, damage, timer, connection) is shown on screen.",
 	"動きを減らす": "Reduce Motion", "ゆれ・画面のふちの赤・数の動きを止める": "No shake, red edge or moving numbers",
 	"予告の模様を濃く": "Strong Warning Patterns", "敵の予告のしま・格子をはっきり": "Bolder stripes and grids on enemy warnings",
+	"フレームレートを表示": "Show Frame Rate",
+	"GPU を使わず CPU で描いています(ブラウザの設定を確かめて)": "Drawing on the CPU, not the GPU (check your browser settings)",
 	"ターンの時間": "Turn Time", "%d 秒": "%d s",
 	"ターンの時間は、部屋を作る人の設定を 2 人で使います(2 章から。1 章は練習で時間なし)。": "Turn time follows the room creator's setting (from Chapter 2; Chapter 1 is untimed practice).",
 	"― メニュー ―": "— Menu —",

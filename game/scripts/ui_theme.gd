@@ -16,6 +16,11 @@ const FS_DISPLAY_SUB := 40
 const GAP := 16           # 部品のあいだ(押せる物の間 8 pt 以上:720 ÷ 375 × 8 = 15.4)
 const TAP_H := 86         # 押せる物の高さ(スマホの横持ちで 44 pt 以上:720 ÷ 375 × 44 = 84.5)
 const RADIUS := 2
+# ---- フレームレートの表示(scripts/ui/fps_meter.gd)----
+const FPS_POS := Vector2(56, 6)     # 左上(スマホの角の丸み・カメラの穴を少しよける)
+const FPS_FS_GPU := 15              # 描く人(GPU)の名前の字
+const FPS_EVERY := 0.5              # 数を書きかえる間(秒)
+const FPS_LAYER := 100              # どの画面・窓よりも上
 const DISPLAY_SCALE := 1.0     # 大きな英字の倍率(フォントが小さく見えるときだけ上げる)
 
 # ---- 色(値は boot/opening_config.gd) ----

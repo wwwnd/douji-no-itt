@@ -89,6 +89,15 @@ const MUD := Color(1.0, 1.0, 1.0)                      # あせた所に かけ�
 const RESTORE_GAIN := 1.3                        # もどった所の 明るさ
 const RESTORE_WARM := Color(1.10, 1.02, 0.88)     # もどった所を少し暖かく
 const RESTORE_STEPS := 6.0                       # 1 段ずつ(なめらかでなく 段で広がる・ドットらしく)
+# 印象派の筆(作者 2026-12-16「世界の全体は印象派みたいな感じ」・見た目.md)。盤の絵の上に 細長い筆の跡を重ねる。0 で なし
+const PAINT := 1.0                                # 筆のかかり方(0〜1)
+const PAINT_BRUSH_PX := 11.0                      # 大きい筆の太さ(盤の絵の点。縦 780 のとき)
+const PAINT_BRUSH_LEN := 2.4                      # 筆の長さ ÷ 太さ
+const PAINT_FINE := 0.45                          # 顔・縁など細かい所の筆(大きい筆の何倍)
+const PAINT_JITTER := 0.11                        # 筆ごとの色のゆらぎ(筆触分割)
+const PAINT_KEEP := 0.8                          # 形の境目で もとの絵を残す強さ(人形・敵が読めるように)
+const PAINT_SHADOW := Color(0.92, 0.95, 1.10)     # 暗い所を青むらさきへ
+const PAINT_LIGHT := Color(1.06, 1.02, 0.94)      # 明るい所を暖かく
 
 # ---- 人形と敵 ----
 ## 人形の見た目(HAKO の 4 種・作者 2026-12-15「選べるようにして全部採用」)。プレイヤーの "look"(0〜3)で選ぶ。無い・外れた数は 0

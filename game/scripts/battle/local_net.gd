@@ -2,7 +2,7 @@ extends RefCounted
 ## 通信なしの試し用の「サーバーのかわり」。net/net_client.gd と同じ形(poll・send_plays・send_preview・send_choose・send_again・seat)で、
 ## ルール(rules/run.gd・rules/battle_rules.gd)を手もとで回し、相棒は自動の手(auto_player.gd)。メッセージは本物と同じく JSON を通す。
 ## 送る状態は本物と同じく席ごとにふるい分ける(rules/seat_view.gd・Run.view_for)。相棒の自動の手は全部見える状態で決める。
-## 画面の点検のテスト(tests/ui_check.gd)と、作者が通信なしで画面だけ試すときに使う。
+## 作者が通信なしで画面だけ試すときに使う。
 ## start:"" = 1 章の地図から/戦いの名前(chapter_data の BATTLES。"c2_" で始まれば 2 章)= その戦いから/"map2" = 2 章の地図から
 
 const Setup := preload("res://rules/battle_setup.gd")

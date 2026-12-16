@@ -535,7 +535,7 @@ func _why_text(why: String) -> String:
 func _auto_join() -> void:
 	var code := ""
 	for k in 1500:
-		if auto_code_file == "js" and OS.has_feature("web"):   # ブラウザ版の試し:試しの道具(tools/test_web.mjs)がページの window.autoCode に入れる
+		if auto_code_file == "js" and OS.has_feature("web"):   # ブラウザ版:ページの window.autoCode から読む
 			code = str(JavaScriptBridge.eval("window.autoCode || ''", true)).strip_edges()
 			if code.length() == NetData.CODE_DIGITS: break
 		elif FileAccess.file_exists(auto_code_file):

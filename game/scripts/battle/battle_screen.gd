@@ -24,7 +24,6 @@ const Layout := preload("res://scripts/battle/battle_layout.gd")
 const Hud := preload("res://scripts/battle/battle_hud.gd")
 const Events := preload("res://scripts/battle/battle_events.gd")
 const Ending := preload("res://scripts/battle/battle_end.gd")
-const Auto := preload("res://scripts/battle/battle_auto.gd")
 const Widgets := preload("res://scripts/battle/battle_widgets.gd")
 const Face := Widgets.Face
 const Bar := Widgets.Bar
@@ -48,19 +47,12 @@ var decided := [false, false]
 var busy := false          # できごとを見せている間
 var picks := TurnPicks.new()   # このターンに選んでいる札(選ぶ決まりは turn_picks.gd)
 var partner_n := 0         # 相棒が選んでいる枚数(札は見えない)
-var auto := false          # 自動の手(試し)
-var auto_lose := false     # 自動の手を「わざと負ける」に(--lose)
-var auto_input := ""       # 自動の手の入れ方(--auto-input):"" = 関数を呼ぶ・"touch" = 画面にタッチを送る・"keys" = キーボードを送る(クロスプレイの試し)
-var auto_inputs := 0       # 送った入力の数・効かなくて関数で代わりにした数(試しが見る)
-var auto_fallbacks := 0
 var leave_note := ""       # 部屋の画面に出す知らせ(相棒が出た など)
 var again_sent := false
 var _rematch_msg := {}
-var auto_delay := 0.25
 var log_lines: Array[String] = []
 var result_action := ""    # 試し用:勝ち負けの画面が出たら "win"/"lose"
 var _queue := []           # 見せている間に届いたメッセージ
-var _auto_busy := false
 var _closed_why := ""
 var _warned := -1          # 残り秒の知らせを出した秒(10・5)
 var _ticked := -1          # 残り秒の時計の音(tick)を鳴らした秒
@@ -215,7 +207,6 @@ func _process(dt: float) -> void:
 		return
 	if net.has_method("is_closed") and net.is_closed() and state.get("result", "") == "" and _closed_why == "":
 		_lost_connection()
-	if auto and not busy and not _auto_busy: _auto_step()
 
 func _handle(msg: Dictionary) -> void:
 	match msg["t"]:
@@ -478,11 +469,3 @@ func press_title() -> void: Ending.press_title(self)
 func _partner_gone() -> void: await Ending._partner_gone(self)
 func _lost_connection() -> void: Ending._lost_connection(self)
 func _wait_open_rejoin() -> void: await Ending._wait_open_rejoin(self)
-
-# ---- 自動の手(試し)(battle_auto.gd)----
-func _auto_step() -> void: await Auto._auto_step(self)
-func _auto_card(idx: int) -> void: await Auto._auto_card(self, idx)
-func _auto_tile(t: Vector2i) -> void: await Auto._auto_tile(self, t)
-func _send_touch(p: Vector2) -> void: await Auto._send_touch(self, p)
-func _send_key(k: Key) -> void: await Auto._send_key(self, k)
-func _auto_tap(t: Vector2i) -> void: Auto._auto_tap(self, t)

@@ -128,3 +128,4 @@
 - 2026-12-16 プログラマー:戦いの画面から「札を選ぶ決まり」(向き・ねらい待ち・戻す・送る形・選べるマス)を scripts/battle/turn_picks.gd に分けた。画面は押されたことを渡し、音と描き直しだけする。
 - 2026-12-16 プログラマー:札の説明の窓(はじめての札・長押し)を scripts/battle/card_window.gd の部品にした(自分の札・顔・ボタン・順番待ちを自分で持つ)。
 - 2026-12-16 プログラマー:勝ち負けの窓と「まって いる」の窓を、同じ部品 scripts/battle/card_dialog.gd(大きな札 + 左下・右下のボタン)にした。
+- 2026-12-16 プログラマー:試し用の物を本物の画面から外した。自動の手は scripts/battle/battle_bot.gd(試しのときだけ足す部品)、引数は scripts/dev_args.gd、撮る・メニューを開くは scripts/dev_driver.gd。テストの道具にしか使っていなかった入力のまね(fake_input・--auto-input)と --auto-again・--auto-quit・--shot などは消した。

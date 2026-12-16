@@ -265,6 +265,7 @@ func _set_mode(m: Mode) -> void:
 	WebBusy.show(m == Mode.CONNECTING)     # つないでいる間は右下に回るマーク
 	mode = m
 	if over_title: veil.color = T.C_ROOM_VEIL_DEEP if m in [Mode.KEYPAD, Mode.LOBBY] else T.C_ROOM_VEIL
+	T.ink_outline(self)
 	var big := m == Mode.LOBBY
 	for l in digit_boxes:     # あいことばの箱:打つときはふつう、待ち合い(相棒に伝える)は大きく
 		var bs: Vector2 = T.CODE_BOX_PT if big else T.DIGIT_BOX_PT

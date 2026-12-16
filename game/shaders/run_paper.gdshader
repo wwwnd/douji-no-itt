@@ -3,7 +3,7 @@ shader_type canvas_item;
 // 暗い古紙:大きなむら+横に流れる繊維+細かい粒+四隅を少し沈める。動かない(1 回だけ描けば足りる重さ)。
 // 色は battle_theme.gd の C_RUN_PAPER_*(字の差は明るい方の色ではかる)。
 // 章の絵(assets/ui/run_art/ch*.webp・作者 2026-12-15「次のエリア選択の時背景も」)があるときは、絵を画面いっぱい(はみ出す所は切る)に敷き、
-// art_shade で暗くして、紙の むら と 四隅の沈み を上にかける。字の差は battle_theme.gd の C_RUN_ART_TOP ではかる。
+// art_shade(いまは 1 = そのまま)をかけるだけ。字は ふち(battle_theme.gd の TEXT_OUTLINE)で読む。
 uniform vec4 dark : source_color = vec4(0.07, 0.06, 0.07, 1.0);
 uniform vec4 light : source_color = vec4(0.17, 0.14, 0.11, 1.0);
 uniform float aspect = 1.7778;
@@ -37,7 +37,7 @@ void fragment() {
 		if (aspect > art_aspect) uv.y = 0.5 + (UV.y - 0.5) * art_aspect / aspect;
 		else uv.x = 0.5 + (UV.x - 0.5) * aspect / art_aspect;
 		vec3 a = texture(art, uv).rgb * art_shade;
-		c = a * (0.86 + 0.28 * t) * (0.80 + 0.20 * vig);             // 紙のむらと四隅の沈み
+		c = a;                                                       // 絵の色そのまま(作者 2026-12-15「初期状態の色合い」。前は紙のむらと四隅の沈みをかけていた)
 	}
 	COLOR = vec4(c, 1.0);
 }

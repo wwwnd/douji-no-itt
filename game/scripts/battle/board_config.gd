@@ -9,9 +9,9 @@ const PIX_MAX := 405              # 縦のドット数の上限(越えるとき�
 const DOT_MIN := 2                # 1 ドットは 画面の 2 ドット以上(ドット絵の感じを残す。作者 2026-12-14「高画質で見せれる所は見せたい」→ 案 2)
 const COLOR_LEVELS := 0.0         # 1 色あたりの段(0 = 切らない。作者 2026-12-15「色数は縛らなくていい」。前は 12)
 const DITHER := 0.0
-const SATURATION := 1.0
-const VIGNETTE := 0.12            # 四すみの暗さ(作者 2026-12-15「敵が見えづらい」→ 弱く)
-const SHADE_BANDS := 4.0
+const SATURATION := 1.0           # 全体の あざやかさ(1 = そのまま。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
+const VIGNETTE := 0.0             # 四すみの暗さ(0 = なし。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
+const SHADE_BANDS := 0.0          # 陰の段(0 = なめらか。作者 2026-12-15「色の段差が出過ぎ」。前は 4)
 const GLOW_GAIN := 2.4
 
 const TILE_TOP := 0.15           # マスの上の面の高さ
@@ -30,20 +30,20 @@ const CAM_NEAR := 0.5
 const BOARD_CENTER_DEFAULT := Vector2(0.24, 0.45)
 
 # ---- 光(タイトルの世界と同じ夕方) ----
-const AMBIENT := Color(0.34, 0.37, 0.55)
-const AMBIENT_ENERGY := 1.12        # 青寄りのまま −10 %(ランタンの暖かさとの差を出す。見直し #22)
-const SUN_COLOR := Color(0.90, 0.62, 0.50)
-const SUN_ENERGY := 1.25
+const AMBIENT := Color(1.0, 1.0, 1.0)        # まわりの光(白 = 色をつけない。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
+const AMBIENT_ENERGY := 0.6
+const SUN_COLOR := Color(1.0, 1.0, 1.0)
+const SUN_ENERGY := 1.2
 const SUN_ROT := Vector3(-50.0, -200.0, 0.0)
 const FOG_COLOR := Color(0.10, 0.08, 0.12)
-const FOG_DENSITY := 0.012
+const FOG_DENSITY := 0.0          # 霧なし(作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)
 const LANTERN_COLOR := Color(1.0, 0.62, 0.28)
-const LANTERN_ENERGY := 2.0
-const LANTERN_RANGE := 3.2
+const LANTERN_ENERGY := 4.0       # まわりより はっきり明るい(作者 2026-12-15「ランタンを持っている人のまわりとの明暗の差は出したい」)
+const LANTERN_RANGE := 2.8
 const LANTERN_OFFSET := Vector3(0.24, 0.42, 0.06)
 ## 前からのうすい光(夕日は奥からの逆光なので、そのままだと人形の顔が黒い影になる)。青みの月の光で、顔と服の色を読めるようにする
-const FILL_COLOR := Color(0.62, 0.66, 0.95)
-const FILL_ENERGY := 0.55
+const FILL_COLOR := Color(1.0, 1.0, 1.0)
+const FILL_ENERGY := 0.5
 const FILL_ROT := Vector3(-38.0, 8.0, 0.0)      # カメラの側から、奥へ
 ## ふちの光(逆光の夕日が 輪郭に当たる)。人形 = 夕日の色、敵 = 暗いむらさき(敵は暗く・でも形は読める)
 const RIM_DOLL := Color(1.0, 0.66, 0.42)
@@ -84,8 +84,8 @@ const RESTORE_TILE_SEC := 0.12                  # 1 マス分 広がる秒
 const RESTORE_SEC := 1.2                        # 景色(街灯・祭壇)まで
 const RESTORE_SAT := 1.6                        # もどった色の あざやかさ(ふだんは SATURATION)
 # 色のトーン(作者 2026-12-14「あせても 色は 深く 濁って 濃く・全体は 少し 明るく/もどると 原色のように 明るく」)
-const EXPOSURE := 1.15                            # 全体の明るさ
-const GAMMA := 0.85                               # < 1 で 暗い所を 持ち上げる
+const EXPOSURE := 1.0                             # 全体の明るさ(光そのものを明るくしたので 仕上げでは上げない)
+const GAMMA := 1.0                                # < 1 で 暗い所を 持ち上げる(1 = そのまま。持ち上げると 白っぽい膜に見えた)
 const MUD := Color(1.0, 1.0, 1.0)                      # あせた所に かける 濁りの色(白 = なし)
 const RESTORE_GAIN := 1.3                        # もどった所の 明るさ
 const RESTORE_WARM := Color(1.10, 1.02, 0.88)     # もどった所を少し暖かく
@@ -151,13 +151,14 @@ const ATK_BACK := 0.20           # 余韻の秒
 ## 倒れる:布がしぼむ(高さ 1 → 0.6)(見直し #24)
 const DOWN_SQUASH := 0.6
 const DOWN_TILT := 70.0
-## 盤のマス:2 種の明るさの差を 1.2:1 以内に、色は うすく(彩度 0.6)。予告の印が盤より目立つように(見直し #3)
-const TILE_TINT_PAPER := Color(0.80, 0.78, 0.82)
-const TILE_TINT_BLUE := Color(1.18, 1.16, 1.12)
-const TILE_SAT := 0.6
+## 盤のマス:紙の色と青の 2 色を あざやかに(作者 2026-12-15)。予告の印は BattleTheme.INTENT_* を濃くして 盤より目立たせる
+const TILE_TINT_PAPER := Color(1.0, 1.0, 1.0)
+const TILE_TINT_BLUE := Color(1.0, 1.0, 1.0)
+const TILE_SAT := 1.0              # 作者 2026-12-15「マス目が暗いし色が淡い」→ うすめない(前は 0.6・紙のマスは 0.8 倍)
 ## マスは面ごとに 1 色(GLB の点の色の平均:[上の面, ふち])。点の色の むらが色の段で斜めの帯になり、明るいマスだけに出ていたため(作者 2026-12-15「両方とも平らに」)
-const TILE_FLAT_PAPER := [Color(0.397, 0.315, 0.169), Color(0.369, 0.275, 0.148)]
-const TILE_FLAT_BLUE := [Color(0.175, 0.227, 0.278), Color(0.148, 0.188, 0.254)]
+## 色は linear(画面の色 = sRGB で 紙 ≒ #DBCBAD・青 ≒ #7C96BA)。前は GLB の点の色の平均で 暗い茶と灰青だった
+const TILE_FLAT_PAPER := [Color(0.70, 0.60, 0.42), Color(0.45, 0.37, 0.24)]
+const TILE_FLAT_BLUE := [Color(0.20, 0.31, 0.50), Color(0.12, 0.19, 0.33)]
 ## 祭壇:ふだんは石の灰、色がもどると金
 const ALTAR_GOLD := Color(1.35, 1.1, 0.6)
 ## 入りの演出:マスが まん中から順に下から上がる(戦いの始まり)
@@ -184,7 +185,7 @@ const VFX_SPOTS := {             # 出す場所(どれも足もと = マスの�
 const GROUND := {"x0": -9, "x1": 9, "z0": -9, "z1": 5, "y": -0.45}   # 盤の外にしく、低いマス(盤より下)
 const GROUND_ART := ["res://assets/battle/ground_ch1.webp", "res://assets/battle/ground_ch2.webp"]   # 盤の外の地面の絵(章ごと。1 章 夕ぐれの野原・2 章 ブリキの町。tools/make_battle_ground.py)。無い章は 1 章の絵
 const GROUND_ART_RECT := Rect2(-9.5, -9.5, 19.0, 15.0)   # 地面の絵をしく広さ(x・z。GROUND に 0.5 ずつ足した物)
-const GROUND_TINT := Color(0.58, 0.56, 0.68)   # 地面の絵を暗く・青く(盤と見分ける)
+const GROUND_TINT := Color(1.0, 1.0, 1.0)      # 地面の絵にかける色(白 = そのまま。作者 2026-12-15「何も設定してない初期状態の色合い」。前は暗く・青く 0.58, 0.56, 0.68)
 const PROPS := [
 	{"key": "altar", "pos": Vector3(0.0, -0.45, -4.2), "rot": 0.0, "s": 1.3},
 	{"key": "street_lantern", "pos": Vector3(-3.6, -0.45, -2.6), "rot": 0.0, "s": 1.1},

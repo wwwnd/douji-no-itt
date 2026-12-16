@@ -234,10 +234,12 @@ const C_RUN_PAPER_DARK := Color(0.07, 0.06, 0.07)     # 地図・ごほうび・
 const C_RUN_PAPER_LIGHT := Color(0.17, 0.14, 0.11)    # 同じ下地の明るい所(字の差はここではかる)
 const RUN_ART := ["res://assets/ui/run_art/ch1.webp", "res://assets/ui/run_art/ch2.webp"]   # 章の絵(地図・ごほうび・店の下地。1 章 夕ぐれの野原・2 章 ブリキの町)
 const RUN_ART_ASPECT := 1504.0 / 688.0                # 章の絵の横:縦
-const RUN_ART_SHADE := 0.32                            # 章の絵を暗くする(字の差 4.5 を守る)
-const C_RUN_ART_TOP := Color(0.27, 0.24, 0.17)         # 章の絵のいちばん明るい所(夕日 0.84,0.73,0.51 × RUN_ART_SHADE)。字の差はここではかる
-const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.55)  # タイトルの世界の上に部屋を出すときの うす暗さ(字を読めるように)
-const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.78)   # あいことばを打つ・伝えるとき
+const RUN_ART_SHADE := 1.0                             # 章の絵にかける暗さ(1 = そのまま。作者 2026-12-15「何も設定してない初期状態の色合い」「全部そろえて」。字は TEXT_OUTLINE の ふちで読む)
+const C_RUN_ART_TOP := Color(0.84, 0.73, 0.51)         # 章の絵のいちばん明るい所(夕日 × RUN_ART_SHADE)。この上の字は ふち(TEXT_OUTLINE)つき
+const C_ROOM_VEIL := Color(0.03, 0.03, 0.06, 0.0)   # タイトルの世界の上に部屋を出すときの うす暗さ(0 = なし。作者 2026-12-15「何も設定してない初期状態の色合い」「全部そろえて」。字は ふちで読む)
+const C_ROOM_VEIL_DEEP := Color(0.03, 0.03, 0.06, 0.0)    # あいことばを打つ・伝えるとき(0 = なし。前は 0.78)
+const C_TEXT_OUTLINE := Color(0.03, 0.03, 0.06, 0.95)     # 絵の上に じかに乗る字の ふち(部屋・地図・ごほうび・店など。暗い幕の代わり)
+const TEXT_OUTLINE_PT := 3.0
 
 # ---- 色:押せる物(4 つの見た目:ふつう/乗った/押した/選ばれた/使えない) ----
 const C_BTN := Color(0.17, 0.16, 0.22)
@@ -267,8 +269,8 @@ const C_KIND := {
 
 # ---- 色:盤のマスの印(3D の盤の上。色 + 模様 + 縁) ----
 const C_INTENT := [Color(0.86, 0.30, 0.42), Color(0.95, 0.52, 0.22)]  # 敵 0・1 の予告(模様の向きも敵ごとに変える)
-const INTENT_FILL_A := 0.38
-const INTENT_STRIPE_A := 0.55
+const INTENT_FILL_A := 0.48     # マスを あざやかにしたので 予告も濃く(作者 2026-12-15。前は 0.38)
+const INTENT_STRIPE_A := 0.72   # 同じく(前は 0.55)
 const C_PICK := Color(0.55, 0.85, 0.95)       # タップで選べるマス(縁が太い・模様なし)
 const C_KEY_CURSOR := Color(0.96, 0.90, 0.70) # キー・マウスで選んでいるマスの枠(紙の色・黒い縁をそえる)
 const PICK_FILL_A := 0.22
@@ -358,6 +360,14 @@ static func label(t: String, size_pt: float, c: Color = C_TEXT, shadow := true) 
 		l.add_theme_constant_override("shadow_offset_x", 2); l.add_theme_constant_override("shadow_offset_y", 2)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
+
+## root の下の字(Label)に ふちをつける(絵の上に じかに乗る字を読めるように。暗い幕の代わり)
+static func ink_outline(root: Node) -> void:
+	for n in root.get_children():
+		if n is Label:
+			n.add_theme_color_override("font_outline_color", C_TEXT_OUTLINE)
+			n.add_theme_constant_override("outline_size", int(round(px(TEXT_OUTLINE_PT))))
+		ink_outline(n)
 
 static func box(bg: Color, border: Color, w := 2, pad_pt := 6.0) -> StyleBoxFlat:
 	var x := StyleBoxFlat.new(); x.bg_color = bg; x.border_color = border; x.set_border_width_all(w)

@@ -241,6 +241,7 @@ static func _build_hand(bs: BattleScreen) -> void:
 	for i in Data.HAND_SIZE:
 		var b := Widgets.card_face()    # 札の顔(ごほうび・店と同じ形:scripts/battle/battle_widgets.gd)
 		b.pressed.connect(bs.tap_card.bind(i))
+		b.gui_input.connect(func(ev: InputEvent): _card_hold(bs, i, ev))   # 長押し(右クリック)で札の説明
 		b.mouse_entered.connect(func(): bs._hover_card = i; _layout_fan(bs))      # パソコン:乗ると少し上がる
 		b.mouse_exited.connect(func(): if bs._hover_card == i: bs._hover_card = -1; _layout_fan(bs))
 		bs.add_child(b)
@@ -327,6 +328,7 @@ static func _show_new(bs: BattleScreen) -> void:
 	var base: String = bs._new_queue.pop_front()
 	var cd := Data.card(base)
 	bs.new_card.set_meta("base", base)
+	bs.new_card.top.text = bs.tr("― あたらしい札 ―")
 	bs.new_card.band.text = bs.tr(cd["name"])
 	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
 	Widgets.set_card_face(bs.new_face, cd, bs.tr(cd["name"]), CardText.short(cd))
@@ -334,6 +336,37 @@ static func _show_new(bs: BattleScreen) -> void:
 	bs.new_shown.append(base)
 	Sfx.play(bs, "page_turn")
 	bs._log("あたらしい札:%s" % cd["name"])
+	bs._refresh()
+
+## 手札の札を長押し(パソコンは右クリックも)→ 大きな札の窓で説明。いつでも見られる(はじめての札の窓と同じ窓)
+static func _card_hold(bs: BattleScreen, i: int, ev: InputEvent) -> void:
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_RIGHT and ev.pressed: show_card_detail(bs, i); return
+		if ev.button_index != MOUSE_BUTTON_LEFT: return
+		bs._hold_n += 1
+		if not ev.pressed: return
+		var n := bs._hold_n
+		bs._hold_from = ev.position; bs._long_fired = false
+		await bs.get_tree().create_timer(T.CARD_HOLD_SEC).timeout
+		if is_instance_valid(bs) and n == bs._hold_n:
+			bs._hold_n += 1; bs._long_fired = true
+			show_card_detail(bs, i)
+	elif ev is InputEventMouseMotion and bs._hold_from.distance_to(ev.position) > T.px(T.CARD_HOLD_SLIP_PT):
+		bs._hold_n += 1
+
+static func show_card_detail(bs: BattleScreen, i: int) -> void:
+	if bs.state.is_empty() or bs.new_layer.visible: return
+	var hand: Array = bs._me()["hand"]
+	if i >= hand.size(): return
+	var cd := Data.card(hand[i])
+	if cd.is_empty(): return
+	bs.new_card.set_meta("base", cd["base"])
+	bs.new_card.top.text = bs.tr("― 札の説明 ―")
+	bs.new_card.band.text = bs.tr(cd["name"])
+	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
+	Widgets.set_card_face(bs.new_face, cd, bs.tr(cd["name"]), CardText.short(cd))
+	bs.new_layer.visible = true
+	Sfx.play(bs, "page_turn")
 	bs._refresh()
 
 static func press_new_ok(bs: BattleScreen) -> void:

@@ -26,6 +26,20 @@ static func short(card: Dictionary) -> String:
 			return s
 	return ""
 
+## 効きめのマークの中の数字(札の顔の左下。マークの右に出す)
+static func badge_num(card: Dictionary) -> String:
+	match card.get("kind", ""):
+		"move": return str(card["steps"])
+		"guard", "guard_all": return str(card["block"])
+		"shift": return str(card["tiles"])
+		"clear": return str(card["radius"])
+		"heal": return str(card["heal"])
+		"swap": return str(card["block"]) if card.get("block", 0) > 0 else ""
+		"attack":
+			if card.get("hits", 1) > 1: return "%d×%d" % [card["damage"], card["hits"]]
+			return str(card["damage"])
+	return ""
+
 ## 説明の窓・ごほうびの札の本文(2〜4 行)。with_cost = false:最後の「力 n」を出さない(札の顔の丸で見える所)
 static func long(card: Dictionary, with_cost := true) -> String:
 	var t := func(s: String) -> String: return TranslationServer.translate(s)

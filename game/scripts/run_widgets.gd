@@ -131,8 +131,8 @@ class OfferCard extends Button:
 			if l.size.y < h: l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			b.add_child(l); b._texts.append(l)
 			y += h
-		b.mouse_entered.connect(func(): if not b.disabled: T.set_selected(b.face, true))
-		b.mouse_exited.connect(func(): T.set_selected(b.face, false))
+		b.mouse_entered.connect(func(): if not b.disabled: Widgets.select_card_face(b.face, true))
+		b.mouse_exited.connect(func(): Widgets.select_card_face(b.face, false))
 		return b
 
 	## 使えない・買えない・売れた:札の絵を暗く・字を沈める(値段の字は残す)

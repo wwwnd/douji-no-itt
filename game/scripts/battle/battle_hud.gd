@@ -47,11 +47,11 @@ static func _refresh(bs: BattleScreen) -> void:
 		var card: Dictionary = Data.card(hand[i])
 		var sel := order.has(i)
 		b.disabled = not bs.can_choose() or (not sel and el < card["cost"])
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if picking or bs.decided[bs.seat] else Control.MOUSE_FILTER_STOP
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if picking else Control.MOUSE_FILTER_STOP   # 決めたあとも長押しで説明を見られる
+		T.set_selected(b, sel)     # 台の絵を入れかえてから札を入れる(ふちの色を塗る)
 		Widgets.set_card_face(b, card, _card_name(bs, card), _card_desc(bs, card), b.disabled, sel)
 		var top: CardTop = b.get_meta("top")
 		top.order = order.get(i, 0); top.queue_redraw()
-		T.set_selected(b, sel)
 		b.modulate.a = _card_alpha(bs)
 		b.tooltip_text = "%s(%s)%s" % [_card_name(bs, card), CardText.kind_name(card), _card_desc(bs, card)]
 	bs._layout_fan()

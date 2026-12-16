@@ -20,9 +20,6 @@ const Setup := preload("res://rules/battle_setup.gd")
 
 enum Mode { KEYPAD, CONNECTING, LOBBY }
 
-## タイトルで押した物(title.gd が入れ、main.gd が start_as・link_code に写す)
-static var launch := "create"
-static var launch_code := ""
 ## 試し:ネイティブでも招待のリンクのボタンを出す(ページの URL のかわり。撮る・点検するとき)
 static var test_page := ""
 

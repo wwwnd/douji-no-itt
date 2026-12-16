@@ -7,7 +7,7 @@ extends RefCounted
 const Data := preload("res://rules/data/battle_data.gd")
 const EnemyAI := preload("res://rules/enemy_ai.gd")
 
-const DIRS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+const DIRS: Array = preload("res://rules/battle_rules.gd").DIRS
 
 var state := {}
 var seat := 0

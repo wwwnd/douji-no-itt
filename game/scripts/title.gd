@@ -5,9 +5,9 @@ extends Control
 ##   右下(右の親指)に「部屋に入る」「部屋を作る」(ランタンの色・いちばん下)、左下(左の親指)に「設定」「終了」(BattleTheme.TITLE_BTN_PT)。
 ##   題字は上(TITLE_NAME_Y)。「終了」はアプリ版は終わる確認(丸い幕)、ブラウザ版は小さく「タブを閉じて終わります」と出すだけ。
 ##   招待のリンク(?room=1234)で開いたとき:ボタンを出さず、Press Any Key の下に「タップで部屋に入る」→ タップでそのまま部屋に入る。
-##   部屋に入れなかったとき(部屋が無い・満員・古い)は notice の知らせと、ふつうのボタン。パソコンは矢印と Enter でも押せる。
+##   部屋に入れなかったとき(部屋が無い・満員・古い)は Handoff.title_notice の知らせと、ふつうのボタン。パソコンは矢印と Enter でも押せる。
 ##   部屋の画面は別の画面にせず、この背景(3D の世界・題字・曲)を止めずに上に出す(main.gd・room_screen.gd)。
-##   部屋から「もどる」で来たとき(skip_intro)は、題名の出る動きを飛ばしてすぐボタンを出す。
+##   部屋から「もどる」で来たとき(Handoff.title_skip_intro)は、題名の出る動きを飛ばしてすぐボタンを出す。
 ## 題名・字は boot/opening_config.gd(GAME_TITLE・TEXT)。ボタンの色と大きさは BattleTheme から。動きの秒数はこのファイルの中(変えない)。
 
 const Cfg := preload("res://boot/opening_config.gd")
@@ -15,10 +15,7 @@ const T := preload("res://scripts/ui/battle_theme.gd")
 const NetClient := preload("res://net/net_client.gd")
 const NetData := preload("res://net/net_data.gd")
 
-## 部屋の画面から「もどる」で来た:題名はもう出ているので、出る動きを飛ばす(main.gd が立てる)
-static var skip_intro := false
-## 部屋の画面から来た知らせ(部屋が無い・つながらない など)。ボタンの上に出す(main.gd が入れる)
-static var notice := ""
+const Handoff := preload("res://scripts/handoff.gd")    # main.gd から来た知らせ・題名を飛ばすか/部屋の画面へ渡す物
 ## 招待のリンクはもう使った(タイトルに戻ってきたとき また入らない)
 static var _invite_used := false
 
@@ -145,18 +142,18 @@ func _ready() -> void:
 	_build = T.label(tr("版 %s") % NetData.BUILD, T.FS_SMALL_PT, T.C_TEXT_SUB)    # 版の印(古いページ・キャッシュを見分ける)
 	_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_build)
-	_note = T.label(notice, T.FS_BODY_PT, T.C_TEXT_BAD)
+	_note = T.label(Handoff.title_notice, T.FS_BODY_PT, T.C_TEXT_BAD)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_note)
-	notice = ""
+	Handoff.title_notice = ""
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	# 言葉の切りかえは設定の中だけ(作者 2026-12-04「右下の EN JA は消していい。Settings の中だけで」)
 	_build_quit()
-	if _amb and not skip_intro: _intro(sub)
+	if _amb and not Handoff.title_skip_intro: _intro(sub)
 	elif invite != "": _wait_tap_now()
 	else: _show_now()
-	skip_intro = false
+	Handoff.title_skip_intro = false
 	for s in OS.get_cmdline_user_args():     # 試し用:--titleshot=ファイル で撮って終わる
 		if s.begins_with("--titleshot="):
 			await get_tree().create_timer(0.6).timeout
@@ -350,14 +347,14 @@ func press_play() -> void: _go_room("create")
 func press_join() -> void: _go_room("join")
 func press_link() -> void:
 	_invite_used = true
-	RoomScreen.launch_code = invite
+	Handoff.invite_code = invite
 	NetClient.forget_invite()
 	_go_room("link")
 
 func _go_room(how: String) -> void:
 	if _starting: return
 	_starting = true
-	RoomScreen.launch = how
+	Handoff.join_how = how
 	Sfx.play(self, "ui_tap")
 	var tw := create_tween().set_parallel(true)
 	for c in [_list, _list_l, _note, _sub, _press]: tw.tween_property(c, "modulate:a", 0.0, 0.25)

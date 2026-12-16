@@ -1,5 +1,5 @@
 extends Control
-## ゲームの本体の入口(タイトルの「部屋を作る」「部屋に入る」・招待のリンクで来る。RoomScreen.launch)。部屋の画面(scripts/room_screen.gd)→ 章の地図(scripts/run_screen.gd)⇄ 戦いの画面(scripts/battle/battle_screen.gd)
+## ゲームの本体の入口(タイトルの「部屋を作る」「部屋に入る」・招待のリンクで来る。scripts/handoff.gd)。部屋の画面(scripts/room_screen.gd)→ 章の地図(scripts/run_screen.gd)⇄ 戦いの画面(scripts/battle/battle_screen.gd)
 ## → 勝ち負け →「次へ」(ごほうび・地図)/「もう一度」(章のはじめから)・「タイトルへ」でタイトル。相棒が出たら知らせてタイトル。
 ## オープニングとのつなぎで、することは 3 つ(テンプレートの決まり):
 ##  1. Keys.ensure() を最初に呼ぶ(操作の割り当て)。
@@ -10,6 +10,7 @@ extends Control
 ## 作者の手もとの試し(--local など)の引数は scripts/dev_args.gd、その動きは scripts/dev_driver.gd(引数があるときだけ足す)。
 
 const Dev := preload("res://scripts/dev_args.gd")
+const Handoff := preload("res://scripts/handoff.gd")
 const DevDriver := preload("res://scripts/dev_driver.gd")
 const BattleBot := preload("res://scripts/battle/battle_bot.gd")
 
@@ -70,8 +71,8 @@ func _open_room(note := "") -> void:
 	room = RoomScreen.new()
 	room.over_title = amb != null
 	room.first_notice = note
-	room.start_as = RoomScreen.launch
-	room.link_code = RoomScreen.launch_code
+	room.start_as = Handoff.join_how
+	room.link_code = Handoff.invite_code
 	if Dev.has("auto"):     # 試し:作る側は作る・入る側は数字で入る(--auto=link なら招待のリンク)
 		room.start_as = Dev.value("auto") if Dev.value("auto") in ["join", "link"] else "create"
 	room.auto = Dev.value("auto")
@@ -181,11 +182,11 @@ func _battle_done(_action: String) -> void:
 	_to_title(note)      # 「タイトルへ」も、相棒が出た・時間切れも タイトルへ(知らせはタイトルに出る。部屋を作る・入るはそこから)
 
 func _to_title(note := "") -> void:
-	preload("res://scripts/title.gd").notice = note
+	Handoff.title_notice = note
 	var amb := _amb()
 	if room and amb and amb.call("is_on"):      # 部屋から:タイトルの延長なので、幕も曲の切りかえもなしで戻る
 		_dock_title(false)
-		preload("res://scripts/title.gd").skip_intro = true
+		Handoff.title_skip_intro = true
 		get_tree().auto_accept_quit = true
 		get_tree().change_scene_to_file("res://title.tscn")
 		return

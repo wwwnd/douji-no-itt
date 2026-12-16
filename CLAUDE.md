@@ -12,7 +12,7 @@
 - 指示・設計図は「いまの姿」だけ。直した理由は `docs/記録/CHANGELOG.md` に 1 件 1〜3 行。
 - 同じことは 1 か所だけ(ほかはリンク 1 行)。命令はこの紙、撮る物は `画面とボタン.md` の終わり。
 - 上限:この紙 60 行・指示 40 行・設計図 80 行・1 行 300 字。超えるなら分ける。
-- 話し方・OK の取り方は スキル game-dev-workflow。
+- 話し方は スキル game-dev-workflow。
 
 ## 作業の決まり
 - 数字は `game/rules/data/` だけ。画面のコードに数字を書かない(UI = `scripts/ui/battle_theme.gd`・`scripts/ui_theme.gd`、盤 = `scripts/battle/board_config.gd`)。

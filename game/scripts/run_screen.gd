@@ -94,6 +94,7 @@ func start(n, my_seat: int, msg: Dictionary) -> void:
 
 func _apply(msg: Dictionary) -> void:
 	run = msg["run"]
+	PairSave.keep(msg, seat)     # 2 人のセーブ(save・cleared があれば。scripts/pair_save.gd)
 	sub_mode = ""
 	_again_sent = false
 	_log("%s(%d 章・step %d)" % [run["phase"], run["chapter"], run["step"]])

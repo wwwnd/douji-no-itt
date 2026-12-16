@@ -9,6 +9,7 @@ const Protocol = preload("res://net/protocol.gd")
 const Data = preload("res://rules/data/battle_data.gd")
 const Setup = preload("res://rules/battle_setup.gd")
 const Match = preload("res://rules/match.gd")
+const RunSave = preload("res://rules/run_save.gd")
 
 var tcp := TCPServer.new()
 var peers := {}   # id → {ws, room, seat, tokens, last, opened, born, closing}
@@ -131,13 +132,15 @@ func _gone(id: int) -> void:
 func _handle(id: int, msg: Dictionary) -> void:
 	match msg["t"]:
 		"create":
-			_create(id, msg.get("turn_seconds"), msg.get("look"))
+			_create(id, msg.get("turn_seconds"), msg.get("look"), msg.get("me"))
 		"join":
-			_join(id, msg.get("code"), msg.get("look"))
+			_join(id, msg.get("code"), msg.get("look"), msg.get("me"))
 		"lobby":
 			_lobby(id, msg)
 		"begin":
-			_begin(id)
+			_begin(id, msg.get("resume") == true)
+		"offer":
+			_offer(id, msg)
 		"rejoin":
 			_rejoin(id, msg.get("code"), msg.get("token"))
 		"select":
@@ -160,7 +163,8 @@ func _handle(id: int, msg: Dictionary) -> void:
 			_kick(id, "bad_message")
 
 # turn_seconds = 部屋を作る人が選んだ 1 ターンの秒(TURN_SECONDS_CHOICES のどれか。ほかは TURN_SECONDS)
-func _create(id: int, turn_seconds = null, look = null) -> void:
+# me = 端末の印(2 人のセーブの見分け。scripts/nest.gd の me)
+func _create(id: int, turn_seconds = null, look = null, me = null) -> void:
 	if peers[id]["room"] != "":
 		_send(id, "error", {"why": "already_in_room"})
 		return
@@ -172,13 +176,13 @@ func _create(id: int, turn_seconds = null, look = null) -> void:
 		code = str(_rng.randi_range(0, 10 ** NetData.CODE_DIGITS - 1)).pad_zeros(NetData.CODE_DIGITS)
 	var ts: int = turn_seconds if turn_seconds is int and Data.TURN_SECONDS_CHOICES.has(turn_seconds) else Data.TURN_SECONDS
 	var room := {"code": code, "match": Match.new(), "deadline": 0.0, "turn_seconds": ts,
-		"looks": [_look(look), 0], "seats": [_new_seat(id), _empty_seat()]}
+		"looks": [_look(look), 0], "seats": [_new_seat(id), _empty_seat()], "marks": [_mark(me), ""], "offers": [{}, {}]}
 	rooms[code] = room
 	_seat_peer(id, room, 0)
 	_log("部屋 %s を作った(1 ターン %d 秒)" % [code, ts])
 	_send_lobby(room)
 
-func _join(id: int, code, look = null) -> void:
+func _join(id: int, code, look = null, me = null) -> void:
 	if peers[id]["room"] != "":
 		_send(id, "error", {"why": "already_in_room"})
 		return
@@ -191,6 +195,7 @@ func _join(id: int, code, look = null) -> void:
 		return
 	room["seats"][1] = _new_seat(id)
 	room["looks"][1] = _look(look)
+	room["marks"][1] = _mark(me)
 	_seat_peer(id, room, 1)
 	_log("部屋 %s:2 人そろった(作った人のスタートを待つ)" % code)
 	_send_lobby(room)
@@ -215,7 +220,7 @@ func _rejoin(id: int, code, token) -> void:
 			if m.in_battle():
 				_send(id, "state", _state_body(room, i))
 			elif not m.in_lobby():
-				_send(id, "run", Protocol.run_body(m, i))
+				_send(id, "run", _run_body(room, i))
 			else:
 				_send(id, "lobby", _lobby_body(room))
 			if m.ended() and m.again.has(true):
@@ -317,7 +322,18 @@ func _send_run(room: Dictionary) -> void:
 	if m.in_battle():
 		_begin_battle(room)
 		return
-	_to_seats(room, "run", func(i): return Protocol.run_body(m, i))
+	_to_seats(room, "run", func(i): return _run_body(room, i))
+
+# "run" の中身 + 2 人のセーブ(2 人の印が分かるとき):残せる場面なら save(rules/run_save.gd の pack)・全部クリアなら cleared(1 回の印)。
+# 2 人の端末の両方が、2 人の印 pair の名前でしまう(scripts/pair_save.gd)
+func _run_body(room: Dictionary, i: int) -> Dictionary:
+	var m: Match = room["match"]
+	var b := Protocol.run_body(m, i)
+	if room["marks"][0] != "" and room["marks"][1] != "":
+		b["pair"] = room["marks"].duplicate()
+		if RunSave.can_pack(m.run): b["save"] = RunSave.pack(m.run)
+		elif m.cleared(): b["cleared"] = str(m.run["seed"])
+	return b
 
 # 部屋を出る(勝ち負けのあとの「タイトルへ」)。残った人に知らせて部屋を消す
 func _leave(id: int) -> void:
@@ -368,13 +384,19 @@ func _ended(room: Dictionary) -> bool:
 func _in_lobby(room: Dictionary) -> bool:
 	return (room["match"] as Match).in_lobby()
 
+# 端末の印(8〜ID_MAX 字。ほかは "" = 分からない)
+static func _mark(v) -> String:
+	return v if v is String and v.length() >= 8 and v.length() <= NetData.MAX_ID_LEN else ""
+
 static func _look(v) -> int:
 	return int(v) if (v is int or v is float) and int(v) >= 0 and int(v) < NetData.LOOK_COUNT else 0
 
 func _lobby_body(room: Dictionary) -> Dictionary:
 	var here := []
 	for s in room["seats"]: here.append(s["token"] != "")
-	return {"code": room["code"], "here": here, "looks": room["looks"].duplicate(), "turn_seconds": room["turn_seconds"]}
+	var best := _best_offer(room)
+	return {"code": room["code"], "here": here, "looks": room["looks"].duplicate(), "turn_seconds": room["turn_seconds"],
+		"marks": room["marks"].duplicate(), "resume": {"chapter": best["run"]["chapter"], "at": best["at"]} if not best.is_empty() else null}
 
 func _send_lobby(room: Dictionary) -> void:
 	_to_room(room, "lobby", _lobby_body(room))
@@ -382,6 +404,8 @@ func _send_lobby(room: Dictionary) -> void:
 func _free_guest(room: Dictionary) -> void:
 	room["seats"][1] = _empty_seat()
 	room["looks"][1] = 0
+	room["marks"][1] = ""
+	room["offers"] = [{}, {}]
 	_send_lobby(room)
 
 # 見た目(自分の席の分)・1 ターンの秒(作った人だけ)を変える → 2 人に "lobby"
@@ -403,8 +427,45 @@ func _lobby(id: int, msg: Dictionary) -> void:
 	if ts != null: room["turn_seconds"] = int(ts)
 	_send_lobby(room)
 
-# 作った人の「スタート」:2 人そろっていれば 1 回が始まる
-func _begin(id: int) -> void:
+# ---- 2 人のセーブ(待ち合いで、2 人の端末が この 2 人のセーブを出す → 作った人が「つづきから」)----
+# offer {save, marks, at}:marks = セーブの席ごとの印(いまの 2 人と同じ組でなければ受けない)・at = しまった時(秒)。新しいほうを使う
+func _offer(id: int, msg: Dictionary) -> void:
+	var room = _room_of(id)
+	if room == null or not _in_lobby(room) or room["marks"][0] == "" or room["marks"][1] == "":
+		_send(id, "error", {"why": "bad_phase"})
+		return
+	var marks = msg.get("marks")
+	var at = msg.get("at")
+	if not (marks is Array) or marks.size() != 2 or not (at is int):
+		_send(id, "error", {"why": "bad_save"})
+		return
+	var mine: Array = room["marks"].duplicate(); mine.sort()
+	var theirs: Array = marks.duplicate(); theirs.sort()
+	var run := RunSave.unpack(msg.get("save"))
+	if mine != theirs or run.is_empty():
+		_send(id, "error", {"why": "bad_save"})
+		return
+	room["offers"][peers[id]["seat"]] = {"run": run, "marks": marks.duplicate(), "at": at}
+	_send_lobby(room)
+
+# 2 人が出したセーブの新しいほう({} = 無い)
+func _best_offer(room: Dictionary) -> Dictionary:
+	var best := {}
+	for o in room["offers"]:
+		if not o.is_empty() and (best.is_empty() or o["at"] > best["at"]): best = o
+	return best
+
+# 席を入れかえる(セーブの ランタ/ツムギ と同じ人に)。2 人に新しい席の "room"(合いかぎは人について動く)
+func _swap_seats(room: Dictionary) -> void:
+	room["seats"].reverse(); room["looks"].reverse(); room["marks"].reverse()
+	for i in 2:
+		var s: Dictionary = room["seats"][i]
+		if peers.has(s["peer"]):
+			peers[s["peer"]]["seat"] = i
+			_send(s["peer"], "room", {"code": room["code"], "seat": i, "token": s["token"]})
+
+# 作った人の「スタート」(resume = 「つづきから」):2 人そろっていれば 1 回が始まる
+func _begin(id: int, resume := false) -> void:
 	var room = _room_of(id)
 	if room == null or not _in_lobby(room):
 		_send(id, "error", {"why": "bad_phase"})
@@ -414,6 +475,19 @@ func _begin(id: int) -> void:
 		return
 	if room["seats"][1]["token"] == "" or room["seats"][1]["peer"] == -1:
 		_send(id, "error", {"why": "not_ready"})
+		return
+	if resume:
+		var best := _best_offer(room)
+		if best.is_empty():
+			_send(id, "error", {"why": "no_save"})
+			return
+		if best["marks"][0] != room["marks"][0]: _swap_seats(room)
+		var run: Dictionary = best["run"].duplicate(true)
+		for p in run["players"]: p["look"] = _look(p["look"])
+		(room["match"] as Match).resume(run)
+		room["offers"] = [{}, {}]
+		_log("部屋 %s:つづきから(%d 章 %s)" % [room["code"], run["chapter"], run["phase"]])
+		_send_run(room)
 		return
 	_start(room)
 

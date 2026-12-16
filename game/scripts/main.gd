@@ -6,7 +6,7 @@ extends Control
 ##  2. Loading・タイトルの背景と環境音(/root/BootAmbience)は、部屋の画面のあいだは止めない(作者の決定 2026-12-14:部屋はタイトルの延長。
 ##     背景の 3D の世界・題字・タイトルの曲の上に部屋を出す)。地図・戦いへ幕を閉じるときに fade_out。--local(戦いへ直接)だけ stop_now()。
 ##     題字が部屋の字に重なるので、BootAmbience に title_dock があれば呼ぶ(題字を小さく上へよける・グラフィックの担当が足す)。
-##  3. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で終わる(続きは 2 人の部屋から。セーブは持たない)。
+##  3. メニュー(SettingsPanel・in_game = true)の「タイトルに戻る」で res://title.tscn へ、「ゲームを終わる」で終わる(続きは 2 人のセーブ scripts/pair_save.gd が地図などに来るたびに残す)。
 ## 作者の手もとの試し(--local など)の引数は scripts/dev_args.gd、その動きは scripts/dev_driver.gd(引数があるときだけ足す)。
 
 const Dev := preload("res://scripts/dev_args.gd")

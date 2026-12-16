@@ -6,6 +6,7 @@ class_name Nest
 ## そろえ方:つながっている間、変えるたびに部屋をまるごと相棒へ送る("pal" kind "nest")。数 n の大きいほうが勝つ(同じなら印の大きいほう)。
 ##   受けた物が古ければ、こちらの部屋を送り返す(reply。返事には返さない)。品は 2 人の分を足し合わせる(どちらかが持てば 2 人の物)。
 ## 消えない保存:部屋 1 つ(相棒 1 人分)を「合言葉」(CODE_HEAD + base64 の JSON)にして書き出し・読みこみ(export_code・import_code)。
+##   2 人のセーブ(途中の続き・クリアの記録。scripts/pair_save.gd)も同じ合言葉に入る。
 ## 試し(Gfx.no_save)のときは書かない。相棒の印が分からない間(手もとの試し)は "solo" の部屋。
 
 const KD := preload("res://rules/data/keepsake_data.gd")
@@ -173,16 +174,22 @@ static func _join(r: Dictionary, t: Dictionary, take: bool) -> bool:
 	return take
 
 # ---- 相棒ごとの一覧・書き出し・読みこみ(部屋の画面の「記録」) ----
-## 部屋の一覧(品のある部屋と いまの部屋。新しい順):[{"key", "mate": 相棒の印, "items": 数, "at": 秒, "now": いまの部屋か}]
+## 部屋の一覧(品のある部屋・2 人のセーブのある組・いまの部屋。新しい順):
+## [{"key", "mate": 相棒の印, "items": 数, "at": 秒, "now": いまの部屋か, "chapter": 続きの章(0 = 無い), "clears": クリアの回数}]
 static func slots() -> Array:
 	_load()
 	var out := []
-	for k in _d["pairs"]:
-		var r = _d["pairs"][k]
+	var ks: Array = _d["pairs"].keys()
+	for k in PairSave.keys():
+		if not ks.has(k) and k.split("+").has(me()): ks.append(k)
+	for k in ks:
+		var r = _d["pairs"].get(k, {})
 		if not (r is Dictionary): continue
 		var cnt: int = (r.get("items", []) as Array).size() if r.get("items") is Array else 0
-		if cnt == 0 and k != key(): continue
-		out.append({"key": k, "mate": _other(k, me()), "items": cnt, "at": int(r.get("at", 0)), "now": k == key()})
+		var ps := PairSave.summary(k)
+		if cnt == 0 and k != key() and ps["chapter"] == 0 and ps["clears"] == 0: continue
+		out.append({"key": k, "mate": _other(k, me()), "items": cnt, "at": maxi(int(r.get("at", 0)), ps["at"]), "now": k == key(),
+			"chapter": ps["chapter"], "clears": ps["clears"]})
 	out.sort_custom(func(a, b): return a["now"] if a["now"] != b["now"] else a["at"] > b["at"])
 	return out
 
@@ -196,8 +203,12 @@ static func _other(k: String, id: String) -> String:
 static func export_code(k: String) -> String:
 	_load()
 	var r = _d["pairs"].get(k)
-	if not (r is Dictionary): return ""
+	var pair = PairSave.export_entry(k)
+	if not (r is Dictionary):
+		if pair == null: return ""
+		r = {}
 	var d := {"me": me(), "key": k, "nest": {"items": r.get("items", []), "spots": r.get("spots", {}), "n": r.get("n", 0)}}
+	if pair != null: d["pair"] = pair
 	return CODE_HEAD + Marshalls.utf8_to_base64(JSON.stringify(d))
 
 ## 合言葉(またはファイルの中身)を読みこむ。うまくいけば部屋の名前、だめなら ""。
@@ -230,6 +241,7 @@ static func import_code(text: String) -> String:
 	var r: Dictionary = _d["pairs"][k]
 	_join(r, t, int(t["n"]) >= int(r["n"]))
 	r["at"] = int(Time.get_unix_time_from_system())
+	if k != "solo" and d.has("pair"): PairSave.import_entry(k, d["pair"], their_me)
 	rev += 1
 	_save()
 	if k == key() or str(_d["me"]) == their_me:

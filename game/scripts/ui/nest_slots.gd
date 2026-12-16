@@ -1,7 +1,7 @@
 extends Control
 class_name NestSlots
 ## 相棒ごとの記録(部屋の画面の右上「記録」で、部屋の上にかぶせる)。作者 2026-12-15「セーブスロットを準備して キャッシュだといつか消えちゃう」。
-## 1 行 = 相棒 1 人分の部屋(Nest.slots())。行ごとに「合言葉」(コピー)と「ファイル」(書き出し)。下に「合言葉を読みこむ」「ファイルを読みこむ」「とじる」。
+## 1 行 = 相棒 1 人分の部屋と 2 人のセーブ(Nest.slots():品の数・続きの章・クリアの回数)。行ごとに「合言葉」(コピー)と「ファイル」(書き出し)。下に「合言葉を読みこむ」「ファイルを読みこむ」「とじる」。
 ## ブラウザ:合言葉は クリップボード + 自分でコピーできる窓(prompt)/ファイルは ダウンロード・読みこみは ファイルを選ぶ窓(JS の __ltNest)。
 ## 中身と読みこみの決まりは scripts/nest.gd(export_code・import_code)。数字と色は battle_theme.gd(T)の NEST_SLOT_*。
 
@@ -96,6 +96,8 @@ func _list() -> void:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", int(T.px(T.TAP_GAP_PT)))
 		var who := tr("ひとりの試し") if s["mate"] == "" else tr("相棒 #%s") % str(s["mate"]).substr(0, 4).to_upper()
 		var txt := "%s   %s" % [who, tr("品 %d/%d") % [s["items"], KD.ITEMS.size()]]
+		if int(s.get("chapter", 0)) > 0: txt += "   " + tr("続き %d 章") % int(s["chapter"])
+		if int(s.get("clears", 0)) > 0: txt += "   " + tr("クリア %d 回") % int(s["clears"])
 		if s["at"] > 0: txt += "   " + _day(s["at"])
 		var info := T.label(txt, T.FS_BODY_PT, T.C_TEXT_HI if s["now"] else T.C_TEXT)
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL; info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

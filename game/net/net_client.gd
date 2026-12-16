@@ -88,15 +88,20 @@ func send(t: String, body: Dictionary = {}) -> void:
 	ws.send_text(Protocol.encode(t, body))
 
 # turn_seconds = 1 ターンの秒(rules/data の TURN_SECONDS_CHOICES のどれか)・look = 自分の人形の見た目(0〜3。-1 = 送らない)
+# me = 端末の印(2 人のセーブの見分け。scripts/nest.gd の me。"" = 送らない)
 # → "room" のあと "lobby"(待ち合い)。2 人そろっても始まらない:作った人が send_begin() で始める
-func create_room(turn_seconds := 0, look := -1) -> void:
+func create_room(turn_seconds := 0, look := -1, me := "") -> void:
 	var body := {}
 	if turn_seconds > 0: body["turn_seconds"] = turn_seconds
 	if look >= 0: body["look"] = look
+	if me != "": body["me"] = me
 	send("create", body)
 
-func join_room(c: String, look := -1) -> void:
-	send("join", {"code": c, "look": look} if look >= 0 else {"code": c})
+func join_room(c: String, look := -1, me := "") -> void:
+	var body := {"code": c}
+	if look >= 0: body["look"] = look
+	if me != "": body["me"] = me
+	send("join", body)
 
 # 待ち合いで:自分の見た目(look 0〜3)・1 ターンの秒(作った人だけ)を変える。-1 / 0 は送らない → 2 人に "lobby"
 func send_lobby(look := -1, turn_seconds := 0) -> void:
@@ -105,9 +110,13 @@ func send_lobby(look := -1, turn_seconds := 0) -> void:
 	if turn_seconds > 0: body["turn_seconds"] = turn_seconds
 	send("lobby", body)
 
-# 作った人の「スタート」(2 人そろっているとき)→ 2 人に "run"(1 章の地図)
-func send_begin() -> void:
-	send("begin")
+# 作った人の「スタート」(2 人そろっているとき)→ 2 人に "run"(1 章の地図)。resume = 「つづきから」(2 人のセーブの続きの場面)
+func send_begin(resume := false) -> void:
+	send("begin", {"resume": true} if resume else {})
+
+# 待ち合いで:この 2 人のセーブを出す(save = rules/run_save.gd の形・marks = セーブの席ごとの印・at = しまった時)→ 2 人に "lobby"(resume)
+func send_offer(save: Dictionary, marks: Array, at: int) -> void:
+	send("offer", {"save": save, "marks": marks, "at": at})
 
 func rejoin() -> void:
 	send("rejoin", {"code": code, "token": token})

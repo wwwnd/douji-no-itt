@@ -173,5 +173,5 @@ func _take(text: String) -> void:
 		_hint.text = tr("読めなかった。合言葉かファイルが ちがうかもしれない。")
 		return
 	Sfx.play(self, "card_decide")
-	_hint.text = tr("読みこんだ。いまの相棒の部屋に もどった。") if k == Nest.key() else tr("読みこんだ。その相棒と遊ぶと この部屋になる。")
+	_hint.text = tr("読みこんだ。いまの相棒との灯の間に もどった。") if k == Nest.key() else tr("読みこんだ。その相棒と遊ぶと この灯の間になる。")
 	_list()

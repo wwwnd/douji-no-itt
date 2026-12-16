@@ -186,7 +186,7 @@ const C_TALK_BORDER := Color(0.62, 0.56, 0.50)       # 窓の縁(古い紙の線
 const C_TALK_NAME := {"lanta": Color(0.96, 0.78, 0.48), "tsumugi": Color(0.62, 0.86, 0.88)}   # ランタ = ランタンの色・ツムギ = 相棒の札の色(名前の字もそえる)
 
 # ---- 2 人の部屋(scripts/ui/nest_screen.gd) ----
-const NEST_BTN_PT := Vector2(64, 48)    # 地図の右上「部屋」(メニューの左)
+const NEST_BTN_PT := Vector2(64, 48)    # 地図の右上「灯の間」(メニューの左)
 ## 飾る所(部屋の絵の中の割合 x・y = 品の足もと)。名前は rules/data/keepsake_data.gd の SPOTS
 const NEST_SPOTS := {"shelf_l": Vector2(0.16, 0.30), "shelf_r": Vector2(0.34, 0.30), "window": Vector2(0.64, 0.40),
 	"desk": Vector2(0.84, 0.60), "floor_l": Vector2(0.20, 0.90), "floor_r": Vector2(0.52, 0.90)}

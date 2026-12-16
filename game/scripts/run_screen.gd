@@ -41,7 +41,7 @@ var bg: ColorRect
 var lbl_title: Label; var lbl_phase: Label; var lbl_me: Label; var lbl_mate: Label; var lbl_relics: Label
 var lbl_hint: Label; var lbl_keys: Label; var lbl_got: Label
 var btn_menu: Button
-var btn_nest: Button       # 右上「部屋」(2 人の部屋 scripts/ui/nest_screen.gd を地図の上にかぶせる)
+var btn_nest: Button       # 右上「灯の間」(2 人の部屋 scripts/ui/nest_screen.gd を地図の上にかぶせる)
 var nest: NestScreen
 var talk: TalkBox          # 章の終わりの会話
 var content: Control       # 場面ごとの中身(作り直す)
@@ -79,7 +79,7 @@ func _ready() -> void:
 	btn_menu = T.button("メニュー", T.MENU_BTN_PT)
 	btn_menu.pressed.connect(func(): menu_requested.emit())
 	add_child(btn_menu)
-	btn_nest = T.button("部屋", T.NEST_BTN_PT)
+	btn_nest = T.button(tr("灯の間"), T.NEST_BTN_PT)
 	btn_nest.pressed.connect(open_nest)
 	add_child(btn_nest)
 	get_viewport().size_changed.connect(_rebuild)
@@ -298,7 +298,7 @@ func _add_bottom(text: String, main: bool, cb: Callable) -> Button:
 	return b
 
 func _status_text() -> String:
-	if Nest.mate_here and nest == null: return tr("相棒が 部屋にいる(右上の「部屋」)")
+	if Nest.mate_here and nest == null: return tr("相棒が 灯の間にいる(右上の「灯の間」)")
 	if run["phase"] == "map":
 		var mp = run["picks"][1 - seat]
 		if mp == null: return tr("相棒:選んでいる…")
@@ -312,7 +312,7 @@ func _got_text() -> String:
 	var parts := []
 	if g.has("gold") and int(g["gold"]) > 0: parts.append(tr("糸巻き +%d(店で使う)") % g["gold"])   # 作者 2026-12-15「何に使うかわからない」
 	if g.has("relic") and str(g["relic"]) != "": parts.append(tr("遺物「%s」") % tr(Data.RELICS[g["relic"]]["name"]))
-	if str(g.get("keepsake", "")) != "": parts.append(tr("思い出の品「%s」(部屋に飾った)") % tr(KD.ITEMS[g["keepsake"]]["name"]))
+	if str(g.get("keepsake", "")) != "": parts.append(tr("思い出の品「%s」(灯の間に飾った)") % tr(KD.ITEMS[g["keepsake"]]["name"]))
 	if g.has("card"): parts.append(tr("「%s」を山札へ") % _card_name(g["card"]))
 	if g.has("up"): parts.append(tr("「%s」に強くした") % _card_name(g["up"]))
 	if g.has("hp"): parts.append(tr("HP +%d") % g["hp"])

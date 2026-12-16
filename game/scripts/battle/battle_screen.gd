@@ -25,15 +25,13 @@ const Hud := preload("res://scripts/battle/battle_hud.gd")
 const Events := preload("res://scripts/battle/battle_events.gd")
 const Ending := preload("res://scripts/battle/battle_end.gd")
 const Widgets := preload("res://scripts/battle/battle_widgets.gd")
-const Face := Widgets.Face
 const Bar := Widgets.Bar
-const Lanterns := Widgets.Lanterns
-const CardTop := Widgets.CardTop
 const TarotCard := Widgets.TarotCard
 const HitEdge := Widgets.HitEdge
 const TurnPicks := preload("res://scripts/battle/turn_picks.gd")
 const CardWindow := preload("res://scripts/battle/card_window.gd")
 const CardDialog := preload("res://scripts/battle/card_dialog.gd")
+const TopPanels := preload("res://scripts/battle/top_panels.gd")
 const WorldUiScript := preload("res://scripts/battle/battle_world_ui.gd")
 const WorldUi := WorldUiScript.WorldUi
 
@@ -72,8 +70,8 @@ var lbl_keys: Label              # パソコン:画面のすみのキーの案�
 var board: BoardView
 var view: TextureRect
 var hud: Control
-var me_face: Face; var lbl_me: Label; var me_hp: Bar; var lbl_me_hp: Label; var lanterns: Lanterns; var lbl_energy: Label; var lbl_block: Label
-var mate_face: Face; var lbl_partner: Label; var mate_hp: Bar; var lbl_mate_hp: Label; var lbl_mate_state: Label
+var me_panel: TopPanels.MePanel       # 左上の自分(top_panels.gd)
+var mate_panel: TopPanels.MatePanel   # 右上の相棒
 var lbl_timer: Label; var timer_bar: Bar; var lbl_timer_note: Label; var lbl_stage: Label
 var info_box: VBoxContainer; var lbl_talk: Label; var lbl_see: Label; var lbl_unknown: Label; var lbl_ask: Label; var info_plate: Panel
 var banner: Label

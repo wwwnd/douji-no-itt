@@ -4,10 +4,7 @@ extends RefCounted
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const Widgets := preload("res://scripts/battle/battle_widgets.gd")
-const Face := Widgets.Face
 const Bar := Widgets.Bar
-const Lanterns := Widgets.Lanterns
-const CardTop := Widgets.CardTop
 const TarotCard := Widgets.TarotCard
 
 # ---- 置き方(画面の大きさが変わるたび) ----
@@ -25,33 +22,11 @@ static func _layout(bs: BattleScreen) -> void:
 	bs.world.position = Vector2.ZERO; bs.world.size = Vector2(W, H)
 	# 上:左に自分・まん中に残り秒・右に相棒とメニュー
 	var top := T.px(T.HUD_TOP_PT)
-	var face := T.px(T.FACE_PT)
-	bs.me_face.position = Vector2(side_px, top); bs.me_face.size = Vector2(face, face)
-	var x0 := side_px + face + T.px(6)
-	bs.lbl_me.position = Vector2(x0, top - T.px(3)); bs.lbl_me.size = Vector2(T.px(170), T.fs(T.FS_BODY_PT) * 1.3)
-	var hb := Vector2(T.px(T.HP_BAR_PT.x), T.px(T.HP_BAR_PT.y))
-	var hy := bs.lbl_me.position.y + bs.lbl_me.size.y
-	bs.me_hp.position = Vector2(x0, hy + T.px(2)); bs.me_hp.size = hb
-	bs.lbl_me_hp.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
-	bs.lbl_me_hp.position = Vector2(x0 + hb.x + T.px(4), bs.me_hp.position.y + hb.y * 0.5 - bs.lbl_me_hp.size.y * 0.5 + T.px(4))
-	var ly := bs.me_hp.position.y + hb.y + T.px(6)
-	bs.lanterns.position = Vector2(x0, ly); bs.lanterns.size = Vector2(T.px(T.LANTERN_PT) * 3 + T.px(8), T.px(T.LANTERN_PT))
-	bs.lbl_energy.position = Vector2(bs.lanterns.position.x + bs.lanterns.size.x + T.px(4), ly - T.fs(T.FS_SMALL_PT) * 0.3)
-	bs.lbl_energy.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
-	bs.lbl_block.position = Vector2(bs.lbl_energy.position.x + T.px(48), bs.lbl_energy.position.y); bs.lbl_block.size = Vector2(T.px(80), bs.lbl_energy.size.y)
+	bs.me_panel.place(Vector2(W, H), side_px, top)
 	# 右上:メニュー(すみ)・その左に相棒
 	var ms := Vector2(T.px(T.MENU_BTN_PT.x), T.px(T.MENU_BTN_PT.y)).max(bs.btn_menu.get_combined_minimum_size())
 	bs.btn_menu.size = ms; bs.btn_menu.position = Vector2(R - ms.x, top)
-	var mf := T.px(T.FACE_MATE_PT)
-	bs.mate_face.size = Vector2(mf, mf); bs.mate_face.position = Vector2(bs.btn_menu.position.x - gap - mf, top)
-	var mr := bs.mate_face.position.x - T.px(6)
-	bs.lbl_partner.size = Vector2(T.px(96), T.fs(T.FS_BODY_PT) * 1.3); bs.lbl_partner.position = Vector2(mr - bs.lbl_partner.size.x, top - T.px(3))
-	var mb := Vector2(hb.x * 0.7, hb.y)
-	bs.mate_hp.size = mb; bs.mate_hp.position = Vector2(mr - mb.x, bs.lbl_partner.position.y + bs.lbl_partner.size.y + T.px(2))
-	bs.lbl_mate_hp.size = Vector2(T.px(40), T.fs(T.FS_SMALL_PT) * 1.4)
-	bs.lbl_mate_hp.position = Vector2(bs.mate_hp.position.x - T.px(4) - bs.lbl_mate_hp.size.x, bs.mate_hp.position.y - bs.lbl_mate_hp.size.y * 0.4)
-	bs.lbl_mate_state.size = Vector2(T.px(110), T.fs(T.FS_SMALL_PT) * 1.4)
-	bs.lbl_mate_state.position = Vector2(mr - bs.lbl_mate_state.size.x, bs.mate_hp.position.y + mb.y + T.px(2))
+	bs.mate_panel.place(Vector2(W, H), bs.btn_menu.position.x - gap, top)
 	# まん中の上:残り秒(数+ろうそくの棒)・その下に知らせ
 	var tw := T.px(T.TIMER_BAR_PT.x)
 	bs.lbl_stage.size = Vector2(tw, T.fs(T.FS_SMALL_PT) * 1.3); bs.lbl_stage.position = Vector2(W * 0.5 - tw * 0.5, top - T.px(2))
@@ -59,7 +34,7 @@ static func _layout(bs: BattleScreen) -> void:
 	bs.lbl_timer.pivot_offset = bs.lbl_timer.size * 0.5
 	bs.timer_bar.size = Vector2(tw, T.px(T.TIMER_BAR_PT.y)); bs.timer_bar.position = Vector2(W * 0.5 - tw * 0.5, bs.lbl_timer.position.y + bs.lbl_timer.size.y)
 	# 残り秒の知らせ・「ターン n」は残り秒の左(盤の上に字を置かない。同じ所に 1 つずつ)
-	var nl := bs.lbl_me.position.x + T.px(150)
+	var nl := bs.me_panel.lbl_name.position.x + T.px(150)
 	bs.lbl_timer_note.size = Vector2(bs.lbl_timer.position.x - T.px(8) - nl, T.fs(T.FS_BODY_PT) * 2.6)
 	bs.lbl_timer_note.position = Vector2(nl, top)
 	bs.banner.size = bs.lbl_timer_note.size; bs.banner.position = bs.lbl_timer_note.position
@@ -85,13 +60,13 @@ static func _layout(bs: BattleScreen) -> void:
 	# 奥の敵の頭:画面の上で見切れない・下地のない上の帯(自分・相棒)の真下なら その下へ(盤を小さく・見下ろしを上げる。マス 44 pt は守る)。
 	# まん中の残り秒は字に下地があるので、頭が重なってもよい(下地ごしに見え、字も読める)
 	var hg := T.px(T.BOARD_HEAD_GAP_PT)
-	var blocks := [_ink_rect([bs.me_face, bs.lbl_me, bs.me_hp, bs.lbl_me_hp, bs.lanterns, bs.lbl_energy, bs.lbl_block]).grow(hg),
-		_ink_rect([bs.btn_menu, bs.mate_face, bs.lbl_partner, bs.mate_hp, bs.lbl_mate_hp, bs.lbl_mate_state]).grow(hg)]
+	var blocks := [_ink_rect(bs.me_panel.parts()).grow(hg), _ink_rect([bs.btn_menu] + bs.mate_panel.parts()).grow(hg)]
 	bs.board.frame(board_area, Vector2(W, H), -1.0, T.px(T.BOARD_HEAD_TOP_PT), blocks)
 	bs.set_meta("board_area", board_area)
 	# 左(自分の下・盤の左):見える物・相棒に聞く物・話してみよう(練習のステージ)
 	var br := bs.board.board_rect(Vector2(W, H))
-	bs.info_box.position = Vector2(side_px, bs.lanterns.position.y + bs.lanterns.size.y + T.px(8))
+	var lan: Control = bs.me_panel.lanterns
+	bs.info_box.position = Vector2(side_px, lan.position.y + lan.size.y + T.px(8))
 	bs.info_box.size = Vector2(maxf(col - gap, br.position.x - gap - side_px), 0)
 	bs._place_info()
 	# 扇の左(左下のボタンの上):いまやること
@@ -180,19 +155,8 @@ static func _layout_fan(bs: BattleScreen) -> void:
 static func _build_hud(bs: BattleScreen) -> void:
 	bs.hud = Control.new(); bs.hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bs.add_child(bs.hud)
-	bs.me_face = Face.new(); bs.me_face.c = T.C_HP_ME; bs.hud.add_child(bs.me_face)
-	bs.lbl_me = T.label("", T.FS_BODY_PT, T.C_TEXT); bs.hud.add_child(bs.lbl_me)
-	bs.me_hp = Bar.new(); bs.me_hp.c = T.C_HP_ME; bs.hud.add_child(bs.me_hp)
-	bs.lbl_me_hp = T.label("", T.FS_SMALL_PT, T.C_TEXT); bs.hud.add_child(bs.lbl_me_hp)
-	bs.lanterns = Lanterns.new(); bs.hud.add_child(bs.lanterns)
-	bs.lbl_energy = T.label("", T.FS_SMALL_PT, T.C_TEXT_WARM); bs.hud.add_child(bs.lbl_energy)
-	bs.lbl_block = T.label("", T.FS_SMALL_PT, T.C_TEXT_GOOD); bs.hud.add_child(bs.lbl_block)
-	bs.mate_face = Face.new(); bs.mate_face.c = T.C_HP_MATE; bs.hud.add_child(bs.mate_face)
-	bs.lbl_partner = T.label("", T.FS_BODY_PT, T.C_TEXT); bs.lbl_partner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; bs.hud.add_child(bs.lbl_partner)
-	bs.lbl_partner.clip_text = true; bs.lbl_partner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	bs.mate_hp = Bar.new(); bs.mate_hp.c = T.C_HP_MATE; bs.hud.add_child(bs.mate_hp)
-	bs.lbl_mate_hp = T.label("", T.FS_SMALL_PT, T.C_TEXT); bs.lbl_mate_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; bs.hud.add_child(bs.lbl_mate_hp)
-	bs.lbl_mate_state = T.label("", T.FS_SMALL_PT, T.C_TEXT_GOOD); bs.lbl_mate_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; bs.hud.add_child(bs.lbl_mate_state)
+	bs.me_panel = BattleScreen.TopPanels.MePanel.new(); bs.hud.add_child(bs.me_panel)
+	bs.mate_panel = BattleScreen.TopPanels.MatePanel.new(); bs.hud.add_child(bs.mate_panel)
 	bs.timer_plate = bs._plate(bs.hud)
 	bs.lbl_stage = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB); bs.lbl_stage.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bs.hud.add_child(bs.lbl_stage)
 	bs.lbl_timer = T.label("", T.FS_BIG_PT, T.C_TEXT); bs.lbl_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bs.hud.add_child(bs.lbl_timer)

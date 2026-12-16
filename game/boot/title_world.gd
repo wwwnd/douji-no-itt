@@ -6,9 +6,13 @@ extends SubViewport
 
 const W := preload("res://boot/title_world_config.gd")
 const OBJ_SHADER := preload("res://boot/title_world_obj.gdshader")
+const DynRes := preload("res://boot/dyn_res.gd")
 
 var _cam: Camera3D
 var _lamp: OmniLight3D
+var _dyn := DynRes.new(W)       # 動的解像度(間に合わない端末だけ 3D を小さく描く)
+var _fit_aspect := -1.0
+var _fit_real_h := 0
 var _lamp_base := Vector3.ZERO
 var _t := 0.0
 var _mat_plain: ShaderMaterial
@@ -45,8 +49,12 @@ func _init() -> void:
 
 ## 画面の形に合わせて描く大きさを決める。real_h = 窓の本当の縦のドット数(スマホは 1 pt = 3 ドット)。縦は real_h(上限 RENDER_MAX_H)
 func fit(aspect: float, real_h: int = 0) -> void:
+	_fit_aspect = aspect; _fit_real_h = real_h
 	var h := mini(real_h, W.RENDER_MAX_H) if real_h > 0 else W.RENDER_MAX_H
+	h = maxi(16, int(round(h * _dyn.k)))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
+	var aa := W.MSAA_HIDPI if h > W.HIDPI_H else W.MSAA
+	if msaa_3d != aa: msaa_3d = aa
 	if absf(aspect - _ground_aspect) > 0.01: _build_ground(aspect)
 	_place_title()     # 題字の大きさと場所は画面の形で決まる(縦で開いて横にしたとき、小さく下寄りに残っていた:作者 2026-12-15 のスマホ)
 
@@ -73,6 +81,7 @@ func _title_xf(uv: Vector2, k: float) -> Transform3D:
 ## 描くのを止める・始める(ゲームの間は描かない)
 func set_running(on: bool) -> void:
 	_running = on
+	if on: _dyn.settle()
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
 ## このフレームに描くか(ambience.gd が毎フレーム呼ぶ。WORLD_EVERY フレームに 1 回)。題字が動いている間は毎フレーム
@@ -195,6 +204,7 @@ func _build_title() -> void:
 func _process(dt: float) -> void:
 	if not _running: return
 	_t += dt
+	if _fit_aspect > 0.0 and _dyn.step(dt): fit(_fit_aspect, _fit_real_h)    # ambience.gd が仕上げの大きさを合わせる
 	if _title_wave_t >= 0.0: _title_wave(dt)
 	if render_target_update_mode != SubViewport.UPDATE_DISABLED: _place_cam()   # 描かないフレームはカメラも動かさない(ランタンのにじみの場所が絵とずれない)
 

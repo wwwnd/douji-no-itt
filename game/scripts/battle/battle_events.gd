@@ -120,7 +120,7 @@ static func _play_event(bs: BattleScreen, ev: Dictionary) -> float:
 			bs._refresh()
 			return T.EV_SHORT
 		"stop":
-			bs._float(bs.board.enemies[ev["enemy"]].position, bs.tr("縫いとめ"), T.C_TEXT_WARM)
+			bs._float(bs.board.enemies[ev["enemy"]].position, bs.tr("影縫い"), T.C_TEXT_WARM)
 			return T.EV_SHORT * 0.5
 		"stopped":
 			bs._float(bs.board.enemies[ev["enemy"]].position, bs.tr("動けない"), T.C_TEXT_SUB)

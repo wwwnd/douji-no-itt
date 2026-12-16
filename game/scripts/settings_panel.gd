@@ -5,7 +5,7 @@ class_name SettingsPanel
 ##   タブをやめて 1 枚に、いま本当に要る 6 つだけ。どれも 押しやすい大きなボタンを横に並べて 1 つ選ぶ(スイッチ・つまみ は使わない)。
 ##   言葉/字の大きさ/動きを減らす/BGM/効果音/予告の模様を濃く。値は user://graphics.json(Gfx)に覚える。
 ##   画質・全画面・垂直同期・キーの割り当て・ターンの時間 は窓から外した(画質は「高」・キーは決まり・ターンの時間は部屋を作るときに選ぶ)。
-## 下:「ゲームに戻る」「タイトルに戻る」(「ゲームを終わる」はネイティブの PC 版だけ)。どちらも 1 回確認してから。保存は main.gd が受け持つ。
+## 下:「ゲームに戻る」「タイトルに戻る」(「ゲームを終わる」はネイティブの PC 版だけ)。どちらも 1 回確認してから。続きは 2 人のセーブ(scripts/pair_save.gd)が地図などに来るたびに残す。
 ## タイトル画面から開いたとき(in_game = false)は「閉じる」だけ。色と字は UiTheme(ui_theme.gd)から。
 
 signal title_requested
@@ -150,7 +150,7 @@ func choice_buttons(key: String) -> Dictionary:
 ## ---- 確認 ----
 func _ask(action: String) -> void:
 	_confirm_action = action
-	_confirm_text.text = "タイトルに戻りますか?\n(テスト版のため保存機能は未実装)" if action == "title" else "ゲームを終わりますか?\n(テスト版のため保存機能は未実装)"
+	_confirm_text.text = "タイトルに戻りますか?\n(続きは自動で残る。戦いの途中なら その戦いの前から)" if action == "title" else "ゲームを終わりますか?\n(続きは自動で残る。戦いの途中なら その戦いの前から)"
 	_bottom.visible = false; _confirm.visible = true
 	_confirm_no.grab_focus()      # まちがえて Enter を押しても終わらないように
 

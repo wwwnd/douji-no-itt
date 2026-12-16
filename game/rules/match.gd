@@ -38,6 +38,13 @@ func start(seed_value: int, looks: Array, chapter := 1) -> void:
 	_reset_turn()
 	_enter_battle()
 
+## 2 人のセーブから続ける(run = rules/run_save.gd の unpack で確かめた物)
+func resume(saved: Dictionary) -> void:
+	run = saved
+	state = {}
+	_reset_turn()
+	_enter_battle()
+
 ## 試し用:その戦いへ飛ぶ(Run.jump_to)
 func jump_to(key: String) -> void:
 	Run.jump_to(run, key)

@@ -37,7 +37,7 @@ const EN := {
 	"この端末の記録は 消えることがある。合言葉かファイルで しまっておく。": "Saves on this device can be wiped. Keep a copy as a code or a file.",
 	"合言葉を読みこむ": "Load code", "ファイルを読みこむ": "Load file", "とじる": "Close",
 	"まだ記録が無い。": "No saves yet.", "ひとりの試し": "Solo test", "相棒 #%s": "Partner #%s", "品 %d/%d": "Keepsakes %d/%d",
-	"いまの相棒": "Current", "合言葉": "Code", "ファイル": "File",
+	"いまの相棒": "Current", "続き %d 章": "Saved at Ch. %d", "クリア %d 回": "Cleared ×%d", "合言葉": "Code", "ファイル": "File",
 	"合言葉(コピーした)。メモなどに はって しまっておく": "Your save code (copied). Paste it somewhere safe, like a note.",
 	"合言葉をコピーした。メモなどに はって しまっておく。": "Code copied. Paste it somewhere safe, like a note.",
 	"ファイルを書き出した(ダウンロード)。": "Saved as a file (download).", "書き出せなかった。": "Couldn't save the file.",

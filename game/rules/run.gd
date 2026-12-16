@@ -34,7 +34,7 @@ static func new_run(seed_value: int, chapter := 1, looks: Array = []) -> Diction
 
 static func _start_chapter(run: Dictionary, chapter: int) -> void:
 	run["chapter"] = chapter
-	run["map"] = build_map(int(run["seed"]) + chapter * 7919, chapter)
+	run["map"] = build_map(map_seed(int(run["seed"]), chapter), chapter)
 	run["at"] = -1
 	run["visited"] = []
 	run["phase"] = "map"
@@ -44,6 +44,10 @@ static func _start_chapter(run: Dictionary, chapter: int) -> void:
 	run["checkpoint"] = {"players": run["players"].duplicate(true), "relics": run["relics"].duplicate(),
 		"unlocked": run["unlocked"].duplicate(), "gifted": run["gifted"].duplicate()}
 	run["step"] += 1
+
+## 章の地図の種(1 回の種から。セーブから地図を作り直すときも同じ物:rules/run_save.gd)
+static func map_seed(seed_value: int, chapter: int) -> int:
+	return seed_value + chapter * 7919
 
 static func chapter_info(run: Dictionary) -> Dictionary:
 	return CD.CHAPTERS[clampi(int(run["chapter"]), 1, CD.CHAPTERS.size()) - 1]

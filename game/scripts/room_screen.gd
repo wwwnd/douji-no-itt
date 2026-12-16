@@ -5,6 +5,8 @@ class_name RoomScreen
 ## 流れ:start_as = "create" → つなぐ → 待ち合い(LOBBY)/"join" → 数字のパッド(KEYPAD)→ つなぐ → 待ち合い/"link" → つなぐ → 待ち合い。
 ## 待ち合い:あいことばを大きく・招待のリンクをコピー(ブラウザ版)・自分の人形の見た目を 4 種から選ぶ(相棒の選びも見える)・
 ##   1 ターンの秒(作った人だけ)・2 人そろったら作った人の「スタート」(入った人は「待っている」)。"run" が来たら started。
+##   2 人のセーブ(scripts/pair_save.gd):2 人の印が分かったら この 2 人の続きをサーバーへ出す → 続きがあれば作った人に「つづきから」
+##   (スタートは「はじめから」になる)。つづきからは ランタ/ツムギ が前と同じ人になるよう、サーバーが席を入れかえることがある("room" が また来る)。
 ## うまくいかない(作る・リンク):back_requested(知らせ)でタイトルへ。数字で入るときは パッドのまま知らせを出す。
 ## つなぐ先は net/net_client.gd の server_url()。色・大きさは scripts/ui/battle_theme.gd(T)。
 
@@ -45,6 +47,9 @@ var seat := -1
 var here := [false, false]
 var looks := [0, 0]
 var lobby_seconds := Data.TURN_SECONDS
+var marks := ["", ""]      # 2 人の端末の印(サーバーの "lobby")
+var resume = null          # 2 人の続き {chapter, at}(null = 無い)
+var _offered := ""         # 続きを出した組(同じ組に 2 回 出さない)
 
 var title: Label
 var notice: Label
@@ -69,6 +74,7 @@ var mate_pic: TextureRect
 var turn_row: HBoxContainer
 var turn_btns := {}        # 秒 → Button(作った人だけ)
 var btn_start: Button
+var btn_resume: Button     # 「つづきから」(作った人・2 人の続きがあるとき)
 var wait_l: Label          # 入った人:「作った人のスタートを待っている」
 
 func _ready() -> void:
@@ -178,6 +184,9 @@ func _build_lobby() -> void:
 	btn_start = T.keyable(T.button("スタート", T.ROOM_BTN_PT, true))
 	btn_start.pressed.connect(press_start)
 	add_child(btn_start)
+	btn_resume = T.keyable(T.button("つづきから(1 章)", T.ROOM_BTN_PT, true))
+	btn_resume.pressed.connect(press_resume)
+	add_child(btn_resume)
 	wait_l = T.label("", T.FS_BODY_PT, T.C_TEXT)      # 2 行(折り返さない:折り返すと高さが先に決まって上へずれる)
 	add_child(wait_l)
 	wait_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -229,6 +238,8 @@ func _layout_lobby(side: float, top: float, bottom: float, R: float, cs: Vector2
 	# 右:スタート(右下)→ その上に 1 ターンの秒 → 見た目の板(上)・相棒
 	btn_start.size = btn_start.custom_minimum_size
 	btn_start.position = Vector2(R - btn_start.size.x, bottom - btn_start.size.y)
+	btn_resume.size = btn_resume.custom_minimum_size
+	btn_resume.position = Vector2(btn_start.position.x - gap - btn_resume.size.x, btn_start.position.y)
 	wait_l.reset_size()
 	wait_l.size = Vector2(maxf(wait_l.get_combined_minimum_size().x, btn_start.size.x), maxf(wait_l.get_combined_minimum_size().y, btn_start.size.y))
 	wait_l.position = Vector2(R - wait_l.size.x, bottom - wait_l.size.y)
@@ -248,7 +259,7 @@ func _layout_lobby(side: float, top: float, bottom: float, R: float, cs: Vector2
 ## 押せる物の一覧(点検のテストが使う)
 func tappables() -> Array:
 	var out := [btn_back]
-	for c in [keypad, btn_link, btn_start]:
+	for c in [keypad, btn_link, btn_resume, btn_start]:
 		if not c.visible: continue
 		if c == keypad: out.append_array(keypad.get_children())
 		else: out.append(c)
@@ -296,6 +307,7 @@ func _refresh_lobby() -> void:
 	var both: bool = here[0] and here[1]
 	turn_row.visible = on and host
 	btn_start.visible = on and host
+	btn_resume.visible = on and host and resume != null
 	wait_l.visible = on and not host
 	if not on: return
 	title.text = tr("部屋を作った") if host else tr("部屋に入った")
@@ -309,8 +321,13 @@ func _refresh_lobby() -> void:
 	mate_l.text = tr("相棒の見た目") if mate_here else tr("相棒を待っている…")
 	for t in turn_btns: T.set_selected(turn_btns[t], t == lobby_seconds)
 	btn_start.disabled = not both
+	btn_start.text = tr("はじめから") if resume != null else tr("スタート")
+	btn_resume.disabled = not both
 	sub.text = tr("この あいことば を相棒に伝える") if host else tr("部屋のあいことば")
 	wait_l.text = tr("作った人の「スタート」を待っている") + "\n" + tr("1 ターン %d 秒(2 章から)") % lobby_seconds
+	if resume != null:
+		btn_resume.text = tr("つづきから(%d 章)") % int(resume.get("chapter", 1))
+		if not host: wait_l.text = tr("作った人が「つづきから」か") + "\n" + tr("「はじめから」を選ぶのを待っている")
 
 ## 見た目の小さな絵(tools/bake_looks.gd が作る assets/ui/looks/<key>.png)。無ければ null
 static func look_texture(doll: String, look: int) -> Texture2D:
@@ -392,8 +409,15 @@ func press_turn(t: int) -> void:
 func press_start() -> void:
 	if mode != Mode.LOBBY or seat != 0 or not (here[0] and here[1]) or net == null: return
 	Sfx.play(self, "card_decide")
-	btn_start.disabled = true
+	btn_start.disabled = true; btn_resume.disabled = true
 	net.send_begin()
+
+## 「つづきから」:2 人のセーブの続きの場面から(サーバーが新しいほうの続きを使う)
+func press_resume() -> void:
+	if mode != Mode.LOBBY or seat != 0 or not (here[0] and here[1]) or net == null or resume == null: return
+	Sfx.play(self, "card_decide")
+	btn_start.disabled = true; btn_resume.disabled = true
+	net.send_begin(true)
 
 ## 招待のリンクをコピー(ブラウザ版:navigator.clipboard。押した手の中で書く)。下にリンクも出す(コピーできない端末でも読める)
 func press_copy_link() -> void:
@@ -463,8 +487,8 @@ func _process(_dt: float) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if _want != "" and net.is_open():
 		_last_want = _want
-		if _want == "create": net.create_room(turn_seconds(), DollLook.of(Setup.DOLL_ORDER[0]))
-		else: net.join_room(digits, DollLook.of(Setup.DOLL_ORDER[1]))
+		if _want == "create": net.create_room(turn_seconds(), DollLook.of(Setup.DOLL_ORDER[0]), Nest.me())
+		else: net.join_room(digits, DollLook.of(Setup.DOLL_ORDER[1]), Nest.me())
 		if _wake_from >= 0.0: print("[room] サーバーが起きた(%d 秒)" % int(now - _wake_from))
 		_wake_from = -1.0
 		_want = ""
@@ -492,7 +516,8 @@ func _process(_dt: float) -> void:
 				return
 			"error":
 				var why := str(msg.get("why", ""))
-				if why in ["not_ready", "bad_pick", "not_host", "bad_phase"]: continue   # 待ち合いの押しちがい:そのまま
+				if why in ["not_ready", "bad_pick", "not_host", "bad_phase", "bad_save"]: continue   # 待ち合いの押しちがい・読めない続き:そのまま
+				if why == "no_save": resume = null; _refresh_lobby(); continue
 				_fail(_why_text(why)); return
 			"closed":
 				_fail(tr("部屋が閉じた")); return
@@ -505,6 +530,8 @@ func on_lobby(msg: Dictionary) -> void:
 	here = msg.get("here", here)
 	looks = msg.get("looks", looks)
 	lobby_seconds = int(msg.get("turn_seconds", lobby_seconds))
+	marks = msg.get("marks", marks)
+	resume = msg.get("resume")
 	if seat < 0 and net != null: seat = int(net.seat)
 	if seat < 0: seat = 0
 	if mode != Mode.LOBBY:
@@ -513,6 +540,13 @@ func on_lobby(msg: Dictionary) -> void:
 	else:
 		_refresh_lobby(); _layout()
 	var both: bool = here[0] and here[1]
+	if both and str(marks[0]) != "" and str(marks[1]) != "":     # 2 人の印が分かった:この 2 人の続きを出す(1 組 1 回)
+		var k := PairSave.key_of(marks)
+		if k != _offered:
+			_offered = k
+			PairSave.offer(net, marks)
+	elif not both:
+		_offered = ""
 	if both and not was_both:
 		Sfx.play(self, "partner_decide")     # 相棒が来た
 		print("[room] partner here")

@@ -4,8 +4,19 @@ extends RefCounted
 ## 描き方はタイトルの世界と同じ(ドット絵の加工はしない:作者 2026-12-16「ドット絵加工完全になくして 3D に」)。
 
 const MODEL_DIR := "res://assets/3d/"
-const RENDER_MAX_H := 780         # 3D を描く縦のドット数の上限(窓の縦がこれより大きいときだけ縮めて描き、なめらかに のばす)。スマホ(縦 1170)は 780。重いときは下げる
+const RENDER_MAX_H := 1170        # 3D を描く縦のドット数の上限(窓の縦がこれより大きいときだけ縮めて描き、なめらかに のばす)。スマホ(縦 1170)はそのまま 1170(作者 2026-12-16「全部 3 倍」)。重いときは下げる
 const MSAA := Viewport.MSAA_4X    # 3D の縁の ギザギザを消す
+const MSAA_HIDPI := Viewport.MSAA_2X   # 縦 HIDPI_H より細かく描くとき(スマホの 3 倍の画面)。1 ドットが小さいので 2x でも ギザギザは見えず、重さは約半分
+const HIDPI_H := 900
+# ---- 動的解像度(boot/dyn_res.gd):間に合わない端末だけ 3D を描く大きさを下げる。字と札(2D)は下げない ----
+const DYN_SLOW_FPS := 40.0       # 1 秒の平均がこれより遅いと 1 段さげる
+const DYN_FAST_FPS := 55.0       # これより速いまま DYN_UP_SEC 続いたら 1 段もどす
+const DYN_STEP := 0.85           # 1 段 = 縦を 0.85 倍
+const DYN_MIN_K := 0.5           # いちばん下(上限 1170 の半分 = 585。スマホで 1 pt を 1.5 ドット)
+const DYN_CHECK_SEC := 1.0       # 測る窓
+const DYN_UP_SEC := 6.0
+const DYN_LOCK_SEC := 10.0       # もどしてから これより早く遅くなったら、その段より上へは もどさない(行ったり来たりしない)
+const DYN_WAIT_SEC := 2.0        # 見え始め・大きさを変えた直後は測らない(作り直しの ひっかかり)
 const WARM_DELAY_SEC := 1.5      # 部屋を開いてから 戦いの温め(battle_warm.gd)を始めるまで。部屋が出る動きの間は 重い組み立てをしない
 const SOFT_RENDER_MAX_H := 480    # GPU が使えず CPU で描いているとき(Gfx.software_gpu)の縦の上限。MSAA も切る
 const SATURATION := 1.0           # 全体の あざやかさ(1 = そのまま。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」)

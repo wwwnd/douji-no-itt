@@ -9,6 +9,10 @@ static func of(card: Dictionary) -> Texture2D:
 	var id := str(card.get("base", ""))
 	if _cache.has(id): return _cache[id]
 	var path := DIR + id + ".webp"
-	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var img: Image = (load(path) as Texture2D).get_image()
+		img.generate_mipmaps()        # 512 の絵を手札の小ささへ縮めても ギザギザ・ちらつきが出ない(project.godot の 2D の絵の拡大縮小 = ミップマップつき)
+		tex = ImageTexture.create_from_image(img)
 	_cache[id] = tex
 	return tex

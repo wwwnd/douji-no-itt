@@ -46,6 +46,6 @@ void fragment() {
 
 void light() {
 	float d = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
-	d = floor(d * bands + 0.5) / bands;
+	if (bands > 0.0) d = floor(d * bands + 0.5) / bands;   // bands = 0:段にしない(なめらかな陰。作者 2026-12-15「色の段差が出過ぎ」)
 	DIFFUSE_LIGHT += d * LIGHT_COLOR / PI;
 }

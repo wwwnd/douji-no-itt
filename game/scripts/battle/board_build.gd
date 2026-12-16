@@ -7,6 +7,7 @@ const OBJ_SHADER := preload("res://shaders/board_obj.gdshader")
 const MARK_SHADER := preload("res://shaders/tile_mark.gdshader")
 const SOFT_SHADER := preload("res://shaders/board_soft.gdshader")
 const EDGE_SHADER := preload("res://shaders/board_edge.gdshader")
+const GROUND_SHADER := preload("res://shaders/board_ground.gdshader")
 
 # ---- 作る ----
 static func _tile_mat(bv: BoardView, tint: Color, flat: Array = []) -> ShaderMaterial:
@@ -106,22 +107,29 @@ static func _find_part(bv: BoardView, n: Node, name: String) -> Node3D:
 	return null
 
 static func _build_ground(bv: BoardView) -> void:
-	var g: Dictionary = C.GROUND
-	var paper: Array[Transform3D] = []; var blue: Array[Transform3D] = []
-	var hw := Data.BOARD_W / 2; var hh := Data.BOARD_H / 2
-	for ix in range(g["x0"], g["x1"] + 1):
-		for iz in range(g["z0"], g["z1"] + 1):
-			if absi(ix) <= hw and absi(iz) <= hh: continue        # 盤の下はしかない
-			var t := Transform3D(Basis(), Vector3(ix, g["y"] - C.TILE_TOP, iz))
-			if (ix + iz) % 2 == 0: paper.append(t)
-			else: blue.append(t)
-	_many(bv, "board_paper", paper, bv._mat_ground)
-	_many(bv, "board_blue", blue, bv._mat_ground)
+	var r: Rect2 = C.GROUND_ART_RECT
+	var pm := PlaneMesh.new(); pm.size = r.size      # 地面の絵 1 枚(盤のまわりの地面ぜんぶ。マスを並べるより軽い)
+	var mi := MeshInstance3D.new(); mi.mesh = pm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(r.position.x + r.size.x / 2.0, C.GROUND["y"], r.position.y + r.size.y / 2.0)
+	var m := ShaderMaterial.new(); m.shader = GROUND_SHADER
+	m.set_shader_parameter("tint", C.GROUND_TINT)
+	mi.material_override = m
+	bv.add_child(mi)
+	bv._ground_mat = m
+	set_chapter(bv, 1)
 	for p in C.PROPS:
 		var n := _model(bv, p["key"], false)
 		n.position = p["pos"]; n.rotation_degrees.y = p["rot"]; n.scale = Vector3.ONE * p["s"]
 		if p["key"] == "altar":     # 祭壇だけ自分の色(色がもどると金)
 			bv._altar_mat = bv._mat_plain.duplicate(); _set_mat(bv, n, bv._altar_mat)
+
+## 章の地面の絵にする(C.GROUND_ART。無い章は 1 章の絵)。何回呼んでもよい
+static func set_chapter(bv: BoardView, ch: int) -> void:
+	var i := clampi(ch, 1, C.GROUND_ART.size()) - 1
+	if bv._ground_ch == i: return
+	bv._ground_ch = i
+	bv._ground_mat.set_shader_parameter("art", load(C.GROUND_ART[i]))
 
 ## 人形・敵:置き場所(この Node3D)→ 中の body(GLB・のびちぢみ・倒れる)と 足もとの影。色は 1 体ずつ(当たると明るく)
 static func _actor(bv: BoardView, key: String, rim: Color, edge: Color, glow: bool, idx: int) -> Node3D:

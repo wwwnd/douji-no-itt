@@ -34,7 +34,8 @@ var heads: Array[Vector3] = []    # 敵の形の上の すみ(世界の点)。�
 var _zoom := 1.0                  # 1 より大きいと盤が小さく見える(frustum を広げる)
 var _mat_plain: ShaderMaterial
 var _mat_glow: ShaderMaterial
-var _mat_ground: ShaderMaterial
+var _ground_mat: ShaderMaterial   # 盤の外の地面の絵(章ごと。set_chapter)
+var _ground_ch := -1
 var _mat_tile_paper: ShaderMaterial
 var _mat_tile_blue: ShaderMaterial
 var _t := 0.0
@@ -49,7 +50,6 @@ func _init() -> void:
 	size = Vector2i(C.PIX_H * 2, C.PIX_H)
 	_mat_plain = _obj_mat(0.0)
 	_mat_glow = _obj_mat(C.GLOW_GAIN)
-	_mat_ground = _obj_mat(0.0); _mat_ground.set_shader_parameter("tint", C.GROUND_TINT)
 	_mat_tile_paper = _tile_mat(C.TILE_TINT_PAPER, C.TILE_FLAT_PAPER)
 	_mat_tile_blue = _tile_mat(C.TILE_TINT_BLUE, C.TILE_FLAT_BLUE)
 	_build_env()
@@ -246,6 +246,7 @@ func set_state(s: Dictionary) -> bool:
 			wind_key(k, w)
 			if w: fx_enemy("winding", k)
 	_set_king_knots(s)
+	set_chapter(int(s.get("chapter", 1)))
 	if s.has("gears"):
 		var cells := []
 		for g in s["gears"]: cells.append(g["pos"])
@@ -437,6 +438,7 @@ func _obj_mat(glow: float) -> ShaderMaterial: return Build._obj_mat(self, glow)
 func _build_env() -> void: Build._build_env(self)
 func _build_board() -> void: Build._build_board(self)
 func set_gear_tiles(cells: Array) -> void: Build.set_gear_tiles(self, cells)
+func set_chapter(ch: int) -> void: Build.set_chapter(self, ch)
 func wind_key(enemy_idx: int, on: bool) -> void: Build.wind_key(self, enemy_idx, on)
 func _build_ground() -> void: Build._build_ground(self)
 func _actor(key: String, rim: Color, edge: Color, glow: bool, idx: int) -> Node3D: return Build._actor(self, key, rim, edge, glow, idx)

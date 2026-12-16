@@ -109,6 +109,8 @@ static func _layout(bs: BattleScreen) -> void:
 	bs.new_layer.position = Vector2.ZERO; bs.new_layer.size = Vector2(W, H)
 	for c in [bs.result_card, bs.wait_card, bs.deck_card, bs.new_card]:
 		c.size = Vector2(cw, ch); c.position = Vector2(W * 0.5 - cw * 0.5, T.px(12)); c.pivot_offset = c.size * 0.5
+	var fs := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y)) * minf(T.NEW_FACE_K, ch / T.px(T.CARD_PT.y))
+	bs.new_face.size = fs; bs.new_face.position = Vector2(bs.new_card.position.x - gap - fs.x, bs.new_card.position.y)
 	bs.deck_card.position.x = side_px
 	bs.deck_card.size.y = minf(ch, bs.btn_deck.position.y - gap - T.px(12))
 	bs.btn_title.size = rb; bs.btn_title.position = Vector2(side_px, bottom - rb.y)
@@ -237,46 +239,7 @@ static func _build_hud(bs: BattleScreen) -> void:
 
 static func _build_hand(bs: BattleScreen) -> void:
 	for i in Data.HAND_SIZE:
-		var b := T.button("", T.CARD_PT)
-		b.clip_contents = true
-		UiSkin.apply_button(b, "ui_card", Vector2.ONE * T.px(3))    # 手札の台(HAKO の絵)
-		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
-			sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
-		# 札の中:絵は札の上までいっぱい(力の丸は絵の左上に重ねる)・下に効きめの字(縫い目の内)
-		var inset := T.px(3)
-		var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		art.set_anchors_preset(Control.PRESET_FULL_RECT)
-		art.offset_left = inset; art.offset_top = inset; art.offset_right = -inset; art.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
-		b.add_child(art)
-		var name_l := T.label("", T.FS_CARD_NAME_PT, T.C_TEXT, false)     # 絵の無い札だけ名前の字
-		name_l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT); name_l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT, T.FS_CARD_NAME_MAX_PT))
-		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_l.set_anchors_preset(Control.PRESET_FULL_RECT)
-		name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -T.px(T.CARD_DESC_BAND_PT)
-		b.add_child(name_l)
-		var desc := T.label("", T.FS_CARD_DESC_PT, T.C_TEXT_SUB, false)
-		desc.set_meta("fs_max_pt", T.FS_CARD_DESC_PT); desc.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_DESC_PT, T.FS_CARD_DESC_PT))   # 字の大きさ「大」でも大きくしない(縫い目に重ねない)
-		desc.add_theme_font_override("font", UiTheme.font_head())    # 太字(作者「もう少し太字」)
-		desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		desc.clip_text = true
-		desc.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		desc.offset_left = T.px(T.CARD_NAME_LEFT_PT); desc.offset_right = -T.px(T.CARD_STITCH_SIDE_PT)   # 左はマークをよける
-		desc.offset_bottom = -T.px(T.CARD_STITCH_BOTTOM_PT); desc.offset_top = -T.px(T.CARD_DESC_BAND_PT)
-		b.add_child(desc)
-		var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力の丸(と選んだ順)だけ
-		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT)
-		b.add_child(top)
-		var badge := Widgets.EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 効きめのマークと数字(札の左下・左に少しはみ出す)
-		badge.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-		var bsz := T.px(T.CARD_BADGE_PT)
-		badge.offset_left = -T.px(T.CARD_BADGE_OUT_PT); badge.offset_right = badge.offset_left + bsz + T.px(T.CARD_BADGE_NUM_W_PT)
-		badge.offset_bottom = -T.px(T.CARD_DESC_BAND_PT) + T.px(T.CARD_BADGE_OVER_PT); badge.offset_top = badge.offset_bottom - bsz
-		b.add_child(badge)
-		b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("desc", desc); b.set_meta("top", top); b.set_meta("badge", badge)
+		var b := Widgets.card_face()    # 札の顔(ごほうび・店と同じ形:scripts/battle/battle_widgets.gd)
 		b.pressed.connect(bs.tap_card.bind(i))
 		b.gui_input.connect(func(ev: InputEvent): _card_hold(bs, i, ev))   # 長押し(右クリック)で札の説明
 		b.mouse_entered.connect(func(): bs._hover_card = i; _layout_fan(bs))      # パソコン:乗ると少し上がる
@@ -344,6 +307,9 @@ static func _build_new(bs: BattleScreen) -> void:
 	bs.new_layer.add_child(dim)
 	bs.new_card = TarotCard.make(bs, "― あたらしい札 ―", "")
 	bs.new_layer.add_child(bs.new_card)
+	bs.new_face = Widgets.card_face(T.NEW_FACE_K)    # 手札と同じ札の顔を窓の左に(ごほうび・店と同じ形)
+	bs.new_face.mouse_filter = Control.MOUSE_FILTER_IGNORE; bs.new_face.custom_minimum_size = Vector2.ZERO
+	bs.new_layer.add_child(bs.new_face)
 	bs.btn_new_ok = T.button("わかった", T.WINDOW_BTN_PT, true)
 	bs.btn_new_ok.pressed.connect(bs.press_new_ok)
 	bs.new_layer.add_child(bs.btn_new_ok)
@@ -365,6 +331,7 @@ static func _show_new(bs: BattleScreen) -> void:
 	bs.new_card.top.text = bs.tr("― あたらしい札 ―")
 	bs.new_card.band.text = bs.tr(cd["name"])
 	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
+	Widgets.set_card_face(bs.new_face, cd, bs.tr(cd["name"]), CardText.short(cd))
 	bs.new_layer.visible = true
 	bs.new_shown.append(base)
 	Sfx.play(bs, "page_turn")
@@ -397,6 +364,7 @@ static func show_card_detail(bs: BattleScreen, i: int) -> void:
 	bs.new_card.top.text = bs.tr("― 札の説明 ―")
 	bs.new_card.band.text = bs.tr(cd["name"])
 	bs.new_card.body.text = bs.tr("種類:%s") % CardText.kind_name(cd) + "\n" + CardText.long(cd)
+	Widgets.set_card_face(bs.new_face, cd, bs.tr(cd["name"]), CardText.short(cd))
 	bs.new_layer.visible = true
 	Sfx.play(bs, "page_turn")
 	bs._refresh()

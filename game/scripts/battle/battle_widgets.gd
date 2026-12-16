@@ -2,6 +2,9 @@
 # 画面からは BattleScreen.TarotCard などの名前で使える
 extends RefCounted
 
+const CardArt := preload("res://scripts/ui/card_art.gd")
+const T := preload("res://scripts/ui/battle_theme.gd")
+
 # ---- 小さな部品(色・大きさは T の名前だけ) ----
 
 ## 上の顔の四角(人形の色の地+頭の丸)。決めたら ✓ の印(字の「決めた」もそえる)
@@ -119,11 +122,12 @@ class CardTop extends Control:
 				ci.draw_line(o + Vector2(w * 0.12, w * 0.88), o + Vector2(w * 0.82, w * 0.18), c, maxf(2.0, w * 0.12))
 				ci.draw_arc(o + Vector2(w * 0.82, w * 0.18), w * 0.12, 0, TAU, 12, c, maxf(1.5, w * 0.07))
 
-## 手札の効きめのマーク:色のついた形(移動 = 靴・ダメージ = 剣・守り = 盾・回復 = 十字…)を、力のコインと同じく影と厚みで立体に。中に数字
+## 手札の効きめのマーク:色のついた形(移動 = 靴・ダメージ = 剣・守り = 盾・回復 = 十字…)と、その右の数字。札いっぱいに置き、札の左下に描く(CARD_BADGE_*)
 class EffectBadge extends Control:
 	var kind := "move"
 	var num := ""
 	var off := false
+	var k := 1.0      # 手札(CARD_PT)の何倍か(ごほうび・店の大きな札の顔)
 	const SHAPES := {     # 0〜1 の四角の中の形(上が 0)
 		"move": [Vector2(0.20, 0.04), Vector2(0.50, 0.04), Vector2(0.52, 0.46), Vector2(0.70, 0.52), Vector2(0.88, 0.60), Vector2(0.97, 0.74), Vector2(0.96, 0.90), Vector2(0.12, 0.90), Vector2(0.12, 0.62), Vector2(0.18, 0.46)],
 		"attack": [Vector2(0.5, 0.0), Vector2(0.72, 0.18), Vector2(0.72, 0.62), Vector2(0.92, 0.62), Vector2(0.92, 0.74), Vector2(0.60, 0.74), Vector2(0.60, 0.88), Vector2(0.68, 0.94), Vector2(0.5, 1.0), Vector2(0.32, 0.94), Vector2(0.40, 0.88), Vector2(0.40, 0.74), Vector2(0.08, 0.74), Vector2(0.08, 0.62), Vector2(0.28, 0.62), Vector2(0.28, 0.18)],
@@ -141,47 +145,104 @@ class EffectBadge extends Control:
 				pts.append(Vector2(0.5, 0.5) + Vector2.UP.rotated(TAU * i / 16.0) * rr)
 			return pts
 		return SHAPES.get(k, SHAPES["guard"])
-	const MARK_K := {"guard": 0.84, "guard_all": 0.84, "attack": 1.2}   # マークごとの大きさ(盾は大きく見えるので小さく:作者 2026-12-16。細い剣は大きく)
 	static var _tex := {}
-	static func tex(k: String) -> Texture2D:     # ComfyUI で描いた絵(assets/ui/marks/<kind>.png)。無ければ形を描く
+	static func tex(k: String) -> Texture2D:     # マークの絵(assets/ui/marks/<kind>.png。共有フォルダ 2p-game/marks/silhouette/ の sil_final.js から作る)。無ければ形を描く
 		if k == "guard_all": k = "guard"
 		if not _tex.has(k):
 			var p := "res://assets/ui/marks/%s.png" % k
 			_tex[k] = load(p) if ResourceLoader.exists(p) else null
 		return _tex[k]
-	## 左の四角 = マーク、その右 = 数字(ひとまとまり:作者 2026-12-16「マークの右に数字」)
+	## マーク = 札の左下の決まった所にまん中、数字 = その右の決まった所(7 種類とも同じ:作者 2026-12-16「回復のマークにそろえる」)
 	func _draw() -> void:
 		var a := 0.45 if off else 1.0
-		var w := size.y
-		var o := Vector2.ZERO
-		_draw_num(w, a)
+		var w := BattleTheme.px(BattleTheme.CARD_BADGE_PT * k)
+		var ctr := Vector2(BattleTheme.px(BattleTheme.CARD_BADGE_CX_PT * k), size.y - BattleTheme.px(BattleTheme.CARD_BADGE_CY_PT * k))
+		var o := ctr - Vector2(w, w) * 0.5
 		var t := tex(kind)
-		if t != null:
-			var k: float = MARK_K.get(kind, 1.0)
-			o += Vector2(w, w) * (1.0 - k) * 0.5; w *= k
+		if t != null:     # 絵は どのマークも同じ縮尺で、形のまん中が絵のまん中
 			draw_texture_rect(t, Rect2(o + Vector2(w * 0.04, w * 0.07), Vector2(w, w)), false, Color(0, 0, 0, 0.5 * a))   # 落ちる影
 			draw_texture_rect(t, Rect2(o, Vector2(w, w)), false, Color(1, 1, 1, a))
-			return
-		var base: Color = BattleTheme.C_BADGE.get(kind, BattleTheme.C_TEXT_SUB)
-		var pts := PackedVector2Array()
-		for p in shape(kind): pts.append(o + p * w)
-		var mv := func(d: Vector2) -> PackedVector2Array:
-			var q := PackedVector2Array()
-			for p in pts: q.append(p + d)
-			return q
-		draw_colored_polygon(mv.call(Vector2(w * 0.05, w * 0.10)), Color(BattleTheme.C_COIN_SHADOW, BattleTheme.C_COIN_SHADOW.a * a))
-		draw_colored_polygon(mv.call(Vector2(0, w * 0.07)), Color(base.darkened(0.55), a))
-		draw_colored_polygon(pts, Color(base, a))
-		var line := pts.duplicate(); line.append(pts[0])
-		draw_polyline(line, Color(base.darkened(0.35), a), maxf(1.2, w * 0.05), true)
+		else:             # 絵が無いときは線の形
+			var base: Color = BattleTheme.C_BADGE.get(kind, BattleTheme.C_TEXT_SUB)
+			var pts := PackedVector2Array()
+			for p in shape(kind): pts.append(o + p * w)
+			draw_colored_polygon(pts, Color(base, a))
+			var line := pts.duplicate(); line.append(pts[0])
+			draw_polyline(line, Color(BattleTheme.C_INK, a), maxf(1.2, w * 0.06), true)
+		_draw_num(ctr.y, a)
 
-	func _draw_num(h: float, a: float) -> void:
+	func _draw_num(cy: float, a: float) -> void:
 		if num == "": return
 		var f := UiTheme.font_head()
-		var fsz := int(h * BattleTheme.CARD_BADGE_FS * (0.78 if num.length() >= 3 else 1.0))
-		var at := Vector2(h * 0.92, h * 0.5 + fsz * 0.36)
+		var fsz := int(BattleTheme.px(BattleTheme.CARD_BADGE_NUM_PT * k) * (0.78 if num.length() >= 3 else 1.0))
+		var at := Vector2(BattleTheme.px(BattleTheme.CARD_BADGE_NUM_X_PT * k), cy + fsz * 0.36)
 		draw_string_outline(f, at, num, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, int(fsz * 0.3), Color(BattleTheme.C_INK, a))
 		draw_string(f, at, num, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color(BattleTheme.C_COIN_NUM, a))
+
+## 札の顔(手札・ごほうび・店・休む・説明の窓で同じ形):HAKO の札の台・絵は札いっぱい(名前の帯なし:作者 2026-12-16)・上の真ん中に力のコイン(ふちに半分かける)・左下に効きめのマークと数字。
+## k = 手札(CARD_PT)の何倍か(絵・力の丸・マークが k 倍。台のふちは同じ)。中の部品は meta の art・name・top・badge
+static func card_face(k := 1.0) -> Button:
+	var b := T.button("", T.CARD_PT * k)
+	b.clip_contents = false     # はみ出す力のコインを切らない(絵は TextureRect の中で切れる)
+	UiSkin.apply_button(b, "ui_card", Vector2.ONE * T.px(3))    # 手札の台(HAKO の絵)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb: StyleBox = b.get_theme_stylebox(st).duplicate()
+		sb.set_content_margin_all(T.px(3)); b.add_theme_stylebox_override(st, sb)
+	var inset := T.px(3)
+	var art := TextureRect.new(); art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.offset_left = inset; art.offset_top = inset; art.offset_right = -inset; art.offset_bottom = -inset
+	b.add_child(art)
+	var name_l := T.label("", T.FS_CARD_NAME_PT, T.C_TEXT, false)     # 絵の無い札だけ名前の字
+	name_l.set_meta("fs_pt", T.FS_CARD_NAME_PT * k); name_l.set_meta("fs_max_pt", T.FS_CARD_NAME_MAX_PT * k)
+	name_l.add_theme_font_size_override("font_size", T.fs_cap(T.FS_CARD_NAME_PT * k, T.FS_CARD_NAME_MAX_PT * k))
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; name_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -inset
+	b.add_child(name_l)
+	var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力のコイン(と選んだ順)だけ
+	top.top_mid = true; top.lift = T.px(3)
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT * k)
+	b.add_child(top)
+	var badge := EffectBadge.new(); badge.mouse_filter = Control.MOUSE_FILTER_IGNORE; badge.k = k   # 効きめのマークと数字(札の左下。ふちにかけない)
+	badge.set_anchors_preset(Control.PRESET_FULL_RECT)     # 位置は EffectBadge が札の左下から決める(CARD_BADGE_*)
+	b.add_child(badge)
+	b.set_meta("art", art); b.set_meta("name", name_l); b.set_meta("top", top); b.set_meta("badge", badge); b.set_meta("k", k)
+	return b
+
+## 札の顔に札を入れる:絵(無い札は名前の字)・力のコイン・効きめのマークと数字・ふちの色。off = 使えない・買えない(絵を暗く・字を沈める)
+## _desc_text は前の下の帯の字(帯はなくした。説明は長押しの窓・ツールチップ・札の下の字)
+static func set_card_face(b: Button, card: Dictionary, name_text: String, _desc_text: String, off := false, sel := false) -> void:
+	var art: TextureRect = b.get_meta("art")
+	var name_l: Label = b.get_meta("name")
+	var top: CardTop = b.get_meta("top")
+	var badge: EffectBadge = b.get_meta("badge")
+	top.kind = card["kind"]; top.cost = card["cost"]; top.off = off; top.queue_redraw()
+	badge.kind = card["kind"]; badge.num = CardText.badge_num(card); badge.off = off; badge.queue_redraw()
+	art.texture = CardArt.of(card)
+	art.visible = art.texture != null
+	art.modulate = T.C_CARD_ART_OFF if off else Color.WHITE
+	name_l.visible = not art.visible     # 絵の無い札だけ名前の字(名前はツールチップと説明に残る)
+	name_l.text = name_text
+	name_l.add_theme_color_override("font_color", T.C_TEXT_OFF if off else (T.C_TEXT_HI if sel else T.C_TEXT))
+	var want: Color = T.C_BADGE.get(card["kind"], T.C_CARD_FRAME_BASE).darkened(T.CARD_FRAME_DARK)   # 札のふち = マークの色の濃く深い色(作者 2026-12-16)
+	b.set_meta("tint", Color(want.r / T.C_CARD_FRAME_BASE.r, want.g / T.C_CARD_FRAME_BASE.g, want.b / T.C_CARD_FRAME_BASE.b))   # 台の絵の金のふちを その色に
+	_tint_face(b)
+
+## 札の顔を選んだ/外した(台の絵が入れかわるので、ふちの色を塗り直す)
+static func select_card_face(b: Button, on: bool) -> void:
+	T.set_selected(b, on)
+	_tint_face(b)
+
+static func _tint_face(b: Button) -> void:
+	var tint: Color = b.get_meta("tint", Color.WHITE)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var sb := b.get_theme_stylebox(st)
+		if sb is StyleBoxTexture and (sb as StyleBoxTexture).modulate_color != tint:
+			var d: StyleBoxTexture = sb.duplicate(); d.modulate_color = tint; b.add_theme_stylebox_override(st, d)
 
 ## 大きなタロットの札(窓):紙の地・黒い枠・上に小さな題・下の帯に大きな題
 class TarotCard extends PanelContainer:

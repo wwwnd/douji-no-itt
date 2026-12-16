@@ -26,7 +26,7 @@ static func short(card: Dictionary) -> String:
 			return s
 	return ""
 
-## 効きめのマークの中の数字(手札。名前は下の帯に出す)
+## 効きめのマークの中の数字(札の顔の左下。マークの右に出す)
 static func badge_num(card: Dictionary) -> String:
 	match card.get("kind", ""):
 		"move": return str(card["steps"])
@@ -40,8 +40,8 @@ static func badge_num(card: Dictionary) -> String:
 			return str(card["damage"])
 	return ""
 
-## 説明の窓・ごほうびの札の本文(2〜4 行)
-static func long(card: Dictionary) -> String:
+## 説明の窓・ごほうびの札の本文(2〜4 行)。with_cost = false:最後の「力 n」を出さない(札の顔の丸で見える所)
+static func long(card: Dictionary, with_cost := true) -> String:
 	var t := func(s: String) -> String: return TranslationServer.translate(s)
 	var lines := []
 	match card.get("kind", ""):
@@ -68,7 +68,7 @@ static func long(card: Dictionary) -> String:
 			if card.get("stop", false): lines.append(t.call("その敵は このターン たたかない。"))
 			lines.append(t.call("2 人で同じ敵なら 1.5 倍(連携)。ほつれは 2 倍。"))
 	if card.get("exhaust", false): lines.append(t.call("この戦いで 1 回だけ。"))
-	lines.append(t.call("力 %d") % card.get("cost", 1))
+	if with_cost: lines.append(t.call("力 %d") % card.get("cost", 1))
 	return "\n".join(lines)
 
 static func kind_name(card: Dictionary) -> String:

@@ -112,15 +112,17 @@ func _apply(i: int) -> void:
 
 # ---- ブラウザ版:ページの Web Audio で鳴らす ----
 ## 曲ごとに Web Audio の 音の元(くり返しは loopStart = LOOP_FROM・loopEnd = 曲の終わり)と 大きさ(GainNode)。入れかわりは 大きさの坂で重ねる。
-## ほどいた曲は 3 つまで持つ(1 曲 約 30 MB)。最初にどこかを押す・キーを打つまで ブラウザが鳴らさないので、そのとき resume。タブを隠すと止める。
+## 音の道は latencyHint "playback"(音を先に多めにためて鳴らす。スマホで絵や通信が重いときに ガビっと とぎれない。BGM は遅れても困らない)。
+## ほどいた曲は 2 つまで持つ(1 曲 約 30〜60 MB。スマホのメモリを空ける)。最初にどこかを押す・キーを打つまで ブラウザが鳴らさないので、そのとき resume。タブを隠すと止める。
 const WEB_JS := """
 window.__ltBgm = window.__ltBgm || (() => {
   let ctx = null, out = null, cur = null, want = null;
-  const bufs = new Map(), wait = new Map(), KEEP = 3;
+  const bufs = new Map(), wait = new Map(), KEEP = 2;
   const wake = () => { if (ctx && ctx.state !== "running" && !document.hidden) ctx.resume(); };
   const setup = () => {
     if (ctx) return;
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC({ latencyHint: "playback" }); } catch (e) { ctx = new AC(); }
     out = ctx.createGain(); out.connect(ctx.destination);
     for (const e of ["pointerdown", "pointerup", "touchend", "mousedown", "keydown"]) window.addEventListener(e, wake, true);
     document.addEventListener("visibilitychange", () => { if (document.hidden) ctx.suspend(); else wake(); });

@@ -23,6 +23,8 @@ var _title_wave_t := -1.0      # 題字の色の波(色がもどりきってか�
 var _title_uv := Vector2(-1, -1)   # 題字の ふだんの 場所(画面の 0〜1。-1 = まだ出ていない)
 var _dock := {}                # よけているとき:{"uv", "k"}(画面の形が変わったら置き直す)
 var _running := true           # 描いてよいか(ゲームの間は false)
+var _ground: Array = []        # 床のマスの MultiMeshInstance3D(画面の形が変わったら しき直す)
+var _ground_aspect := 0.0      # いまの床が しかれた 画面の形(横 ÷ 縦)
 
 func _init() -> void:
 	transparent_bg = true                 # 空は仕上げのシェーダーが色のグラデーションで描く(画像なし)
@@ -34,7 +36,7 @@ func _init() -> void:
 	_mat_plain = _make_mat(0.0)
 	_mat_glow = _make_mat(W.GLOW_GAIN)
 	_build_env()
-	_build_ground()
+	_build_ground(16.0 / 9.0)
 	_build_props()
 	_cam = Camera3D.new(); _cam.fov = W.CAM_FOV; _cam.near = 0.1; _cam.far = 80.0
 	add_child(_cam)
@@ -45,6 +47,7 @@ func _init() -> void:
 func fit(aspect: float, real_h: int = 0) -> void:
 	var h := mini(real_h, W.RENDER_MAX_H) if real_h > 0 else W.RENDER_MAX_H
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
+	if absf(aspect - _ground_aspect) > 0.01: _build_ground(aspect)
 	_place_title()     # 題字の大きさと場所は画面の形で決まる(縦で開いて横にしたとき、小さく下寄りに残っていた:作者 2026-12-15 のスマホ)
 
 ## 題字の ふだんの 場所を変える(画面の形が変わって、本体の並びが動いたとき)
@@ -225,18 +228,26 @@ func _build_env() -> void:
 	sun.rotation_degrees = W.SUN_ROT; sun.shadow_enabled = false
 	add_child(sun)
 
-## 地面:紙と青の盤のマスを交互に(手前は 1 倍・奥は大きく)
-func _build_ground() -> void:
+## 地面:紙と青の盤のマスを交互に。カメラに映りうるマスだけ しく(aspect = 画面の横 ÷ 縦)。
+## MultiMesh は 1 まとめで描くので、画面の外のマスも 頂点の計算は走る → 左右の外(奥ほど広がる三角の外)を はじめから置かない。絵は変わらない
+func _build_ground(aspect: float) -> void:
+	for n in _ground: n.queue_free()
+	_ground.clear()
+	_ground_aspect = aspect
 	var paper: Array[Transform3D] = []
 	var blue: Array[Transform3D] = []
 	var g: Dictionary = W.GROUND
+	var tan_x := tan(deg_to_rad(W.CAM_FOV * 0.5)) * aspect      # 縦の画角(カメラは縦を保つ)× 画面の形 = 横の半分の傾き
+	var yaw := W.CAM_PAN_X * (1.0 - W.CAM_LOOK_PAN) / (W.CAM_POS.z - W.CAM_LOOK.z)   # 左右に動くときの向きの傾き
 	for ix in range(g["x0"], g["x1"] + 1):
 		for iz in range(g["z0"], g["z1"] + 1):
+			var dz: float = W.CAM_POS.z - float(iz) + W.CAM_POS.y         # 奥行き(見下ろしの分を足して 多めに)
+			if absf(float(ix)) > W.CAM_PAN_X + dz * (tan_x + yaw) + W.GROUND_CULL_MARGIN: continue
 			var t := Transform3D(Basis.IDENTITY, Vector3(ix, 0.0, iz))
 			if (ix + iz) % 2 == 0: paper.append(t)
 			else: blue.append(t)
-	_add_many("board_paper", paper, _mat_plain)
-	_add_many("board_blue", blue, _mat_plain)
+	_ground.append_array(_add_many("board_paper", paper, _mat_plain))
+	_ground.append_array(_add_many("board_blue", blue, _mat_plain))
 
 ## 物:同じ物はまとめて 1 回で描く(MultiMesh)。光らせる物は別にまとめる
 func _build_props() -> void:
@@ -259,11 +270,12 @@ func _build_props() -> void:
 		_add_many(key, ts, _mat_glow if gk.ends_with("|glow") else _mat_plain)
 
 ## GLB の中の形を全部、置き場所の数だけ並べる
-func _add_many(key: String, ts: Array[Transform3D], mat: Material) -> void:
-	if ts.is_empty(): return
+func _add_many(key: String, ts: Array[Transform3D], mat: Material) -> Array:
+	var made := []
+	if ts.is_empty(): return made
 	var path := W.MODEL_DIR + key + ".glb"
 	if not ResourceLoader.exists(path):
-		push_warning("title_world: 無い物 " + path); return
+		push_warning("title_world: 無い物 " + path); return made
 	var root: Node = (load(path) as PackedScene).instantiate()
 	for mi in _meshes(root, Transform3D()):
 		var mm := MultiMesh.new()
@@ -274,8 +286,9 @@ func _add_many(key: String, ts: Array[Transform3D], mat: Material) -> void:
 		var inst := MultiMeshInstance3D.new()
 		inst.multimesh = mm; inst.material_override = mat
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(inst)
+		add_child(inst); made.append(inst)
 	root.free()
+	return made
 
 func _meshes(n: Node, xf: Transform3D) -> Array:
 	var out := []

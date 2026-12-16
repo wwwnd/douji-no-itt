@@ -12,7 +12,6 @@ signal menu_requested
 const T := preload("res://scripts/ui/battle_theme.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const CD := preload("res://rules/data/chapter_data.gd")
-const FakeInput := preload("res://scripts/fake_input.gd")
 const AutoPlayer := preload("res://scripts/battle/auto_player.gd")
 const KD := preload("res://rules/data/keepsake_data.gd")
 
@@ -28,7 +27,6 @@ var net
 var seat := 0
 var run := {}
 var auto := false
-var auto_input := ""
 var auto_delay := 0.35
 var leave_note := ""
 var sub_mode := ""         # 休む:"up"(強くする札を選ぶ)・店:"remove"(けす札を選ぶ)
@@ -382,31 +380,10 @@ func _auto_step() -> void:
 	if run["phase"] == "map" and run["picks"][seat] != null and str(run["picks"][seat]) == pick:
 		_auto_busy = false; return
 	if pick != "":
-		var b := _button_for(pick)
-		if auto_input == "touch" and b: await _send_touch(b.get_global_rect().get_center())
-		elif auto_input == "keys" and b:
-			var i := choice_buttons().find(b)
-			if i >= 0 and i < 9: await _send_key(KEY_1 + i)
-			elif b == btn_main: await _send_key(KEY_ENTER)
-			else: b.pressed.emit()
-		else: send(pick)
+		send(pick)
 		print("[run %d] AUTO PICK %s %s" % [seat, run["phase"], pick])
 	await get_tree().create_timer(auto_delay).timeout
 	_auto_busy = false
-
-func _button_for(pick: String) -> Button:
-	match run["phase"]:
-		"map":
-			for b in buttons: if b is MapNode and str(b.node_id) == pick: return b
-		"reward":
-			if pick.begins_with("card:"):
-				var i := int(pick.substr(5))
-				return buttons[i] if i < buttons.size() else null
-			for b in _bottom: if not b.disabled and b != btn_main: return b
-	return btn_main
-
-func _send_touch(p: Vector2) -> void: await FakeInput.touch(self, p)
-func _send_key(k: Key) -> void: await FakeInput.key(self, k)
 
 func _log(s: String) -> void:
 	log_lines.append(s)

@@ -17,13 +17,9 @@ const NetClient := preload("res://net/net_client.gd")
 const NetData := preload("res://net/net_data.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const Setup := preload("res://rules/battle_setup.gd")
-const FakeInput := preload("res://scripts/fake_input.gd")
 
 enum Mode { KEYPAD, CONNECTING, LOBBY }
 
-## タイトルで押した物(title.gd が入れ、main.gd が start_as・link_code に写す)
-static var launch := "create"
-static var launch_code := ""
 ## 試し:ネイティブでも招待のリンクのボタンを出す(ページの URL のかわり。撮る・点検するとき)
 static var test_page := ""
 
@@ -41,7 +37,6 @@ var _wake_from := -1.0     # 起こしはじめた秒(-1 = まだ)
 var _retry_at := 0.0
 var auto := ""             # 試し:"create"(相棒が来たらスタートを押す)/"join"(あいことばを打つ)/"link"
 var auto_code_file := ""   # 試し:作った人があいことばを書く・入る人が読むファイル("js" = ページの window.autoCode)
-var auto_input := ""       # 試し:"keys" = あいことばをキーボードの数字で打つ(クロスプレイの試し)
 var first_notice := ""
 var over_title := false    # タイトルの背景(BootAmbience)の上に出す:下地を塗らず、うす暗い幕だけ(main.gd が決める)
 
@@ -544,12 +539,6 @@ func _auto_join() -> void:
 		await get_tree().create_timer(0.1).timeout
 	for ch in code:
 		await get_tree().create_timer(0.15).timeout
-		if auto_input == "keys": await _send_key(KEY_0 + int(ch))
-		else: press_digit(ch)
+		press_digit(ch)
 	await get_tree().create_timer(0.2).timeout
-	if auto_input == "keys":
-		if digits == code: print("[room] AUTO TYPED CODE keys ", digits)
-		await _send_key(KEY_ENTER)
 	if mode == Mode.KEYPAD: press_enter()
-
-func _send_key(k: int) -> void: await FakeInput.key(self, k as Key, 1)

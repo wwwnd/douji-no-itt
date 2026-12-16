@@ -9,7 +9,6 @@ const BC := preload("res://scripts/battle/board_config.gd")
 static func _show_result(bs: BattleScreen, r: String) -> void:
 	var first := bs.result_action == ""
 	bs.result_action = r
-	if first and bs.auto_input != "": print("[battle %d] AUTO INPUT %s sent=%d fallback=%d" % [bs.seat, bs.auto_input, bs.auto_inputs, bs.auto_fallbacks])
 	var show_after := 0.0
 	if first: Bgm.stop(bs, 0.8)
 	if first: show_after = bs.board.restore_colors() if r == "win" else (bs.board.night_falls() if r == "lose" else 0.0)

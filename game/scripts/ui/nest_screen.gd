@@ -1,7 +1,7 @@
 extends Control
 class_name NestScreen
 ## 2 人の部屋(作者 2026-12-15「二人専用のお部屋…ブリキのおもちゃが置いてあって 飾る場所を移動できたり」「共有してカップルが楽しめるように」)。
-## 地図の画面(戦いのあいだ以外)の右上「部屋」で、地図の上にかぶせて開く。地図はそのまま(相棒は地図で待てる・もどれば続き)。
+## 地図の画面(戦いのあいだ以外)の右上「灯の間」で、地図の上にかぶせて開く。地図はそのまま(相棒は地図で待てる・もどれば続き)。
 ## 品を押す → 置きたい所(光る丸)か ほかの品を押す → 動く(入れかえ)。品を選んでいる間は「思い出す」で その品の会話。
 ## 部屋の中身と相棒とのそろえ方は scripts/nest.gd(Nest)。相棒が動かすと すぐ描き直す。数字と色は battle_theme.gd(T)の NEST_*。
 ## 右上「記録」→ 相棒ごとの記録(NestSlots:書き出し・読みこみ)。
@@ -35,7 +35,7 @@ func _ready() -> void:
 		b.pressed.connect(_on_spot.bind(s))
 		b.draw.connect(_draw_spot.bind(b, s))
 		add_child(b); _spots[s] = b
-	lbl_title = T.label(tr("ふたりの部屋"), T.FS_HEAD_PT, T.C_TEXT_HI); add_child(lbl_title)
+	lbl_title = T.label(tr("灯の間"), T.FS_HEAD_PT, T.C_TEXT_HI); add_child(lbl_title)
 	lbl_mate = T.label("", T.FS_SMALL_PT, T.C_TEXT_SUB); add_child(lbl_mate)
 	lbl_mate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	lbl_hint = T.label("", T.FS_BODY_PT, T.C_TEXT); add_child(lbl_hint)
@@ -71,7 +71,7 @@ func _rebuild() -> void:
 	var bottom := H - T.bottom_px()
 	var btn_h := T.px(T.RUN_BTN_PT.y)
 	lbl_title.position = Vector2(side, top); lbl_title.size = Vector2(W * 0.4, T.fs(T.FS_HEAD_PT) * 1.4)
-	lbl_mate.text = tr("相棒も 部屋にいる") if Nest.mate_here else (tr("相棒は 地図にいる") if Nest.mate != "" else "")
+	lbl_mate.text = tr("相棒も 灯の間にいる") if Nest.mate_here else (tr("相棒は 地図にいる") if Nest.mate != "" else "")
 	btn_slots.size = Vector2(T.px(T.NEST_SLOT_OPEN_PT.x), T.px(T.NEST_SLOT_OPEN_PT.y)).max(btn_slots.get_combined_minimum_size()); btn_slots.position = Vector2(W - side - btn_slots.size.x, top)
 	lbl_mate.position = Vector2(W * 0.5, top); lbl_mate.size = Vector2(btn_slots.position.x - T.px(T.TAP_GAP_PT) - W * 0.5, T.fs(T.FS_SMALL_PT) * 1.4)
 	var art := Rect2(side, maxf(lbl_title.position.y + lbl_title.size.y, btn_slots.position.y + btn_slots.size.y) + T.px(4), W - side * 2.0, 0)

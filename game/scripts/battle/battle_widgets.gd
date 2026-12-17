@@ -85,17 +85,27 @@ class CardTop extends Control:
 		var fsz := int(r * 1.3)
 		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
 
-	## 上の真ん中の力の丸:墨の丸・細い金の線・紙の色のセリフ体の数字(影 → 丸 → 線 → 数字)
+	## 上の真ん中の力の丸:絵の上のふち(この Control の上 = y 0)で切った半円。影 → 地 → 金の線(弧だけ) → 見える所のまん中に数字
 	func _draw_coin(a: float) -> void:
 		var r := size.y * BattleTheme.CARD_COIN_R
-		var cp := Vector2(size.x * 0.5, -lift)
+		var cut := r * 2.0 * BattleTheme.CARD_COIN_SHOW - r     # 丸のまん中が ふちより上にある分
+		var cp := Vector2(size.x * 0.5, -cut)
 		var c := func(col: Color) -> Color: return Color(col, col.a * a)
-		draw_circle(cp + Vector2(0, r * BattleTheme.CARD_COIN_SHADOW), r, c.call(BattleTheme.C_COIN_SHADOW))
-		draw_circle(cp, r, c.call(BattleTheme.C_COIN_FACE))
+		var phi := asin(clampf(cut / r, -1.0, 1.0))
+		var arc := PackedVector2Array()
+		for i in 41:     # ふちより上の弧(左のふち → てっぺん → 右のふち)
+			var t := lerpf(PI - phi, TAU + phi, i / 40.0)
+			arc.append(cp + Vector2(cos(t), sin(t)) * r)
+		var sh := Vector2(0, r * BattleTheme.CARD_COIN_SHADOW)
+		var shadow := PackedVector2Array()
+		for p in arc: shadow.append(Vector2(p.x, minf(p.y + sh.y, 0.0)))
+		draw_colored_polygon(shadow, c.call(BattleTheme.C_COIN_SHADOW))
+		draw_colored_polygon(arc, c.call(BattleTheme.C_COIN_FACE))
 		var rim := maxf(1.0, r * BattleTheme.CARD_COIN_RIM)
-		draw_arc(cp, r - rim * 0.5, 0, TAU, 40, c.call(BattleTheme.C_COIN_RIM), rim, true)
+		draw_polyline(arc, c.call(BattleTheme.C_COIN_RIM), rim, true)
 		var fsz := int(r * BattleTheme.CARD_COIN_FS)
-		draw_string(BattleTheme.coin_font(), cp + Vector2(-r, fsz * BattleTheme.CARD_COIN_BASE), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_DIGIT))
+		var mid := (cp.y - r) * 0.5     # 見える所(てっぺん 〜 ふち)のまん中
+		draw_string(BattleTheme.coin_font(), Vector2(cp.x - r, mid + fsz * BattleTheme.CARD_COIN_BASE), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_DIGIT))
 
 	## 種類の印を r の中に描く(扇の札・相棒の小さな札で同じ形)
 	static func draw_kind(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
@@ -201,7 +211,7 @@ static func card_face(k := 1.0) -> Button:
 	name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -inset
 	b.add_child(name_l)
 	var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力のコイン(と選んだ順)だけ
-	top.top_mid = true; top.lift = T.px(3)
+	top.top_mid = true
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT * k)
 	b.add_child(top)

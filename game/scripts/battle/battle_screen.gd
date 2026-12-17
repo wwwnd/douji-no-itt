@@ -73,6 +73,7 @@ var hud: Control
 var me_panel: TopPanels.MePanel       # 左上の自分(top_panels.gd)
 var mate_panel: TopPanels.MatePanel   # 右上の相棒
 var lbl_timer: Label; var timer_bar: Bar; var lbl_timer_note: Label; var lbl_stage: Label
+var lbl_lesson: Label; var lesson_rule: HSeparator
 var info_box: VBoxContainer; var lbl_talk: Label; var lbl_see: Label; var lbl_unknown: Label; var lbl_ask: Label; var info_plate: Panel
 var banner: Label
 var timer_plate: Panel; var banner_plate: Panel; var note_plate: Panel   # 上の字の下地(奥の列の敵の頭が字にかかっても読める)

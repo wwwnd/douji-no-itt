@@ -83,21 +83,17 @@ class CardTop extends Control:
 		var fsz := int(r * 1.3)
 		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
 
-	## 上の真ん中の力の丸:厚みと影のあるコイン(影 → 側面 → 表 → ふち → 光 → ふちどりした太い数字)
+	## 上の真ん中の力の丸:墨の丸・細い金の線・紙の色のセリフ体の数字(影 → 丸 → 線 → 数字)
 	func _draw_coin(a: float) -> void:
 		var r := size.y * BattleTheme.CARD_COIN_R
 		var cp := Vector2(size.x * 0.5, -lift)
 		var c := func(col: Color) -> Color: return Color(col, col.a * a)
-		draw_circle(cp + Vector2(r * 0.12, r * BattleTheme.CARD_COIN_SHADOW), r, c.call(BattleTheme.C_COIN_SHADOW))
-		draw_circle(cp + Vector2(0, r * BattleTheme.CARD_COIN_THICK), r, c.call(BattleTheme.C_COIN_SIDE))
+		draw_circle(cp + Vector2(0, r * BattleTheme.CARD_COIN_SHADOW), r, c.call(BattleTheme.C_COIN_SHADOW))
 		draw_circle(cp, r, c.call(BattleTheme.C_COIN_FACE))
-		draw_arc(cp, r - r * 0.06, 0, TAU, 32, c.call(BattleTheme.C_COIN_RIM), maxf(1.5, r * 0.12), true)
-		draw_arc(cp, r * 0.72, PI * 1.05, PI * 1.55, 12, c.call(BattleTheme.C_COIN_LIGHT), maxf(1.2, r * 0.12), true)
-		var f := UiTheme.font_head()
+		var rim := maxf(1.0, r * BattleTheme.CARD_COIN_RIM)
+		draw_arc(cp, r - rim * 0.5, 0, TAU, 40, c.call(BattleTheme.C_COIN_RIM), rim, true)
 		var fsz := int(r * BattleTheme.CARD_COIN_FS)
-		var base := cp + Vector2(-r, fsz * 0.36)
-		draw_string_outline(f, base, str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, int(r * BattleTheme.CARD_COIN_OUTLINE), c.call(BattleTheme.C_INK))
-		draw_string(f, base, str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_NUM))
+		draw_string(BattleTheme.coin_font(), cp + Vector2(-r, fsz * BattleTheme.CARD_COIN_BASE), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_DIGIT))
 
 	## 種類の印を r の中に描く(扇の札・相棒の小さな札で同じ形)
 	static func draw_kind(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:

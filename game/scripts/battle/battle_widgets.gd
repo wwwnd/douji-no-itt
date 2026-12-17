@@ -36,16 +36,18 @@ class Bar extends Control:
 class Lanterns extends Control:
 	var lit := 3
 	var total := 3
+	## エネルギー:金のひし形(灯る = ぬり・使った = 輪郭だけ)。色だけでなく ぬり/輪郭 で分ける
 	func _draw() -> void:
 		var s := size.y
+		var gap := BattleTheme.px(BattleTheme.ENERGY_GAP_PT)
 		for i in total:
-			var r := Rect2(Vector2(i * (s + 4), 0), Vector2(s * 0.8, s))
-			draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, 0), Vector2(r.size.x * 0.4, r.size.y * 0.15)), BattleTheme.C_TEXT_SUB)
-			var body := Rect2(r.position + Vector2(0, r.size.y * 0.2), Vector2(r.size.x, r.size.y * 0.8))
+			var c := Vector2(i * (s + gap) + s * 0.5, s * 0.5)
+			var h := s * 0.5
+			var pts := PackedVector2Array([c + Vector2(0, -h), c + Vector2(h * 0.8, 0), c + Vector2(0, h), c + Vector2(-h * 0.8, 0)])
 			if i < lit:
-				draw_rect(body, BattleTheme.C_TIMER)
-				draw_rect(body.grow(-body.size.x * 0.3), BattleTheme.C_PAPER)
-			draw_rect(body, BattleTheme.C_TEXT_SUB, false, 2.0)
+				draw_colored_polygon(pts, BattleTheme.C_ENERGY)
+			else:
+				pts.append(pts[0]); draw_polyline(pts, BattleTheme.C_ENERGY_OFF, maxf(1.5, s * 0.1), true)
 
 ## 札の上の帯:種類の色+種類の印(足あと・ランタン・光の線・針)+左上の力の丸+右上の選んだ順
 class CardTop extends Control:

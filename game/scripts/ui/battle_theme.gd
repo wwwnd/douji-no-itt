@@ -48,7 +48,10 @@ const HUD_TOP_PT := 6.0          # 上の帯(自分・残り秒・相棒)の上�
 const FACE_PT := 30.0            # 上の顔の四角(自分。相棒は FACE_MATE_PT)
 const FACE_MATE_PT := 26.0
 const HP_BAR_PT := Vector2(104, 6)     # 自分の HP の棒(相棒は 0.7 倍)
-const LANTERN_PT := 12.0         # 力のランタン 1 つ
+const LANTERN_PT := 12.0         # エネルギーの金のひし形 1 つ(作者 2026-12-17 ハイブランドの見本から)
+const ENERGY_GAP_PT := 3.0       # ひし形どうしの間
+const C_ENERGY := Color(0.79, 0.64, 0.37)        # 灯っている(ランタンの金・ぬり)
+const C_ENERGY_OFF := Color(0.79, 0.64, 0.37, 0.55)   # 使った(輪郭だけ)
 const TIMER_BAR_PT := Vector2(120, 4)  # 残り秒のろうそくの棒
 const TOP_PLATE_PAD_PT := 4.0    # 残り秒・「ターン n」の字の下地のゆとり(奥の敵の頭が字にかかっても読める)
 ## 左上の練習の欄(話してみよう・見える物・相棒に聞く物):墨の地に細い金の線・上のふちに小さな英字の題「LESSON」(線を切って載せる)・
@@ -243,7 +246,7 @@ const C_NEST_ITEM := {
 }
 
 # ---- 呼び方(英語は i18n.gd) ----
-const WORD_POWER := "力"         # カードに使う量。上の帯「力 3/3」と札の「力 1」の両方がこれ(英語 Power)
+const WORD_POWER := "エネルギー"  # カードに使う量。上の帯「エネルギー 3/3」と札の「エネルギー 1」の両方がこれ(英語 Energy。作者 2026-12-17「エネルギーって名前に」)
 
 # ---- 色:字 ----
 const C_TEXT := Color(0.93, 0.89, 0.80)        # ふつうの字(古い紙の色。純白は使わない)

@@ -112,12 +112,12 @@ const EN := {
 	"%d ダメージ。": "%d damage.", "ねらった敵と同じ横の列の敵みんなに。": "Hits every enemy in the target's row.",
 	"その敵は このターン たたかない。": "That enemy does not attack this turn.",
 	"2 人で同じ敵なら 1.5 倍(連携)。ほつれは 2 倍。": "×1.5 if you both hit the same enemy (combo). ×2 on a frayed enemy.",
-	"この戦いで 1 回だけ。": "Once per battle.", "力 %d": "Power %d",
+	"この戦いで 1 回だけ。": "Once per battle.", "エネルギー %d": "Energy %d",
 	# ---- 遺物 ----
 	"予備のろうそく": "Spare Candle", "銀の指ぬき": "Silver Thimble", "大きな糸巻き": "Big Spool", "押し花のしおり": "Pressed-Flower Bookmark", "針箱": "Needle Case",
 	"戦いのはじめ、2 人とも 守り %d。": "At battle start, both get Block %d.", "攻撃の札のダメージ +%d。": "Attack cards deal +%d damage.",
 	"2 人とも 最大 HP +%d。": "Both get +%d max HP.", "戦いに勝つと 2 人とも HP +%d。": "Winning a battle heals both by %d.",
-	"戦いの 1 ターン目、力 +%d。": "+%d Power on turn 1 of each battle.",
+	"戦いの 1 ターン目、エネルギー +%d。": "+%d Energy on turn 1 of each battle.",
 	# ---- 敵 ----
 	"しみ蛾": "Stain Moth", "インクの手": "Ink Hand", "大きな影ねずみ": "Big Shadow Rat", "ねずみの王さま": "Rat King",
 	"ぜんまい犬": "Wind-up Dog", "オルゴールの踊り子": "Music-Box Dancer", "ブリキの大砲": "Tin Cannon", "ぜんまい将軍": "Clockwork General",

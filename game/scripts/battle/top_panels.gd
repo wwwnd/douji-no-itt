@@ -42,7 +42,7 @@ class MePanel extends Control:
 		lbl_hp.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
 		lbl_hp.position = Vector2(x0 + hb.x + T.px(4), hp.position.y + hb.y * 0.5 - lbl_hp.size.y * 0.5 + T.px(4))
 		var ly := hp.position.y + hb.y + T.px(6)
-		lanterns.position = Vector2(x0, ly); lanterns.size = Vector2(T.px(T.LANTERN_PT) * 3 + T.px(8), T.px(T.LANTERN_PT))
+		lanterns.position = Vector2(x0, ly); lanterns.size = Vector2(T.px(T.LANTERN_PT) * 3 + T.px(T.ENERGY_GAP_PT) * 2, T.px(T.LANTERN_PT))
 		lbl_energy.position = Vector2(lanterns.position.x + lanterns.size.x + T.px(4), ly - T.fs(T.FS_SMALL_PT) * 0.3)
 		lbl_energy.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
 		lbl_block.position = Vector2(lbl_energy.position.x + T.px(48), lbl_energy.position.y); lbl_block.size = Vector2(T.px(80), lbl_energy.size.y)

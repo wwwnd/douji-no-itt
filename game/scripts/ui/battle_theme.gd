@@ -79,20 +79,20 @@ const BOARD_HEAD_GAP_PT := 2.0   # 上の帯の物の真下に来る頭は、そ
 const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
 const CARD_PT := Vector2(64, 86) # 手札 1 枚
 const CARD_COST_PT := 15.0       # 手札の力の丸の行の高さ(丸は 8 割。作者「もう一回り小さく」)
-## 上の真ん中の力の丸:墨の丸に細い金の線・紙の色のセリフ体の数字。札の絵の上のふちで切った半円(下は絵に沈む)で、
+## 上の真ん中の力の丸:墨の丸に細い金の線・紙の色の太いセリフ体の数字(作者 2026-12-17「太字に」)。札の絵の上のふちで切った半円(下は絵に沈む)で、
 ## 見えている所のまん中に数字が収まる(作者 2026-12-17「円が 7 割くらい埋まってる感じ」「半円のなかに綺麗に収まるように数字」)
 const CARD_COIN_R := 0.58          # 半径(行の高さに対して)
 const CARD_COIN_SHOW := 0.62       # 見える高さ(直径に対して。残りは絵のうしろ)
 const CARD_COIN_SHADOW := 0.12     # 落ちる影のずれ(半径に対して。下へ)
 const CARD_COIN_RIM := 0.06        # 金の線の太さ(半径に対して。1 px より細くしない)
 const CARD_COIN_FS := 1.15         # 数字の大きさ(半径に対して)
-const CARD_COIN_BASE := 0.32       # 数字の下の線:見える所のまん中から(字の大きさに対して。数字の高さの半分)
+const CARD_COIN_BASE := 0.39       # 数字の下の線:見える所のまん中から(字の大きさに対して。数字の高さの半分 0.32 より少し下げる:作者 2026-12-17「もう少し下に」)
 const C_COIN_FACE := Color(0.11, 0.10, 0.14)   # 丸の地(墨)
 const C_COIN_RIM := Color(0.79, 0.64, 0.37)    # ふちの細い線(ランタンの金)
 const C_COIN_SHADOW := Color(0.0, 0.0, 0.0, 0.4)    # 札に落ちる影
 const C_COIN_DIGIT := Color(0.94, 0.91, 0.85)  # 丸の中の数字(紙の色)
 const C_COIN_NUM := Color(1.0, 0.98, 0.92)     # 効きめのマークの右の数字(白に近い紙の色。ふちは C_INK)
-const FONT_COIN := "res://fonts/CormorantGaramond-SemiBold-num.ttf"   # 力の丸の数字(数字だけに切り出したセリフ体・OFL)
+const FONT_COIN := "res://fonts/CormorantGaramond-Bold-num.ttf"   # 力の丸の数字(数字だけに切り出したセリフ体・OFL)
 static var _coin_font: FontVariation
 ## 力の丸の数字のフォント(数字の高さをそろえる lnum。古い形の数字だと 1 が小さく見える)
 static func coin_font() -> Font:

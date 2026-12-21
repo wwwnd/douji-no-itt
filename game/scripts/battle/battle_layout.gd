@@ -69,8 +69,9 @@ static func _layout(bs: BattleScreen) -> void:
 	# 左(自分の下・盤の左):見える物・相棒に聞く物・話してみよう(練習のステージ)
 	var br := bs.board.board_rect(Vector2(W, H))
 	var lan: Control = bs.me_panel.lanterns
-	bs.info_box.position = Vector2(side_px, lan.position.y + lan.size.y + T.px(8))
-	bs.info_box.size = Vector2(maxf(col - gap, br.position.x - gap - side_px), 0)
+	var lp := Vector2(T.px(T.LESSON_PAD_PT.x), T.px(T.LESSON_PAD_PT.y))   # 練習の欄の下地のゆとり(下地が 安全な場所・盤に はみ出さないよう 字を内へ)
+	bs.info_box.position = Vector2(side_px + lp.x, lan.position.y + lan.size.y + T.px(8) + lp.y)
+	bs.info_box.size = Vector2(maxf(col - gap, br.position.x - gap - side_px) - lp.x * 2.0, 0)
 	bs._place_info()
 	# 扇の左(左下のボタンの上):いまやること
 	var hint_w := bs.cards[0].position.x - gap - side_px if bs.cards.size() > 0 else T.px(200)
@@ -248,14 +249,28 @@ static func _build_hud(bs: BattleScreen) -> void:
 	bs.hud.add_child(bs.banner)
 	bs.banner_plate = bs._plate(bs.banner)
 	bs.info_plate = bs._plate(bs.hud)
+	bs.info_plate.add_theme_stylebox_override("panel", T.lesson_box())
 	bs.info_box = VBoxContainer.new(); bs.info_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bs.info_box.add_theme_constant_override("separation", int(T.px(2)))
 	bs.hud.add_child(bs.info_box)
+	bs.lbl_lesson = T.label("LESSON", T.LESSON_HEAD_PT, T.C_LESSON_HEAD, false)    # 練習の題(上のふちに載せる小さな英字・字間を広く。訳さない)
+	var hf := FontVariation.new(); hf.base_font = UiTheme.font()
+	hf.spacing_glyph = int(T.fs(T.LESSON_HEAD_PT) * T.LESSON_HEAD_SPACING)
+	bs.lbl_lesson.add_theme_font_override("font", hf)
+	bs.lbl_lesson.add_theme_stylebox_override("normal", T.lesson_head_box())
+	bs.lbl_lesson.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	bs.hud.add_child(bs.lbl_lesson)
 	for k in [["lbl_talk", T.FS_SMALL_PT, T.C_TEXT_WARM], ["lbl_see", T.FS_SMALL_PT, T.C_TEXT], ["lbl_unknown", T.FS_SMALL_PT, T.C_TEXT], ["lbl_ask", T.FS_SMALL_PT, T.C_TEXT_SUB]]:
 		var l := T.label("", k[1], k[2])
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bs.info_box.add_child(l)
 		bs.set(k[0], l)
+		if k[0] == "lbl_talk":    # 話してみようの下の 金の細い線
+			bs.lesson_rule = HSeparator.new(); bs.lesson_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var ln := StyleBoxLine.new(); ln.color = T.C_LESSON_LINE; ln.thickness = 1
+			bs.lesson_rule.add_theme_stylebox_override("separator", ln)
+			bs.lesson_rule.add_theme_constant_override("separation", int(T.px(T.LESSON_RULE_GAP_PT) * 2.0))
+			bs.info_box.add_child(bs.lesson_rule)
 	bs.hint_box = VBoxContainer.new(); bs.hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bs.hint_box.alignment = BoxContainer.ALIGNMENT_END
 	bs.hint_box.add_theme_constant_override("separation", 0)

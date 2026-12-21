@@ -68,7 +68,7 @@ static func long(card: Dictionary, with_cost := true) -> String:
 			if card.get("stop", false): lines.append(t.call("その敵は このターン たたかない。"))
 			lines.append(t.call("2 人で同じ敵なら 1.5 倍(連携)。ほつれは 2 倍。"))
 	if card.get("exhaust", false): lines.append(t.call("この戦いで 1 回だけ。"))
-	if with_cost: lines.append(t.call("力 %d") % card.get("cost", 1))
+	if with_cost: lines.append(t.call("エネルギー %d") % card.get("cost", 1))
 	return "\n".join(lines)
 
 static func kind_name(card: Dictionary) -> String:
@@ -83,5 +83,5 @@ static func relic(r: String) -> String:
 			"attack_plus": return t.call("攻撃の札のダメージ +%d。") % fx[k]
 			"max_hp": return t.call("2 人とも 最大 HP +%d。") % fx[k]
 			"win_heal": return t.call("戦いに勝つと 2 人とも HP +%d。") % fx[k]
-			"first_energy": return t.call("戦いの 1 ターン目、力 +%d。") % fx[k]
+			"first_energy": return t.call("戦いの 1 ターン目、エネルギー +%d。") % fx[k]
 	return ""

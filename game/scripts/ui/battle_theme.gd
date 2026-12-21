@@ -79,26 +79,25 @@ const BOARD_HEAD_GAP_PT := 2.0   # 上の帯の物の真下に来る頭は、そ
 const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
 const CARD_PT := Vector2(64, 86) # 手札 1 枚
 const CARD_COST_PT := 15.0       # 手札の力の丸の行の高さ(丸は 8 割。作者「もう一回り小さく」)
-## 上の真ん中の力の丸:墨の丸に細い金の線・紙の色の太いセリフ体の数字(作者 2026-12-17「太字に」)。札の絵の上のふちで切った半円(下は絵に沈む)で、
-## 見えている所のまん中に数字が収まる(作者 2026-12-17「円が 7 割くらい埋まってる感じ」「半円のなかに綺麗に収まるように数字」)
+## 上の真ん中の力の丸:墨の丸に細い金の線・紙の色の太いゴシックの数字(1 が見分けやすい)。札の絵の上のふちで切った半円(下は絵に沈む)。
+## 数字は字の形(インク)の まん中を、見えている半円の重心に合わせる(作者 2026-12-17「半円のなかに綺麗に収まる」・12-21「上下左右で中央に見える」)
 const CARD_COIN_R := 0.58          # 半径(行の高さに対して)
 const CARD_COIN_SHOW := 0.62       # 見える高さ(直径に対して。残りは絵のうしろ)
 const CARD_COIN_SHADOW := 0.12     # 落ちる影のずれ(半径に対して。下へ)
 const CARD_COIN_RIM := 0.06        # 金の線の太さ(半径に対して。1 px より細くしない)
-const CARD_COIN_FS := 1.15         # 数字の大きさ(半径に対して)
-const CARD_COIN_BASE := 0.39       # 数字の下の線:見える所のまん中から(字の大きさに対して。数字の高さの半分 0.32 より少し下げる:作者 2026-12-17「もう少し下に」)
+const CARD_COIN_FS := 0.95         # 数字の大きさ(半径に対して)
+const FONT_COIN := "res://fonts/MPLUS1p-Bold.ttf"   # 力の丸の数字(言葉の設定によらず この字)
+## FONT_COIN の数字 0〜9 の字の形のまん中(字の大きさに対して):横 = 送り幅のまん中からのずれ(1 は左に寄っている)・縦 = 下の線からの高さ
+const COIN_DIGIT_INK_X := [0.0, -0.068, -0.005, -0.004, -0.018, 0.003, 0.004, 0.004, 0.0, -0.004]
+const COIN_DIGIT_INK_Y := 0.365
 const C_COIN_FACE := Color(0.11, 0.10, 0.14)   # 丸の地(墨)
 const C_COIN_RIM := Color(0.79, 0.64, 0.37)    # ふちの細い線(ランタンの金)
 const C_COIN_SHADOW := Color(0.0, 0.0, 0.0, 0.4)    # 札に落ちる影
 const C_COIN_DIGIT := Color(0.94, 0.91, 0.85)  # 丸の中の数字(紙の色)
 const C_COIN_NUM := Color(1.0, 0.98, 0.92)     # 効きめのマークの右の数字(白に近い紙の色。ふちは C_INK)
-const FONT_COIN := "res://fonts/CormorantGaramond-Bold-num.ttf"   # 力の丸の数字(数字だけに切り出したセリフ体・OFL)
-static var _coin_font: FontVariation
-## 力の丸の数字のフォント(数字の高さをそろえる lnum。古い形の数字だと 1 が小さく見える)
+static var _coin_font: Font
 static func coin_font() -> Font:
-	if _coin_font == null:
-		_coin_font = FontVariation.new(); _coin_font.base_font = load(FONT_COIN)
-		_coin_font.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("lnum"): 1}
+	if _coin_font == null: _coin_font = load(FONT_COIN)
 	return _coin_font
 const CARD_BADGE_PT := 15.0        # 効きめのマークの絵(assets/ui/marks/<種類>.png)を描く四角。どのマークも同じ縮尺で、形のまん中が絵のまん中(作者 2026-12-16:前の 68%)
 const CARD_BADGE_CX_PT := 9.5      # マークのまん中:札の左はしから(回復のマークが手本。マークも数字も札のふちにかけない)

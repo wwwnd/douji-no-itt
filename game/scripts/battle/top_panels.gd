@@ -40,14 +40,20 @@ class MePanel extends Control:
 		var hy := lbl_name.position.y + lbl_name.size.y
 		hp.position = Vector2(x0, hy + T.px(2)); hp.size = hb
 		lbl_hp.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
-		lbl_hp.position = Vector2(x0 + hb.x + T.px(4), hp.position.y + hb.y * 0.5 - lbl_hp.size.y * 0.5 + T.px(4))
+		lbl_hp.position = Vector2(x0 + hb.x + T.px(4), hp.position.y + hb.y * 0.5 - lbl_hp.size.y * 0.5)   # HP の棒の高さにそろえる(下のエネルギーの字にかからない)
 		var ly := hp.position.y + hb.y + T.px(6)
 		lanterns.position = Vector2(x0, ly); lanterns.size = Vector2(T.px(T.LANTERN_PT) * 3 + T.px(T.ENERGY_GAP_PT) * 2, T.px(T.LANTERN_PT))
 		lbl_energy.position = Vector2(lanterns.position.x + lanterns.size.x + T.px(4), ly - T.fs(T.FS_SMALL_PT) * 0.3)
-		lbl_energy.size = Vector2(T.px(60), T.fs(T.FS_SMALL_PT) * 1.4)
-		lbl_block.position = Vector2(lbl_energy.position.x + T.px(48), lbl_energy.position.y); lbl_block.size = Vector2(T.px(80), lbl_energy.size.y)
+		lbl_energy.size = Vector2(T.px(90), T.fs(T.FS_SMALL_PT) * 1.4)
+		lbl_block.position.y = lbl_energy.position.y; lbl_block.size = Vector2(T.px(80), lbl_energy.size.y)
+		_place_block()
 
-	## 中身:名前・HP・力(ともる数/全部)・守り・決めたか
+	## 守りは「エネルギー n/n」の字のすぐ右(字の長さで置く)
+	func _place_block() -> void:
+		var ew := lbl_energy.get_theme_font("font").get_string_size(lbl_energy.text, HORIZONTAL_ALIGNMENT_LEFT, -1, lbl_energy.get_theme_font_size("font_size")).x
+		lbl_block.position.x = lbl_energy.position.x + ew + T.px(8)
+
+	## 中身:名前・HP・エネルギー(ともる数/全部)・守り・決めたか
 	func show_me(name_text: String, hp_now: int, hp_max: int, lit: int, total: int, energy_text: String, block_text: String, decided: bool) -> void:
 		lbl_name.text = name_text
 		hp.k = float(hp_now) / hp_max; hp.queue_redraw()
@@ -55,6 +61,7 @@ class MePanel extends Control:
 		lanterns.lit = lit; lanterns.total = total; lanterns.queue_redraw()
 		lbl_energy.text = energy_text
 		lbl_block.text = block_text
+		_place_block()
 		face.check = decided; face.queue_redraw()
 
 ## 右上(メニューの左):相棒の顔・名前・HP・いまの様子(選んでいる…・決めた)

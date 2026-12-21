@@ -103,9 +103,22 @@ class CardTop extends Control:
 		draw_colored_polygon(arc, c.call(BattleTheme.C_COIN_FACE))
 		var rim := maxf(1.0, r * BattleTheme.CARD_COIN_RIM)
 		draw_polyline(arc, c.call(BattleTheme.C_COIN_RIM), rim, true)
+		# 見えている半円の重心(上下左右の まん中に見える所)
+		var area := 0.0
+		var gy := 0.0
+		for i in arc.size():
+			var p0 := arc[i]; var p1 := arc[(i + 1) % arc.size()]
+			var cr := p0.x * p1.y - p1.x * p0.y
+			area += cr; gy += (p0.y + p1.y) * cr
+		var mid := gy / (3.0 * area) if absf(area) > 0.001 else (cp.y - r) * 0.5
 		var fsz := int(r * BattleTheme.CARD_COIN_FS)
-		var mid := (cp.y - r) * 0.5     # 見える所(てっぺん 〜 ふち)のまん中
-		draw_string(BattleTheme.coin_font(), Vector2(cp.x - r, mid + fsz * BattleTheme.CARD_COIN_BASE), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_DIGIT))
+		var txt := str(cost)
+		var ink := BattleTheme.COIN_DIGIT_INK_X
+		var dx := 0.0     # 字の形のずれ(端の 2 字の平均)を戻す
+		if txt.is_valid_int():
+			dx = (float(ink[int(txt[0])]) + float(ink[int(txt[txt.length() - 1])])) * 0.5 * fsz
+		var base := Vector2(cp.x - r * 2.0 - dx, mid + fsz * BattleTheme.COIN_DIGIT_INK_Y)
+		draw_string(BattleTheme.coin_font(), base, txt, HORIZONTAL_ALIGNMENT_CENTER, r * 4.0, fsz, c.call(BattleTheme.C_COIN_DIGIT))
 
 	## 種類の印を r の中に描く(扇の札・相棒の小さな札で同じ形)
 	static func draw_kind(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:

@@ -112,8 +112,7 @@ const EN := {
 	"1〜5 札": "1-5  Cards", "Enter 決定": "Enter  Confirm", "Backspace 戻す": "Backspace  Undo", "右クリック 外す": "Right-click  Undo",
 	"矢印・WASD マス": "Arrows/WASD  Tile", "Enter・Space 決める": "Enter/Space  Choose", "Backspace やめる": "Backspace  Cancel",
 	"Backspace 取り消す": "Backspace  Take back",
-	"横長にしてください": "Please make the window wider", "この画面は横長で遊びます(窓を広げるか、端末を横に)": "This game is played in landscape (widen the window or turn your device)",
-}
+	}
 
 static var _ready_done := false
 static var _t_en: Translation

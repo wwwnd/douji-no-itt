@@ -7,6 +7,7 @@ extends Node
 const LocalNet := preload("res://scripts/battle/local_net.gd")
 
 func _ready() -> void:
+	ScreenShape.ensure(get_tree())
 	Gfx.no_save = true
 	Device.force = "touch"
 	Gfx.ensure_loaded(); Gfx.settings.lang = "ja"; I18n.set_lang("ja")

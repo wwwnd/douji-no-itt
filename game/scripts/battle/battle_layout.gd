@@ -12,6 +12,9 @@ static func _layout(bs: BattleScreen) -> void:
 	var W := bs.get_viewport_rect().size.x
 	var H := bs.get_viewport_rect().size.y
 	bs.size = Vector2(W, H)
+	if T.is_portrait():
+		_layout_portrait(bs)
+		return
 	var side_px := T.side_px()
 	var bottom := H - T.bottom_px()
 	var gap := T.px(T.TAP_GAP_PT)
@@ -97,6 +100,78 @@ static func _layout(bs: BattleScreen) -> void:
 	bs.lbl_keys.position.y = bs.btn_decide.position.y - T.px(T.KEY_HINT_GAP_PT) - kh
 	bs._place_keys()
 
+## 縦持ち(見本):上から 自分・残り秒・相棒とメニュー/見える物(横いっぱい)/盤(横いっぱい)/扇(横いっぱい)/↶・山札・いまやること・決定
+static func _layout_portrait(bs: BattleScreen) -> void:
+	var W := bs.size.x
+	var H := bs.size.y
+	var side_px := T.side_px()
+	var bottom := H - T.bottom_px()
+	var gap := T.px(T.TAP_GAP_PT)
+	var row := T.px(T.PORTRAIT_ROW_GAP_PT)
+	var R := W - side_px
+	bs.view.position = Vector2.ZERO; bs.view.size = Vector2(W, H)
+	bs.board.fit(W / H, bs.get_window().size.y)
+	for c in [bs.hud, bs.world, bs.floats, bs.hit_edge]: c.position = Vector2.ZERO; c.size = Vector2(W, H)
+	# 1 段目:左に自分・右すみにメニュー・その間に残り秒
+	var top := T.top_px()
+	bs.me_panel.place(Vector2(W, H), side_px, top)
+	var ms := Vector2(T.px(T.MENU_BTN_PT.x), T.px(T.MENU_BTN_PT.y)).max(bs.btn_menu.get_combined_minimum_size())
+	bs.btn_menu.size = ms; bs.btn_menu.position = Vector2(R - ms.x, top)
+	var tw := T.px(T.PORTRAIT_TIMER_W_PT)
+	var cx := (bs.me_panel.lbl_hp.position.x + T.px(40) + bs.btn_menu.position.x) * 0.5
+	bs.lbl_stage.size = Vector2(tw, T.fs(T.FS_SMALL_PT) * 1.3); bs.lbl_stage.position = Vector2(cx - tw * 0.5, top - T.px(2))
+	bs.lbl_timer.size = Vector2(tw, T.fs(T.FS_BIG_PT) * 1.15); bs.lbl_timer.position = Vector2(cx - tw * 0.5, bs.lbl_stage.position.y + bs.lbl_stage.size.y - T.px(4))
+	bs.lbl_timer.pivot_offset = bs.lbl_timer.size * 0.5
+	bs.timer_bar.size = Vector2(tw, T.px(T.TIMER_BAR_PT.y)); bs.timer_bar.position = Vector2(cx - tw * 0.5, bs.lbl_timer.position.y + bs.lbl_timer.size.y)
+	var pad := T.px(T.TOP_PLATE_PAD_PT)
+	bs.timer_plate.position = bs.lbl_stage.position - Vector2(pad, 0)
+	bs.timer_plate.size = Vector2(tw + pad * 2.0, bs.timer_bar.position.y + bs.timer_bar.size.y + pad - bs.lbl_stage.position.y)
+	var row1_end := maxf(bs.timer_plate.position.y + bs.timer_plate.size.y, maxf(bs.btn_menu.position.y + ms.y, bs.me_panel.lanterns.position.y + bs.me_panel.lanterns.size.y))
+	# 2 段目:右に相棒、左に見える物
+	var top2 := row1_end + row
+	bs.mate_panel.place(Vector2(W, H), R, top2)
+	var mate_l := bs.mate_panel.lbl_hp.position.x
+	bs.info_box.position = Vector2(side_px + pad, top2)
+	bs.info_box.size = Vector2(mate_l - gap - side_px - pad * 2.0, 0)
+	bs._place_info()
+	var info_end := maxf(bs.info_box.position.y + bs.info_box.size.y + pad * 0.5, bs.mate_panel.lbl_state.position.y + bs.mate_panel.lbl_state.size.y)
+	bs.lbl_timer_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bs.banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bs.lbl_timer_note.size = Vector2(W * 0.7, T.fs(T.FS_BODY_PT) * 2.6)
+	bs.lbl_timer_note.position = Vector2(W * 0.5 - bs.lbl_timer_note.size.x * 0.5, info_end + row)
+	bs.banner.size = bs.lbl_timer_note.size; bs.banner.position = bs.lbl_timer_note.position
+	bs._hug_plate(bs.banner, bs.banner_plate); bs._hug_plate(bs.lbl_timer_note, bs.note_plate)
+	# いちばん下の段:左に ↶ 戻す・山札、右に決定、間に いまやること
+	var dsz := Vector2(T.px(T.DECIDE_PT.x), T.px(T.DECIDE_PT.y)).max(bs.btn_decide.get_combined_minimum_size())
+	bs.btn_decide.size = dsz; bs.btn_decide.position = Vector2(R - dsz.x, bottom - dsz.y)
+	var s := T.px(T.SIDE_BTN_PT)
+	var ss := Vector2(s, s).max(bs.btn_undo.get_combined_minimum_size()).max(bs.btn_deck.get_combined_minimum_size())
+	bs.btn_undo.size = ss; bs.btn_undo.position = Vector2(side_px, bottom - ss.y)
+	bs.btn_deck.size = ss; bs.btn_deck.position = Vector2(side_px + ss.x + gap, bottom - ss.y)
+	# 扇:ボタンの段の上に横いっぱい
+	_layout_fan(bs)
+	var fan_top := _fan_bottom(bs) - T.card_px().y - T.px(T.CARD_LIFT_PT)
+	# いまやること:扇の上に横いっぱい(下ぞろえ。手順 1 行+2 行ぶん空けておく)
+	bs.hint_box.size = Vector2(R - side_px * 2.0, 0); bs.hint_box.set_meta("bottom", fan_top - T.px(4))
+	bs.hint_box.set_meta("left", side_px * 2.0)
+	bs._place_hint()
+	var hint_top := fan_top - T.px(4) - T.fs(T.FS_SMALL_PT) * 1.3 - T.fs(T.FS_CONTROL_PT) * 1.3 * 2.0
+	# 盤:見える物の下から いまやることの上まで・横いっぱい
+	var board_area := Rect2(side_px, info_end + row, R - side_px, hint_top - T.px(T.BOARD_FAN_GAP_PT) - (info_end + row))
+	bs.board.frame(board_area, Vector2(W, H), -1.0, info_end + row, [])
+	bs.set_meta("board_area", board_area)
+	# 窓(大きな札)と、そのボタン(左下・右下)
+	var rb := Vector2(T.px(T.WINDOW_BTN_PT.x), T.px(T.WINDOW_BTN_PT.y))
+	var cw := minf(T.px(T.BIG_CARD_PT.x), W - side_px * 2.0)
+	var ch := minf(T.px(T.BIG_CARD_PT.y), bottom - rb.y - gap - top)
+	var card_rect := Rect2(Vector2(W * 0.5 - cw * 0.5, H * 0.5 - ch * 0.5 - rb.y * 0.5), Vector2(cw, ch))
+	var back_rect := Rect2(Vector2(side_px, bottom - rb.y), rb)
+	var go_rect := Rect2(Vector2(R - rb.x, bottom - rb.y), rb)
+	for d in [bs.result_window, bs.wait_window]: d.place(Vector2(W, H), card_rect, back_rect, go_rect)
+	bs.card_window.place(Vector2(W, H), card_rect.grow_side(SIDE_TOP, T.px(T.CARD_PT.y) * T.NEW_FACE_K + gap), gap, go_rect)   # 札の顔を上に足す
+	var c: Control = bs.deck_card
+	c.size = card_rect.size; c.position = card_rect.position; c.pivot_offset = c.size * 0.5
+	bs.lbl_keys.visible = false
+
 ## 物が じっさいに描く所を合わせた四角(字は字の幅だけ。箱の広い字の札で盤を小さくしすぎない)
 static func _ink_rect(list: Array) -> Rect2:
 	var out := Rect2()
@@ -121,6 +196,8 @@ static func _ink_rect(list: Array) -> Rect2:
 ## 扇のまん中の札の下のふち:いちばん外の札も(傾けた角まで)下の安全な場所の内に
 static func _fan_bottom(bs: BattleScreen) -> float:
 	var mid0 := float(Data.HAND_SIZE - 1) * 0.5
+	if T.is_portrait():   # 縦持ち:扇の下にボタンの段(↶・山札・いまやること・決定)
+		return bs.size.y - T.bottom_px() - T.px(T.DECIDE_PT.y) - T.px(T.PORTRAIT_ROW_GAP_PT) - T.px(T.CARD_ARC_PT) * mid0 - T.card_px().x * 0.5 * sin(deg_to_rad(T.CARD_TILT_DEG * mid0))
 	return bs.size.y - T.bottom_px() - T.px(T.CARD_ARC_PT) * mid0 - T.px(T.CARD_PT.x) * 0.5 * sin(deg_to_rad(T.CARD_TILT_DEG * mid0))
 
 ## 扇:5 枚を下のまん中に。1 枚 CARD_TILT_DEG ずつ傾け、外ほど少し下げる。選んだ札は上げる。マスを選ぶあいだは全体を下げてうすく
@@ -128,8 +205,9 @@ static func _layout_fan(bs: BattleScreen) -> void:
 	if bs.cards.is_empty(): return
 	var W := bs.size.x
 	var bottom := bs.size.y - T.bottom_px()
-	var csz := Vector2(T.px(T.CARD_PT.x), T.px(T.CARD_PT.y))
+	var csz := T.card_px()
 	var gap := T.px(T.CARD_GAP_PT)
+	var drop := 0.0 if T.is_portrait() else T.px(T.FAN_PICK_DROP_PT)   # 縦持ちは盤と扇が離れているので下げない
 	var n := 0
 	for c in bs.cards: if c.visible: n += 1
 	n = maxi(n, 1)
@@ -149,7 +227,7 @@ static func _layout_fan(bs: BattleScreen) -> void:
 		var lift := T.px(T.CARD_LIFT_PT) if order.has(i) and bs._fan_k < 0.5 else 0.0
 		if lift == 0.0 and i == bs._hover_card and bs._fan_k < 0.5 and not b.disabled and b.mouse_filter == Control.MOUSE_FILTER_STOP:
 			lift = T.px(T.HOVER_LIFT_PT)
-		b.position = Vector2(x + k * (csz.x + gap), bottom - csz.y + T.px(T.CARD_ARC_PT) * absf(off) - lift + T.px(T.FAN_PICK_DROP_PT) * bs._fan_k)
+		b.position = Vector2(x + k * (csz.x + gap), bottom - csz.y + T.px(T.CARD_ARC_PT) * absf(off) - lift + drop * bs._fan_k)
 		k += 1
 
 # ---- 部品を作る ----

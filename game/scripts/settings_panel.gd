@@ -38,6 +38,8 @@ var _confirm_yes: Button
 var _confirm_no: Button
 var _confirm_action := ""
 var _first: Button
+var _panel: PanelContainer
+var _flip: Array[BoxContainer] = []   # 縦持ちでは縦に積む箱(2 列・切/入 の列)
 
 func _ready() -> void:
 	layer = 10
@@ -47,7 +49,7 @@ func _ready() -> void:
 	var dim := ColorRect.new(); dim.color = UiTheme.C_DIM
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dim)
-	var panel := PanelContainer.new()
+	var panel := PanelContainer.new(); _panel = panel
 	var pb := UiTheme.panel_box()
 	pb.set_border_width_all(4); pb.border_color = UiTheme.C_PANEL_BORDER; pb.content_margin_top = 10   # 大きなタロットの札の形(太い枠・上に小さな題)
 	pb.content_margin_left = 28; pb.content_margin_right = 28
@@ -63,14 +65,14 @@ func _ready() -> void:
 	var head := UiTheme.label("― メニュー ―" if in_game else "― 設定 ―", UiTheme.FS_HEAD, UiTheme.C_TEXT_ACCENT)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
-	var cols := HBoxContainer.new(); cols.add_theme_constant_override("separation", COL_GAP)
-	v.add_child(cols)
+	var cols := BoxContainer.new(); cols.add_theme_constant_override("separation", COL_GAP)
+	v.add_child(cols); _flip.append(cols)
 	for c in 2:
 		var col := VBoxContainer.new(); col.add_theme_constant_override("separation", UiTheme.GAP)
 		cols.add_child(col)
 		for r in 2: col.add_child(_row(ROWS[c * 2 + r]))
-	var flags := HBoxContainer.new(); flags.add_theme_constant_override("separation", COL_GAP)
-	v.add_child(flags)
+	var flags := BoxContainer.new(); flags.add_theme_constant_override("separation", COL_GAP)
+	v.add_child(flags); _flip.append(flags)
 	for i in range(4, ROWS.size()): flags.add_child(_row(ROWS[i]))
 	v.add_child(UiTheme.separator())
 	# 下のボタン:左に「戻る」、右に「タイトルに戻る」「ゲームを終わる」(取り消せない物ほど右・赤い枠)
@@ -152,6 +154,16 @@ func _refresh() -> void:
 func choice_buttons(key: String) -> Dictionary:
 	return _btns.get(key, {})
 
+## 窓の形に合わせる:縦持ちは 2 列と 切/入 の列を縦に積み、上の切り欠きをよける
+func _fit_shape() -> void:
+	var port := BT.is_portrait()
+	for b in _flip:
+		b.vertical = port
+		b.add_theme_constant_override("separation", UiTheme.GAP if port else COL_GAP)
+	_panel.offset_top = BT.top_px() if port else 12.0
+	_panel.offset_bottom = _panel.offset_top
+	_panel.reset_size()
+
 ## ---- 確認 ----
 func _ask(action: String) -> void:
 	_confirm_action = action
@@ -174,6 +186,7 @@ func is_open() -> bool:
 
 func toggle() -> void:
 	if not _root.visible:
+		_fit_shape()
 		_refresh()
 		_confirm_cancel()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE      # 念のため(カーソルはどの画面でも出している)

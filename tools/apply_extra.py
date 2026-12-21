@@ -6,15 +6,14 @@
 
 
 # ページの頭に足す物(" は使わない。cfg の字の中に入るため)
-# 1) viewport-fit=cover:iPhone の横持ちで、切り欠きの側にも絵を描く(なかったので左に黒い帯が出ていた。押す物は前から左右 48 pt をよける)
+# 1) viewport-fit=cover:iPhone の切り欠きの側にも絵を描く(なかったので黒い帯が出ていた。押す物は安全な場所をよける)
 # 2) 右下の回るマークと「通信中…」(作者 2026-12-15「バーが動いてない時 不安」)。CSS の動きなので、ゲームが読みこみで止まっていても回る。
 #    ページを開いたときから出て、本体が window.__ltBusy(false) で消す(タイトルが出たとき・scripts/web_busy.gd)。
-# 4) ホーム画面に追加して開くと URL バーなしの全画面(作者 2026-12-16)。manifest.json とアイコンは tools/patch_web.py が書き出しの横に置く。
+# 3) ホーム画面に追加して開くと URL バーなしの全画面(作者 2026-12-16)。manifest.json とアイコンは tools/patch_web.py が書き出しの横に置く。
 #    black-translucent:iPhone の上の帯の下まで絵を描く(帯の字はゲームの上に重なる。横持ちでは帯が出ない)
-# 5) ホーム画面に追加の案内(作者 2026-12-22「タイトル画面の前に出せる?」):スマホでふつうのブラウザから開いたとき、読みこみの上に出す。
+# 4) ホーム画面に追加の案内(作者 2026-12-22「タイトル画面の前に出せる?」):スマホでふつうのブラウザから開いたとき、読みこみの上に出す。
 #    出さない:ホーム画面から開いた・PC・招待のリンク(?room=。追加すると部屋の番号が消えるため)・「次から出さない」を押した(localStorage)。
-#    裏ではゲームの読みこみが進む。縦持ちでは canvas と同じく 90° 回す
-# 3) 縦向きのスマホ(向きの固定)でも横画面:縦長でタッチの端末なら canvas を 90° 回す。大きさと指の場所は tools/patch_web.py が index.js を直す
+#    裏ではゲームの読みこみが進む。縦持ちでも横持ちでも まん中に出る
 HEAD_INCLUDE = (
     "<meta name='viewport' content='width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover'>"
     "<meta name='apple-mobile-web-app-capable' content='yes'><meta name='mobile-web-app-capable' content='yes'>"
@@ -31,8 +30,7 @@ HEAD_INCLUDE = (
     "el.innerHTML='<i></i><span></span>';document.body.appendChild(el);}"
     "el.lastChild.textContent=txt;el.className=on?'':'off';}"
     "window.__ltBusy=function(v,t){on=!!v;if(t)txt=t;put();};"
-    "document.addEventListener('DOMContentLoaded',put);"
-    "var mq=window.matchMedia('(orientation: portrait) and (pointer: coarse)');window.__ltRotated=function(){return mq.matches;};})();</script>"
+    "document.addEventListener('DOMContentLoaded',put);})();</script>"
     "<style>#lt-a2hs{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:20;display:flex;align-items:center;justify-content:center;"
     "background:rgba(10,8,6,.94);color:#efe3cc;font:500 15px/1.6 -apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;"
     "padding:16px max(24px,env(safe-area-inset-right)) 16px max(24px,env(safe-area-inset-left));box-sizing:border-box}"
@@ -57,10 +55,6 @@ HEAD_INCLUDE = (
     "d.querySelector('.s').onclick=function(){try{localStorage.setItem('lt_a2hs_off','1');}catch(e){}d.remove();};"
     "document.body.appendChild(d);}"
     "if(document.body)show();else document.addEventListener('DOMContentLoaded',show);})();</script>"
-    "<style>@media (orientation: portrait) and (pointer: coarse){#canvas{position:fixed!important;top:0!important;left:100vw!important;"
-    "transform-origin:0 0!important;transform:rotate(90deg)!important;}"
-    "#lt-busy{right:auto;left:44px;bottom:150px;transform:rotate(90deg);transform-origin:0 0;}"
-    "#lt-a2hs{left:100vw;width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg);}}</style>"
 )
 
 

@@ -50,10 +50,12 @@ func _init() -> void:
 ## 画面の形に合わせて描く大きさを決める。real_h = 窓の本当の縦のドット数(スマホは 1 pt = 3 ドット)。縦は real_h(上限 RENDER_MAX_H)
 func fit(aspect: float, real_h: int = 0) -> void:
 	_fit_aspect = aspect; _fit_real_h = real_h
-	var h := mini(real_h, W.RENDER_MAX_H) if real_h > 0 else W.RENDER_MAX_H
+	var short_k := minf(1.0, aspect)     # 縦持ちは短い辺が横:上限も HIDPI_H も短い辺で見る(横持ちと同じドットの数)
+	var top := int(round(W.RENDER_MAX_H / short_k))
+	var h := mini(real_h, top) if real_h > 0 else top
 	h = maxi(16, int(round(h * _dyn.k)))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
-	var aa := W.MSAA_HIDPI if h > W.HIDPI_H else W.MSAA
+	var aa := W.MSAA_HIDPI if h * short_k > W.HIDPI_H else W.MSAA
 	if msaa_3d != aa: msaa_3d = aa
 	if absf(aspect - _ground_aspect) > 0.01: _build_ground(aspect)
 	_place_title()     # 題字の大きさと場所は画面の形で決まる(縦で開いて横にしたとき、小さく下寄りに残っていた:作者 2026-12-15 のスマホ)

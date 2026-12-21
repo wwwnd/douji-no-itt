@@ -65,11 +65,12 @@ func _init() -> void:
 func fit(aspect: float, real_h: int = 0) -> void:
 	_fit_aspect = aspect; _fit_real_h = real_h
 	var soft := Gfx.software_gpu()
-	var top := C.SOFT_RENDER_MAX_H if soft else C.RENDER_MAX_H
+	var short_k := minf(1.0, aspect)     # 縦持ちは短い辺が横:上限も HIDPI_H も短い辺で見る(横持ちと同じドットの数)
+	var top := int(round((C.SOFT_RENDER_MAX_H if soft else C.RENDER_MAX_H) / short_k))
 	var h := mini(real_h, top) if real_h > 0 else top
 	h = maxi(16, int(round(h * _dyn.k)))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
-	var aa := Viewport.MSAA_DISABLED if soft else (C.MSAA_HIDPI if h > C.HIDPI_H else C.MSAA)
+	var aa := Viewport.MSAA_DISABLED if soft else (C.MSAA_HIDPI if h * short_k > C.HIDPI_H else C.MSAA)
 	if msaa_3d != aa: msaa_3d = aa
 	if _post_vp: _post_vp.size = size
 	_apply_frustum()

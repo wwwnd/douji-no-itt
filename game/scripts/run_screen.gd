@@ -247,13 +247,29 @@ func _rebuild() -> void:
 	lbl_relics.position = Vector2(lbl_mate.position.x + lbl_mate.size.x * 0.3, lbl_mate.position.y + lbl_mate.size.y)
 	lbl_relics.size = Vector2(lbl_mate.size.x * 0.7, T.fs(T.FS_SMALL_PT) * 1.4)
 	lbl_relics.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var port := T.is_portrait()
+	if port:   # 縦持ち:1 段目 = 章の名前・灯の間・メニュー/その下に 自分・相棒・遺物を 1 行ずつ 横いっぱい
+		lbl_title.size.x = btn_nest.position.x - T.px(T.TAP_GAP_PT) - side
+		var ly := top + ms.y + T.px(4)
+		var lh := T.fs(T.FS_SMALL_PT) * 1.4
+		for l in [lbl_me, lbl_mate, lbl_relics]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			l.position = Vector2(side, ly); l.size = Vector2(R - side, lh)
+			if l.text != "": ly += lh
+		lbl_title.set_meta("under", ly)
 	lbl_phase.position = Vector2(side, lbl_title.position.y + lbl_title.size.y); lbl_phase.size = Vector2(W * 0.5, T.fs(T.FS_BODY_PT) * 1.4)
+	if port: lbl_phase.position.y = float(lbl_title.get_meta("under")) + T.px(4); lbl_phase.size.x = R - side
 	lbl_got.text = _got_text()
-	lbl_got.position = Vector2(side, lbl_phase.position.y + lbl_phase.size.y); lbl_got.size = Vector2(W * 0.5, T.fs(T.FS_BODY_PT) * 1.4)
+	lbl_got.position = Vector2(side, lbl_phase.position.y + lbl_phase.size.y); lbl_got.size = Vector2((R - side) if port else W * 0.5, T.fs(T.FS_BODY_PT) * 1.4)
 	var area := Rect2(side, lbl_got.position.y + lbl_got.size.y + T.px(6), R - side, 0)
+	if port: area.position.y = lbl_got.position.y + T.fs(T.FS_BODY_PT) * 1.4 * (1.0 if lbl_got.text != "" else 0.0) + T.px(6)   # 折り返す字の箱の高さは前の幅で決まることがあるので、行の高さで数える
 	var btn_h := T.px(T.RUN_BTN_PT.y)
 	area.size.y = bottom - btn_h - T.px(T.TAP_GAP_PT * 1.5) - area.position.y
 	lbl_hint.size = Vector2(W * 0.45, btn_h); lbl_hint.position = Vector2(side, bottom - btn_h)
+	if port:   # 縦持ち:様子の 1 行は 下のボタンの段の上に 横いっぱい
+		var hh := T.fs(T.FS_BODY_PT) * 1.5
+		area.size.y -= hh
+		lbl_hint.size = Vector2(R - side, hh); lbl_hint.position = Vector2(side, bottom - btn_h - T.px(T.TAP_GAP_PT) - hh)
 	lbl_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl_hint.text = ""
 	match run["phase"]:
@@ -271,7 +287,9 @@ func _rebuild() -> void:
 		var sz := Vector2(T.px(T.RUN_BTN_PT.x), btn_h).max(b.get_combined_minimum_size())
 		b.size = sz; b.position = Vector2(x - sz.x, bottom - sz.y)
 		x -= sz.x + T.px(T.TAP_GAP_PT)
-	if btn_title:
+	if port:
+		if btn_title: btn_title.position.x = side
+	elif btn_title:
 		btn_title.position.x = side
 		lbl_hint.position.x = side + btn_title.size.x + T.px(T.TAP_GAP_PT)
 		lbl_hint.size.x = x - lbl_hint.position.x

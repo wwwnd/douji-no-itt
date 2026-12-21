@@ -26,12 +26,16 @@
 | board_paper・board_blue | 盤のマス(紙・青) | terrain | 216 |
 | altar | 祭壇 | prop | 1,244 |
 | shadow_rat・rust_soldier | 影ねずみ・錆びた兵隊 | enemy | 2,010・1,684 |
-| book_hill | 古い本を積んだ丘(タイトル) | terrain | 10,608 |
+| book_hill | 古い本を積んだ丘(タイトル。丸い背・金の帯・小口のすじ・しおり・てっぺんにひらいた本) | terrain | 2,648 |
 | spool・street_lantern・needle_fence | 糸巻き・ランタンの街灯・針の柵(タイトル) | prop | 900・1,080・910 |
-| paper_house・far_tower | 紙の家・遠くの塔(タイトル) | building | 824・996 |
+| paper_house・far_tower | 紙の家(木の骨組み・うろこ屋根・丸窓の戸・つぎあて)・遠くの塔(タイトル) | building | 2,280・996 |
 | dead_tree・button_stone | 枯れかけの木・ボタンの石(タイトル) | deco | 2,098・472 |
+| flower_tuft・yarn_ball | 花と草のしげみ・糸玉(タイトル) | deco | 984・1,318 |
+| thread_bunting・ink_bottle | 糸の旗・倒れたインク瓶(タイトル) | prop | 392・624 |
+| symbol_library・symbol_canal・symbol_circus | 3〜5 章の象徴:ひらいた本と月・紙の舟と灯台・テントと回転木馬(タイトルの奥。1 章 rat_king・2 章 wind_general と並べる) | prop | 412・424・948 |
 | title_letters | タイトルの字「Lantern & Thread」(1 字 = 1 パーツ・& は金。ブランチ claude/hako-title-letters-20261214) | prop | 2,036 |
 
+- 作り込み:今の形を 4 方向で撮り、作者の PC の ComfyUI(WAI170 の img2img)で塗った手本に合わせて make.js に形を足す(HAKO ブランチ claude/title-props-detail の `研究/title-props-comfy/`)。三角形は今と同じくらいまで。
 - 7(盤のまわりの景色)は専用の物を作らず、タイトルの物を並べた(`board_config.gd` の PROPS)。地面は章の絵 1 枚(GROUND_ART。1 章 夕ぐれの野原・2 章 ブリキの町。`python3 tools/make_battle_ground.py` で作る)。
 
 ## 2 章のボスまでの敵(2026-12-14・HAKO ブランチ claude/lantern-thread-objects)

@@ -54,7 +54,7 @@ jobs:
           mkdir -p build/web
           cd game && ~/godot/godot --headless --path . --export-release "Web" ../build/web/index.html
           test -s ../build/web/index.wasm && test -s ../build/web/index.pck
-          python3 ../tools/patch_web.py ../build/web/index.js     # 縦向きのスマホでも横画面(大きさと指の場所)
+          python3 ../tools/patch_web.py ../build/web/index.js     # 画面の細かさ・ホーム画面に追加
           touch ../build/web/.nojekyll
           ls -la ../build/web
       - uses: actions/upload-pages-artifact@v3

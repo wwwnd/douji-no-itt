@@ -11,6 +11,7 @@ const C := preload("res://scripts/battle/board_config.gd")
 const Data := preload("res://rules/data/battle_data.gd")
 const Anim := preload("res://scripts/battle/board_anim.gd")
 const Build := preload("res://scripts/battle/board_build.gd")
+const DynRes := preload("res://boot/dyn_res.gd")
 
 var cam: Camera3D
 var dolls: Array[Node3D] = []     # 置き場所(position)。のびちぢみ・倒れるは中の body(_body())
@@ -34,6 +35,9 @@ var _ground_ch := -1
 var _mat_tile_paper: ShaderMaterial
 var _mat_tile_blue: ShaderMaterial
 var _t := 0.0
+var _dyn := DynRes.new(C)       # 動的解像度(間に合わない端末だけ 3D を小さく描く)
+var _fit_aspect := -1.0          # 最後の fit(動的解像度で描き直すため。-1 = まだ。温め中の盤は測らない)
+var _fit_real_h := 0
 var _post_vp: SubViewport         # 仕上げを描く所(set_post)
 
 func _init() -> void:
@@ -59,9 +63,15 @@ func _init() -> void:
 
 ## 画面の形に合わせる。real_h = 窓の本当の縦のドット数。縦は real_h(上限 RENDER_MAX_H)
 func fit(aspect: float, real_h: int = 0) -> void:
-	var top := C.SOFT_RENDER_MAX_H if Gfx.software_gpu() else C.RENDER_MAX_H
+	_fit_aspect = aspect; _fit_real_h = real_h
+	var soft := Gfx.software_gpu()
+	var short_k := minf(1.0, aspect)     # 縦持ちは短い辺が横:上限も HIDPI_H も短い辺で見る(横持ちと同じドットの数)
+	var top := int(round((C.SOFT_RENDER_MAX_H if soft else C.RENDER_MAX_H) / short_k))
 	var h := mini(real_h, top) if real_h > 0 else top
+	h = maxi(16, int(round(h * _dyn.k)))
 	size = Vector2i(maxi(16, int(round(h * aspect))), h)
+	var aa := Viewport.MSAA_DISABLED if soft else (C.MSAA_HIDPI if h * short_k > C.HIDPI_H else C.MSAA)
+	if msaa_3d != aa: msaa_3d = aa
 	if _post_vp: _post_vp.size = size
 	_apply_frustum()
 
@@ -353,6 +363,7 @@ func set_marks(marks: Dictionary) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _fit_aspect > 0.0 and _on_screen() and _dyn.step(dt): fit(_fit_aspect, _fit_real_h)
 	var quiet := calm()
 	# 選べるマスだけ、ゆっくり明るさが波打つ(2 秒で 1 回・幅 15 %。動きを減らす設定では止める:見直し #25)
 	var p := 0.0 if quiet else 0.5 + 0.5 * sin(_t * TAU / 2.0)
@@ -438,3 +449,6 @@ func _model(key: String, glow: bool) -> Node3D: return Build._model(self, key, g
 func _set_mat(n: Node, m: Material) -> void: Build._set_mat(self, n, m)
 func _meshes(n: Node, xf: Transform3D) -> Array: return Build._meshes(self, n, xf)
 
+## 画面に出ている盤か(温め中・隠れている盤では 動的解像度を測らない)
+func _on_screen() -> bool:
+	return render_target_update_mode != SubViewport.UPDATE_DISABLED and is_inside_tree()

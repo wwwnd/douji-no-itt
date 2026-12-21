@@ -25,6 +25,7 @@ var prologue: Prologue     # はじめの話(1 章の地図の上にかぶせる
 var _dev: DevDriver          # 試しのときだけ(null = ふつうに遊ぶ)
 
 func _ready() -> void:
+	ScreenShape.ensure(get_tree())     # 縦持ちなら基準を 720 × 1280 に
 	if Dev.auto(): Gfx.no_save = true    # 自動の試しは設定を書かない・窓のまま
 	if Dev.has("fresh-cards") or Dev.has("auto"): CardBook.forget()    # はじめての札の説明を全部出す(試しは毎回)
 	if Dev.has("fresh-story") or Dev.has("prologue"): StoryBook.forget()
@@ -39,7 +40,6 @@ func _ready() -> void:
 	settings.quit_requested.connect(get_tree().quit)
 	get_tree().auto_accept_quit = false       # 窓の×・Alt+F4 は _notification で終わる
 	print("[device] %s %s" % ["touch" if Device.touch() else "pc", get_viewport().get_visible_rect().size])
-	add_child(NarrowNotice.new())                   # 縦に細い窓・縦持ち:「横長にしてください」
 	_wipe = ScreenWipe.new(); add_child(_wipe)      # はじめは うまった幕から明ける(タイトルの延長のときは幕なし)
 	_covered = not (amb and amb.is_on())
 	_wipe.set_progress(1.0 if _covered else 0.0)

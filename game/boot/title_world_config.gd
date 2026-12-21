@@ -8,8 +8,19 @@ extends RefCounted
 const MODEL_DIR := "res://assets/3d/"
 
 # ---- 描き方(ドット絵の加工はしない:作者 2026-12-16「ドット絵加工完全になくして 3D に」) ----
-const RENDER_MAX_H := 780         # 3D を描く縦のドット数の上限(窓の縦がこれより大きいときだけ縮めて描き、なめらかに のばす)。スマホ(縦 1170)は 780 = 1 pt を 2 ドット。重いときは下げる
+const RENDER_MAX_H := 1170        # 3D を描く短い辺(横持ちは縦・縦持ちは横)のドット数の上限(窓の縦がこれより大きいときだけ縮めて描き、なめらかに のばす)。スマホ(縦 1170)はそのまま 1170(作者 2026-12-16「全部 3 倍」)。重いときは下げる
 const MSAA := Viewport.MSAA_4X    # 3D の縁の ギザギザを消す
+const MSAA_HIDPI := Viewport.MSAA_2X   # 縦 HIDPI_H より細かく描くとき(スマホの 3 倍の画面)。1 ドットが小さいので 2x でも ギザギザは見えず、重さは約半分
+const HIDPI_H := 900
+# ---- 動的解像度(boot/dyn_res.gd):間に合わない端末だけ 3D を描く大きさを下げる。字と札(2D)は下げない ----
+const DYN_SLOW_FPS := 40.0       # 1 秒の平均がこれより遅いと 1 段さげる
+const DYN_FAST_FPS := 55.0       # これより速いまま DYN_UP_SEC 続いたら 1 段もどす
+const DYN_STEP := 0.85           # 1 段 = 縦を 0.85 倍
+const DYN_MIN_K := 0.5           # いちばん下(上限 1170 の半分 = 585。スマホで 1 pt を 1.5 ドット)
+const DYN_CHECK_SEC := 1.0       # 測る窓
+const DYN_UP_SEC := 6.0
+const DYN_LOCK_SEC := 10.0       # もどしてから これより早く遅くなったら、その段より上へは もどさない(行ったり来たりしない)
+const DYN_WAIT_SEC := 2.0        # 見え始め・大きさを変えた直後は測らない(作り直しの ひっかかり)
 const WORLD_EVERY := 2            # 3D の世界は このフレーム数に 1 回だけ描く(カメラは 48 秒で 1 往復と ゆっくりなので見分けがつかない。題字が動く間は毎フレーム)。作者 2026-12-15「タイトルがラグい」
 const WORLD_EVERY_DOCKED := 4     # 部屋の画面(うす暗い幕の下)では もっと まれに
 const SATURATION := 1.0            # 色あせ(1 = そのまま)。作者 2026-12-15「完全にフラット・何も設定していない初期状態の色合いでいい」
@@ -106,12 +117,35 @@ const PROPS := [
 	# 奥:遠くの塔と枯れ木、地平の本の丘
 	{"key": "far_tower", "pos": Vector3(7.5, 0.0, -17.0), "rot": 0.0, "s": 2.6},
 	{"key": "dead_tree", "pos": Vector3(-6.0, 0.0, -9.5), "rot": 40.0, "s": 2.0},
-	{"key": "dead_tree", "pos": Vector3(-10.5, 0.0, -14.0), "rot": -30.0, "s": 2.6},
+	{"key": "dead_tree", "pos": Vector3(-6.5, 0.0, -15.0), "rot": -30.0, "s": 2.6},
 	{"key": "dead_tree", "pos": Vector3(9.5, 0.0, -11.0), "rot": 100.0, "s": 1.8},
-	{"key": "book_hill", "pos": Vector3(-12.0, -0.4, -20.0), "rot": 10.0, "s": 7.0},
-	{"key": "book_hill", "pos": Vector3(-3.0, -0.8, -24.0), "rot": 60.0, "s": 6.0},
-	{"key": "book_hill", "pos": Vector3(12.0, -0.6, -22.0), "rot": -30.0, "s": 7.5},
-	{"key": "book_hill", "pos": Vector3(4.0, -0.9, -26.0), "rot": 80.0, "s": 5.5},
+	{"key": "book_hill", "pos": Vector3(-25.0, -0.5, -31.0), "rot": 40.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(-18.0, -0.5, -25.0), "rot": 10.0, "s": 6.5},
+	{"key": "book_hill", "pos": Vector3(-12.0, -0.5, -19.0), "rot": 70.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(-2.5, -0.8, -25.0), "rot": 60.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(5.0, -0.9, -26.0), "rot": 80.0, "s": 6.0},
+	{"key": "book_hill", "pos": Vector3(13.0, -0.5, -20.0), "rot": -30.0, "s": 6.5},
+	{"key": "book_hill", "pos": Vector3(20.0, -0.5, -25.0), "rot": -60.0, "s": 6.5},
+	# 足した物(作者 2026-12-16「雰囲気に合う物を足して・ステージの象徴も」):花と草のしげみ・糸の旗・倒れたインク瓶・糸玉
+	{"key": "flower_tuft", "pos": Vector3(-3.6, 0.15, 2.0), "rot": 0.0, "s": 2.25},
+	{"key": "flower_tuft", "pos": Vector3(3.5, 0.15, 1.5), "rot": 70.0, "s": 2.1},
+	{"key": "flower_tuft", "pos": Vector3(-2.4, 0.15, 0.1), "rot": 140.0, "s": 1.95},
+	{"key": "flower_tuft", "pos": Vector3(1.1, 0.15, -1.5), "rot": 200.0, "s": 1.95},
+	{"key": "flower_tuft", "pos": Vector3(5.0, 0.15, 0.9), "rot": 30.0, "s": 2.4},
+	{"key": "flower_tuft", "pos": Vector3(-5.6, 0.15, 0.3), "rot": 260.0, "s": 2.4},
+	{"key": "flower_tuft", "pos": Vector3(2.3, 0.15, 3.7), "rot": 100.0, "s": 1.8},
+	{"key": "flower_tuft", "pos": Vector3(-1.3, 0.15, 4.2), "rot": 310.0, "s": 1.65},
+	{"key": "thread_bunting", "pos": Vector3(0.4, 0.15, -4.4), "rot": 0.0, "s": 1.7},
+	{"key": "thread_bunting", "pos": Vector3(-4.8, 0.15, -5.6), "rot": 25.0, "s": 1.6},
+	{"key": "ink_bottle", "pos": Vector3(4.4, 0.15, 2.0), "rot": -30.0, "s": 1.6},
+	{"key": "yarn_ball", "pos": Vector3(-0.9, 0.15, -0.6), "rot": 20.0, "s": 1.5},
+	# 章の象徴(奥の本の丘の上に大きく。まん中の地平は題字が重なるので 左に 1〜3 章・右に 4〜5 章):
+	# ねずみの王さま・ぜんまい将軍・ひらいた本と月(月夜の図書館)・紙の舟と灯台(雨の運河)・テントと回転木馬(夜のサーカス)。y = 丘のてっぺん(0.41 × 大きさ − 0.5)。向きはカメラの方へ
+	{"key": "rat_king", "pos": Vector3(-25.0, 1.95, -31.0), "rot": 35.0, "s": 3.8},
+	{"key": "wind_general", "pos": Vector3(-18.0, 2.15, -25.0), "rot": 30.0, "s": 1.9},
+	{"key": "symbol_library", "pos": Vector3(-12.0, 1.95, -19.0), "rot": 25.0, "s": 2.6},
+	{"key": "symbol_canal", "pos": Vector3(13.0, 2.15, -20.0), "rot": -25.0, "s": 2.8},
+	{"key": "symbol_circus", "pos": Vector3(20.0, 2.15, -25.0), "rot": -32.0, "s": 3.0},
 ]
 
 # ---- 題字(HAKO の「タイトルの字」= 1 字 1 パーツの GLB)----

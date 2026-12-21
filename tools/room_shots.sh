@@ -5,13 +5,13 @@
 set -u
 GODOT=${GODOT:-~/.tools/godot/godot}
 GAME="$(cd "$(dirname "$0")/../game" && pwd)"
-OUT=${OUT:-/tmp/room}; PORT=${PORT:-18931}
+OUT=${OUT:-/tmp/room}; PORT=${PORT:-18931}; RES=${RES:-1688x780}   # 縦持ち:RES=780x1688
 mkdir -p $OUT; rm -f $OUT/host_*.png $OUT/guest_*.png $OUT/code.txt
 $GODOT --headless --path "$GAME" -s res://server/server_main.gd -- --port $PORT >/tmp/room_server.log 2>&1 & SV=$!
 trap 'kill $SV 2>/dev/null' EXIT
 sleep 1.5
 ARGS="--server=ws://127.0.0.1:$PORT --device=touch --lang=ja --out=$OUT --code-file=$OUT/code.txt"
-RUN() { timeout 240 xvfb-run -a -s "-screen 0 1760x860x24" $GODOT --path "$GAME" --rendering-driver opengl3 --resolution 1688x780 res://tests/title_shot.tscn -- "$@"; }
+RUN() { timeout 240 xvfb-run -a -s "-screen 0 1760x1760x24" $GODOT --path "$GAME" --rendering-driver opengl3 --resolution $RES res://tests/title_shot.tscn -- "$@"; }
 RUN --role=host --auto=shot --shot-battle=$OUT/host_battle.png --shot-battle-sec=3 $ARGS >/tmp/room_host.log 2>&1 & H=$!
 for i in $(seq 300); do [ -s $OUT/code.txt ] && break; sleep 0.2; done
 RUN --role=guest --room="$(cat $OUT/code.txt 2>/dev/null)" --auto=link --shot-battle=$OUT/guest_battle.png --shot-battle-sec=3 $ARGS >/tmp/room_guest.log 2>&1

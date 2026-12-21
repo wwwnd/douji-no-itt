@@ -186,7 +186,7 @@ static func _place_hint(bs: BattleScreen) -> void:
 	bs.hint_box.size.y = 0
 	var h := bs.hint_box.get_combined_minimum_size().y
 	bs.hint_box.size.y = h
-	bs.hint_box.position = Vector2(T.side_px(), float(bs.hint_box.get_meta("bottom")) - h)
+	bs.hint_box.position = Vector2(float(bs.hint_box.get_meta("left", T.side_px())), float(bs.hint_box.get_meta("bottom")) - h)
 
 ## いまやること:[手順の行, 1 行]。手順は 1 えらぶ → 2 マス → 3 決定(いまの手順に ▶。色だけにしない)
 static func _hint(bs: BattleScreen) -> Array:

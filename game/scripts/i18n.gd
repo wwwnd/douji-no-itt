@@ -48,7 +48,7 @@ const EN := {
 	# ---- 戦いの画面(scripts/battle/battle_screen.gd) ----
 	"決定": "Go", "←\n戻す": "←\nUndo", "山札": "Deck", "もう一度": "Again",
 	"ターン %d": "Turn %d",
-	"力": "Power",
+	"エネルギー": "Energy",
 	"移動": "Move", "守り": "Guard", "ずらす": "Shift", "攻撃": "Attack",
 	"足取り": "Footsteps", "灯火の盾": "Lantern Shield", "影はらい": "Shadow Sweep", "針の一撃": "Needle Strike",
 	"ランタ": "Lanta", "ツムギ": "Tsumugi", "影ねずみ": "Shadow Rat", "錆びた兵隊": "Rusty Soldier",

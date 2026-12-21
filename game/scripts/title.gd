@@ -130,11 +130,13 @@ func _ready() -> void:
 	add_child(_list)
 	_join = T.keyable(T.button(Cfg.ja("join"), T.TITLE_BTN_PT)); _join.pressed.connect(press_join)
 	_play = T.keyable(T.button(Cfg.ja("create"), T.TITLE_BTN_PT, true)); _play.pressed.connect(press_play)
+	T.add_caption(_join, Cfg.en("join")); T.add_caption(_play, Cfg.en("create"), true)    # 日本語の上に小さな英字(作者 2026-12-17)
 	_list.add_child(_join); _list.add_child(_play)
 	_list_l = VBoxContainer.new(); _list_l.add_theme_constant_override("separation", int(T.px(T.ROOM_BTN_GAP_PT)))
 	add_child(_list_l)
 	var set_b := T.keyable(T.button(Cfg.ja("settings"), T.TITLE_BTN_PT)); set_b.pressed.connect(_open_settings)
 	_quit_b = T.keyable(T.button(Cfg.ja("quit"), T.TITLE_BTN_PT)); _quit_b.pressed.connect(press_quit)
+	T.add_caption(set_b, Cfg.en("settings")); T.add_caption(_quit_b, Cfg.en("quit"))
 	_list_l.add_child(set_b); _list_l.add_child(_quit_b)
 	# キー:左右の 2 つのかたまりを矢印で行き来できるように
 	_play.focus_neighbor_left = _play.get_path_to(_quit_b); _join.focus_neighbor_left = _join.get_path_to(set_b)

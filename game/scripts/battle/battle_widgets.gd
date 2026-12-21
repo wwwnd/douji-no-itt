@@ -36,16 +36,18 @@ class Bar extends Control:
 class Lanterns extends Control:
 	var lit := 3
 	var total := 3
+	## エネルギー:金のひし形(灯る = ぬり・使った = 輪郭だけ)。色だけでなく ぬり/輪郭 で分ける
 	func _draw() -> void:
 		var s := size.y
+		var gap := BattleTheme.px(BattleTheme.ENERGY_GAP_PT)
 		for i in total:
-			var r := Rect2(Vector2(i * (s + 4), 0), Vector2(s * 0.8, s))
-			draw_rect(Rect2(r.position + Vector2(r.size.x * 0.3, 0), Vector2(r.size.x * 0.4, r.size.y * 0.15)), BattleTheme.C_TEXT_SUB)
-			var body := Rect2(r.position + Vector2(0, r.size.y * 0.2), Vector2(r.size.x, r.size.y * 0.8))
+			var c := Vector2(i * (s + gap) + s * 0.5, s * 0.5)
+			var h := s * 0.5
+			var pts := PackedVector2Array([c + Vector2(0, -h), c + Vector2(h * 0.8, 0), c + Vector2(0, h), c + Vector2(-h * 0.8, 0)])
 			if i < lit:
-				draw_rect(body, BattleTheme.C_TIMER)
-				draw_rect(body.grow(-body.size.x * 0.3), BattleTheme.C_PAPER)
-			draw_rect(body, BattleTheme.C_TEXT_SUB, false, 2.0)
+				draw_colored_polygon(pts, BattleTheme.C_ENERGY)
+			else:
+				pts.append(pts[0]); draw_polyline(pts, BattleTheme.C_ENERGY_OFF, maxf(1.5, s * 0.1), true)
 
 ## 札の上の帯:種類の色+種類の印(足あと・ランタン・光の線・針)+左上の力の丸+右上の選んだ順
 class CardTop extends Control:
@@ -83,21 +85,40 @@ class CardTop extends Control:
 		var fsz := int(r * 1.3)
 		draw_string(f, cp + Vector2(-r, fsz * 0.36), str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, Color(BattleTheme.C_INK, a))
 
-	## 上の真ん中の力の丸:厚みと影のあるコイン(影 → 側面 → 表 → ふち → 光 → ふちどりした太い数字)
+	## 上の真ん中の力の丸:絵の上のふち(この Control の上 = y 0)で切った半円。影 → 地 → 金の線(弧だけ) → 見える所のまん中に数字
 	func _draw_coin(a: float) -> void:
 		var r := size.y * BattleTheme.CARD_COIN_R
-		var cp := Vector2(size.x * 0.5, -lift)
+		var cut := r * 2.0 * BattleTheme.CARD_COIN_SHOW - r     # 丸のまん中が ふちより上にある分
+		var cp := Vector2(size.x * 0.5, -cut)
 		var c := func(col: Color) -> Color: return Color(col, col.a * a)
-		draw_circle(cp + Vector2(r * 0.12, r * BattleTheme.CARD_COIN_SHADOW), r, c.call(BattleTheme.C_COIN_SHADOW))
-		draw_circle(cp + Vector2(0, r * BattleTheme.CARD_COIN_THICK), r, c.call(BattleTheme.C_COIN_SIDE))
-		draw_circle(cp, r, c.call(BattleTheme.C_COIN_FACE))
-		draw_arc(cp, r - r * 0.06, 0, TAU, 32, c.call(BattleTheme.C_COIN_RIM), maxf(1.5, r * 0.12), true)
-		draw_arc(cp, r * 0.72, PI * 1.05, PI * 1.55, 12, c.call(BattleTheme.C_COIN_LIGHT), maxf(1.2, r * 0.12), true)
-		var f := UiTheme.font_head()
+		var phi := asin(clampf(cut / r, -1.0, 1.0))
+		var arc := PackedVector2Array()
+		for i in 41:     # ふちより上の弧(左のふち → てっぺん → 右のふち)
+			var t := lerpf(PI - phi, TAU + phi, i / 40.0)
+			arc.append(cp + Vector2(cos(t), sin(t)) * r)
+		var sh := Vector2(0, r * BattleTheme.CARD_COIN_SHADOW)
+		var shadow := PackedVector2Array()
+		for p in arc: shadow.append(Vector2(p.x, minf(p.y + sh.y, 0.0)))
+		draw_colored_polygon(shadow, c.call(BattleTheme.C_COIN_SHADOW))
+		draw_colored_polygon(arc, c.call(BattleTheme.C_COIN_FACE))
+		var rim := maxf(1.0, r * BattleTheme.CARD_COIN_RIM)
+		draw_polyline(arc, c.call(BattleTheme.C_COIN_RIM), rim, true)
+		# 見えている半円の重心(上下左右の まん中に見える所)
+		var area := 0.0
+		var gy := 0.0
+		for i in arc.size():
+			var p0 := arc[i]; var p1 := arc[(i + 1) % arc.size()]
+			var cr := p0.x * p1.y - p1.x * p0.y
+			area += cr; gy += (p0.y + p1.y) * cr
+		var mid := gy / (3.0 * area) if absf(area) > 0.001 else (cp.y - r) * 0.5
 		var fsz := int(r * BattleTheme.CARD_COIN_FS)
-		var base := cp + Vector2(-r, fsz * 0.36)
-		draw_string_outline(f, base, str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, int(r * BattleTheme.CARD_COIN_OUTLINE), c.call(BattleTheme.C_INK))
-		draw_string(f, base, str(cost), HORIZONTAL_ALIGNMENT_CENTER, r * 2, fsz, c.call(BattleTheme.C_COIN_NUM))
+		var txt := str(cost)
+		var ink := BattleTheme.COIN_DIGIT_INK_X
+		var dx := 0.0     # 字の形のずれ(端の 2 字の平均)を戻す
+		if txt.is_valid_int():
+			dx = (float(ink[int(txt[0])]) + float(ink[int(txt[txt.length() - 1])])) * 0.5 * fsz
+		var base := Vector2(cp.x - r * 2.0 - dx, mid + fsz * BattleTheme.COIN_DIGIT_INK_Y)
+		draw_string(BattleTheme.coin_font(), base, txt, HORIZONTAL_ALIGNMENT_CENTER, r * 4.0, fsz, c.call(BattleTheme.C_COIN_DIGIT))
 
 	## 種類の印を r の中に描く(扇の札・相棒の小さな札で同じ形)
 	static func draw_kind(ci: CanvasItem, icon: String, r: Rect2, c: Color) -> void:
@@ -203,7 +224,7 @@ static func card_face(k := 1.0) -> Button:
 	name_l.offset_left = inset; name_l.offset_top = inset; name_l.offset_right = -inset; name_l.offset_bottom = -inset
 	b.add_child(name_l)
 	var top := CardTop.new(); top.band = false; top.mouse_filter = Control.MOUSE_FILTER_IGNORE   # 力のコイン(と選んだ順)だけ
-	top.top_mid = true; top.lift = T.px(3)
+	top.top_mid = true
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = inset; top.offset_right = -inset; top.offset_top = inset; top.offset_bottom = inset + T.px(T.CARD_COST_PT * k)
 	b.add_child(top)

@@ -132,6 +132,7 @@ static func _refresh_info(bs: BattleScreen) -> void:
 	var talk: Array = bs.state.get("talk", [])
 	bs.lbl_talk.text = (bs.tr("話してみよう:%s") % bs.tr(talk[bs.seat])) if bs.seat < talk.size() and bs.state.get("result", "") == "" else ""
 	bs.lbl_talk.visible = bs.lbl_talk.text != ""
+	bs.lbl_lesson.visible = bs.lbl_talk.visible and not bs.state.is_empty(); bs.lesson_rule.visible = bs.lbl_talk.visible   # 題と区切りの線は 話してみようがあるときだけ
 	var fray: bool = bs.state.get("fray_on", true)
 	var charge := false
 	var wind := false
@@ -163,14 +164,21 @@ static func _place_info(bs: BattleScreen) -> void:
 	if bs.info_box == null or bs.info_plate == null: return
 	var h := 0.0     # 折り返した字の高さ(VBox の最小の大きさは折り返しの前の幅で出るので、行の数から数える)
 	var n := 0
-	for l in bs.info_box.get_children():
-		if l.visible and l.text != "":
+	for c in bs.info_box.get_children():
+		if not c.visible: continue
+		if c is Label:
+			var l := c as Label
+			if l.text == "": continue
 			l.size.x = bs.info_box.size.x
 			h += l.get_line_height() * maxi(l.get_line_count(), 1); n += 1
+		else:
+			h += c.get_combined_minimum_size().y; n += 1    # 金の細い線
 	bs.info_box.size.y = h + bs.info_box.get_theme_constant("separation") * maxi(n - 1, 0)
-	var pad := T.px(T.TOP_PLATE_PAD_PT)
-	bs.info_plate.position = bs.info_box.position - Vector2(pad, pad * 0.5)
-	bs.info_plate.size = bs.info_box.size + Vector2(pad * 2.0, pad)
+	var pad := Vector2(T.px(T.LESSON_PAD_PT.x), T.px(T.LESSON_PAD_PT.y))
+	bs.info_plate.position = bs.info_box.position - pad
+	bs.info_plate.size = bs.info_box.size + pad * 2.0
+	bs.lbl_lesson.reset_size()    # 題は上のふちの線の上(線を切って載せる)
+	bs.lbl_lesson.position = bs.info_plate.position + Vector2(pad.x - T.px(T.LESSON_HEAD_PAD_PT), -bs.lbl_lesson.size.y * 0.5)
 	bs.info_plate.visible = not bs.state.is_empty()
 
 static func _place_hint(bs: BattleScreen) -> void:

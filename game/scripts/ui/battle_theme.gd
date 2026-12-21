@@ -48,26 +48,57 @@ const HUD_TOP_PT := 6.0          # 上の帯(自分・残り秒・相棒)の上�
 const FACE_PT := 30.0            # 上の顔の四角(自分。相棒は FACE_MATE_PT)
 const FACE_MATE_PT := 26.0
 const HP_BAR_PT := Vector2(104, 6)     # 自分の HP の棒(相棒は 0.7 倍)
-const LANTERN_PT := 12.0         # 力のランタン 1 つ
+const LANTERN_PT := 12.0         # エネルギーの金のひし形 1 つ(作者 2026-12-17 ハイブランドの見本から)
+const ENERGY_GAP_PT := 3.0       # ひし形どうしの間
+const C_ENERGY := Color(0.79, 0.64, 0.37)        # 灯っている(ランタンの金・ぬり)
+const C_ENERGY_OFF := Color(0.79, 0.64, 0.37, 0.55)   # 使った(輪郭だけ)
 const TIMER_BAR_PT := Vector2(120, 4)  # 残り秒のろうそくの棒
 const TOP_PLATE_PAD_PT := 4.0    # 残り秒・「ターン n」の字の下地のゆとり(奥の敵の頭が字にかかっても読める)
+## 左上の練習の欄(話してみよう・見える物・相棒に聞く物):墨の地に細い金の線・上のふちに小さな英字の題「LESSON」(線を切って載せる)・
+## 話してみようの下に金の細い線(作者 2026-12-17。字は ふつうのフォントのまま。下の「いまやること」に重ならない高さ)
+const LESSON_PAD_PT := Vector2(9, 6)    # 字と線のあいだ(左右・上下)
+const LESSON_HEAD_PT := 7.0             # 題の英字の大きさ(飾り。中身は下の日本語で読める)
+const LESSON_HEAD_SPACING := 0.3        # 題の英字の字間(字の大きさに対して)
+const LESSON_HEAD_PAD_PT := 3.0         # 題の左右の地(上のふちの線を切る幅)
+const LESSON_RULE_GAP_PT := 3.0         # 金の細い線の上下のすき間
+const C_LESSON_BG := Color(0.094, 0.086, 0.125, 0.80)   # 地(墨)
+const C_LESSON_HEAD_BG := Color(0.094, 0.086, 0.125, 0.96)   # 題の地(ふちの線を隠す)
+const C_LESSON_LINE := Color(0.79, 0.64, 0.37, 0.7)     # ふちと区切りの細い線(ランタンの金)
+const C_LESSON_HEAD := Color(0.79, 0.64, 0.37)          # 題の英字
+static func lesson_box() -> StyleBoxFlat:
+	var x := StyleBoxFlat.new(); x.bg_color = C_LESSON_BG; x.border_color = C_LESSON_LINE
+	x.set_border_width_all(1); x.anti_aliasing = false
+	return x
+static func lesson_head_box() -> StyleBoxFlat:
+	var x := StyleBoxFlat.new(); x.bg_color = C_LESSON_HEAD_BG
+	x.content_margin_left = px(LESSON_HEAD_PAD_PT); x.content_margin_right = px(LESSON_HEAD_PAD_PT)
+	return x
 const BOARD_TOP_PT := 42.0       # 盤の置き場所の上(残り秒の棒の下)
 const BOARD_HEAD_TOP_PT := 8.0   # 奥の敵の頭の上の端は ここより下(画面の上で見切れない)
 const BOARD_HEAD_GAP_PT := 2.0   # 上の帯の物の真下に来る頭は、その物の下から このすき間をあける
 const BOARD_FAN_GAP_PT := 8.0    # 盤の手前のふちと扇の上のすき間(マスを選ぶあいだ)
 const CARD_PT := Vector2(64, 86) # 手札 1 枚
 const CARD_COST_PT := 15.0       # 手札の力の丸の行の高さ(丸は 8 割。作者「もう一回り小さく」)
-const CARD_COIN_R := 0.52          # 上の真ん中の力の丸:半径(行の高さに対して)。コインのように厚みと影をつける(作者 2026-12-15「1 が見にくい・立体的に」)
-const CARD_COIN_THICK := 0.18      # コインの厚み(半径に対して。下にずらした側面)
-const CARD_COIN_SHADOW := 0.32     # 落ちる影のずれ(半径に対して)
-const CARD_COIN_FS := 1.5          # 数字の大きさ(半径に対して)
-const CARD_COIN_OUTLINE := 0.42    # 数字のふちの太さ(半径に対して)
-const C_COIN_FACE := Color(0.96, 0.78, 0.42)   # コインの表(ランタンの色)
-const C_COIN_RIM := Color(0.66, 0.44, 0.18)    # 表のふち
-const C_COIN_SIDE := Color(0.42, 0.27, 0.12)   # 側面(厚み)
-const C_COIN_LIGHT := Color(1.0, 0.95, 0.80, 0.85)  # 左上の光
-const C_COIN_SHADOW := Color(0.0, 0.0, 0.0, 0.55)   # 札に落ちる影
-const C_COIN_NUM := Color(1.0, 0.98, 0.92)     # 数字(白に近い紙の色。ふちは C_INK)
+## 上の真ん中の力の丸:墨の丸に細い金の線・紙の色の太いゴシックの数字(1 が見分けやすい)。札の絵の上のふちで切った半円(下は絵に沈む)。
+## 数字は字の形(インク)の まん中を、見えている半円の重心に合わせる(作者 2026-12-17「半円のなかに綺麗に収まる」・12-21「上下左右で中央に見える」)
+const CARD_COIN_R := 0.58          # 半径(行の高さに対して)
+const CARD_COIN_SHOW := 0.62       # 見える高さ(直径に対して。残りは絵のうしろ)
+const CARD_COIN_SHADOW := 0.12     # 落ちる影のずれ(半径に対して。下へ)
+const CARD_COIN_RIM := 0.06        # 金の線の太さ(半径に対して。1 px より細くしない)
+const CARD_COIN_FS := 0.95         # 数字の大きさ(半径に対して)
+const FONT_COIN := "res://fonts/MPLUS1p-Bold.ttf"   # 力の丸の数字(言葉の設定によらず この字)
+## FONT_COIN の数字 0〜9 の字の形のまん中(字の大きさに対して):横 = 送り幅のまん中からのずれ(1 は左に寄っている)・縦 = 下の線からの高さ
+const COIN_DIGIT_INK_X := [0.0, -0.068, -0.005, -0.004, -0.018, 0.003, 0.004, 0.004, 0.0, -0.004]
+const COIN_DIGIT_INK_Y := 0.365
+const C_COIN_FACE := Color(0.11, 0.10, 0.14)   # 丸の地(墨)
+const C_COIN_RIM := Color(0.79, 0.64, 0.37)    # ふちの細い線(ランタンの金)
+const C_COIN_SHADOW := Color(0.0, 0.0, 0.0, 0.4)    # 札に落ちる影
+const C_COIN_DIGIT := Color(0.94, 0.91, 0.85)  # 丸の中の数字(紙の色)
+const C_COIN_NUM := Color(1.0, 0.98, 0.92)     # 効きめのマークの右の数字(白に近い紙の色。ふちは C_INK)
+static var _coin_font: Font
+static func coin_font() -> Font:
+	if _coin_font == null: _coin_font = load(FONT_COIN)
+	return _coin_font
 const CARD_BADGE_PT := 15.0        # 効きめのマークの絵(assets/ui/marks/<種類>.png)を描く四角。どのマークも同じ縮尺で、形のまん中が絵のまん中(作者 2026-12-16:前の 68%)
 const CARD_BADGE_CX_PT := 9.5      # マークのまん中:札の左はしから(回復のマークが手本。マークも数字も札のふちにかけない)
 const CARD_BADGE_CY_PT := 9.5      # マークのまん中:札の下はしから
@@ -216,7 +247,7 @@ const C_NEST_ITEM := {
 }
 
 # ---- 呼び方(英語は i18n.gd) ----
-const WORD_POWER := "力"         # カードに使う量。上の帯「力 3/3」と札の「力 1」の両方がこれ(英語 Power)
+const WORD_POWER := "エネルギー"  # カードに使う量。上の帯「エネルギー 3/3」と札の「エネルギー 1」の両方がこれ(英語 Energy。作者 2026-12-17「エネルギーって名前に」)
 
 # ---- 色:字 ----
 const C_TEXT := Color(0.93, 0.89, 0.80)        # ふつうの字(古い紙の色。純白は使わない)
@@ -418,6 +449,52 @@ static func button(t: String, size_pt: Vector2 = Vector2(TAP_PT * 2, TAP_PT), ma
 	b.add_theme_color_override("font_disabled_color", C_TEXT_OFF)
 	UiSkin.apply_button(b, "ui_plate_main" if main else "ui_plate", Vector2.ONE * px(6.0))   # HAKO の板の絵(無ければ上の平らな地)
 	return b
+
+## ボタンの日本語の上に 小さな英字を添える(作者 2026-12-17 タイトルのボタン「日本語の上に英語の文字が小さく出てるのはいい」)。
+## 日本語のときだけ出す(英語のときはボタンの字が英語なので出さない)。字は ふつうのフォント・大文字・字間を広く
+const BTN_CAPTION_PT := 7.0             # 英字の大きさ(飾り。中身は日本語で読める)
+const BTN_CAPTION_SPACING := 0.3        # 字間(字の大きさに対して)
+const BTN_CAPTION_GAP_PT := 1.0         # 英字と日本語のすき間
+const C_BTN_CAPTION := Color(0.79, 0.64, 0.37)          # ふつうのボタン:ランタンの金
+const C_BTN_CAPTION_MAIN := Color(1.0, 0.93, 0.80, 0.8) # ランタンの色のボタン:うすい紙の色(金だと地に沈む)
+static func add_caption(b: Button, en: String, main := false) -> void:
+	var cap := BtnCaption.new(); cap.text = en.to_upper()
+	cap.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sz := fs(BTN_CAPTION_PT)
+	var f := FontVariation.new(); f.base_font = UiTheme.font()
+	f.spacing_glyph = int(sz * BTN_CAPTION_SPACING)
+	cap.add_theme_font_override("font", f); cap.add_theme_font_size_override("font_size", sz)
+	cap.add_theme_color_override("font_color", C_BTN_CAPTION_MAIN if main else C_BTN_CAPTION)
+	b.add_child(cap)
+	cap.setup(b, f.get_height(sz) + px(BTN_CAPTION_GAP_PT))
+
+class BtnCaption extends Label:
+	var _b: Button
+	var _shift := 0.0     # 英字の行の高さ + すき間(日本語をその分 下へ)
+	var _base := {}       # もとの下地(状態 → StyleBox)
+	func setup(b: Button, shift: float) -> void:
+		_b = b; _shift = shift
+		for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			if b.has_theme_stylebox_override(st): _base[st] = b.get_theme_stylebox(st)
+		_apply()
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSLATION_CHANGED and _b != null: _apply()
+	## 日本語のとき:英字を出し、日本語を下げる(英字 + すき間 + 日本語 の かたまりが ボタンのまん中)
+	func _apply() -> void:
+		var ja := TranslationServer.get_locale().begins_with("ja")
+		visible = ja
+		for st in _base:
+			var sb: StyleBox = _base[st]
+			if ja:
+				sb = sb.duplicate(); sb.content_margin_top = sb.get_margin(SIDE_TOP) + _shift
+			_b.add_theme_stylebox_override(st, sb)
+		var fsz := _b.get_theme_font_size("font_size")
+		var group := _shift + _b.get_theme_font("font").get_height(fsz)
+		var h := _b.custom_minimum_size.y
+		set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		offset_top = (h - group) * 0.5; offset_bottom = offset_top + _shift
 
 ## パソコンでは キーでも選べるボタンにする(タイトル・部屋・設定:矢印で移り Enter で押す)。キーの枠は「乗った」と同じ見た目。
 ## タッチの端末では枠を出さない(押したあとに枠が残ると「選ばれた」に見える)

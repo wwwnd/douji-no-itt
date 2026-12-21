@@ -89,9 +89,9 @@ const GROUND_CULL_MARGIN := 1.5   # 画面の左右の外のマスは置かな�
 # ---- 物 ----
 # key = GLB の名前・pos = 足もとの場所・rot = 向き(度)・s = 大きさ・glow = 光る所を光らせる(ランタンの火・ねずみの目)・lamp = 暖かい光を置く(ランタだけ)
 const PROPS := [
-	# 手前:人形 2 体(メニューのある画面のまん中を空けて、左右に)
-	{"key": "tomoshi_mori", "pos": Vector3(-1.9, 0.15, 2.4), "rot": 18.0, "s": 1.0, "glow": true, "lamp": true},
-	{"key": "hariko", "pos": Vector3(1.95, 0.15, 2.2), "rot": -22.0, "s": 1.0},
+	# 手前:人形 2 体(メニューのある画面のまん中を空けて、左右に)。戦いと同じ型(はじめの見た目 = _a。scripts/battle/board_config.gd の DOLL_LOOKS)
+	{"key": "tomoshi_mori_a", "pos": Vector3(-1.05, 0.15, 2.4), "rot": 18.0, "s": 1.0, "glow": true, "lamp": true},
+	{"key": "hariko_a", "pos": Vector3(1.05, 0.15, 2.2), "rot": -22.0, "s": 1.0},
 	{"key": "spool", "pos": Vector3(2.6, 0.15, 2.9), "rot": 30.0, "s": 0.8},
 	{"key": "button_stone", "pos": Vector3(-2.8, 0.15, 3.1), "rot": 10.0, "s": 1.0},
 	{"key": "button_stone", "pos": Vector3(0.9, 0.15, 4.4), "rot": 70.0, "s": 0.7},

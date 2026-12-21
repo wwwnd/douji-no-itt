@@ -237,6 +237,7 @@ func _process(dt: float) -> void:
 		print("[FT] %.2f %.0fms %s amb=%s pos=%.2f vol=%.1f" % [_ft_t, dt * 1000.0, get_tree().current_scene.name if get_tree().current_scene else "-",
 			str(_amb.playing) if _amb else "-", _amb.get_playback_position() if _amb else 0.0, _amb.volume_db if _amb else 0.0])
 	if not visible: return
+	if _world and _post.size != _world.size: _post.size = _world.size     # 3D の世界が 動的解像度で大きさを変えたとき
 	if _big_age >= 0.0:
 		_big_age += dt
 		_mat.set_shader_parameter("big_age", _big_age)

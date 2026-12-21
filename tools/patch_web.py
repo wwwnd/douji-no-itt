@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ブラウザ版の書き出し(build/web/index.js)に足す直し(縦持ちの横画面・画面の細かさを 2 倍まで・ホーム画面に追加の全画面)。書き出しのあと毎回よぶ(何回よんでも同じ)。
+"""ブラウザ版の書き出し(build/web/index.js)に足す直し(縦持ちの横画面・画面の細かさを 3 倍まで・ホーム画面に追加の全画面)。書き出しのあと毎回よぶ(何回よんでも同じ)。
   python3 tools/patch_web.py build/web/index.js
 
 縦向きのスマホでも横画面で遊ぶ(作者 2026-12-15「スマホの向き固定でも強制で横画面に」):
@@ -29,9 +29,9 @@ PATCHES = [
     ("width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)",
      "const ltR=!!(window.__ltRotated&&window.__ltRotated());"
      "width=Math.floor((ltR?window.innerHeight:window.innerWidth)*scale);height=Math.floor((ltR?window.innerWidth:window.innerHeight)*scale)"),
-    # 3) 画面の細かさ:スマホ(3 倍)も 2 倍までで描く。字と札を描く重さが約 3 割へる(208 → 140 ms・作者 2026-12-15「2 倍にする」)。3D はもともとドットの大きさ
+    # 3) 画面の細かさ:スマホの 3 倍の画面は 3 倍のまま くっきり描く(作者 2026-12-16「全部 3 倍」。2 倍は 1.5 倍に引きのばされ 字がぼやけた)。それより細かい画面も 3 倍まで
     ("getPixelRatio:function(){return GodotDisplayScreen.hidpi?window.devicePixelRatio||1:1}",
-     "getPixelRatio:function(){return GodotDisplayScreen.hidpi?Math.min(2,window.devicePixelRatio||1):1}"),
+     "getPixelRatio:function(){return GodotDisplayScreen.hidpi?Math.min(3,window.devicePixelRatio||1):1}"),
     # 2) 指・マウスの場所:回しているときは 画面の右上が canvas の左上(canvas の x = 画面の下向き・y = 画面の左向き)
     ("computePosition:function(evt,rect){const canvas=GodotConfig.canvas;",
      "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;"
